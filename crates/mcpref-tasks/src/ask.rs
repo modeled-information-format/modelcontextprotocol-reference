@@ -25,6 +25,8 @@ struct Talk {
     /// Each answer, with the question that it was given to.
     answers: BTreeMap<String, (String, ElicitResult)>,
     used: bool,
+    /// Why no answer can help.
+    fault: Option<AskError>,
 }
 
 impl Asked {
@@ -37,6 +39,11 @@ impl Asked {
 
     fn talk(&self) -> MutexGuard<'_, Talk> {
         self.talk.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Why it makes no sense to go on, if that is so.
+    pub fn fault(&self) -> Option<AskError> {
+        self.talk().fault.clone()
     }
 
     /// Ends a round, and gives the questions that have no answer.
@@ -78,7 +85,9 @@ impl Questions for Asked {
         let mut talk = self.talk();
         let before = talk.seen.insert(name.clone(), shown.clone());
         if before.is_some_and(|before| before != shown) {
-            return Err(AskError::KeyTwice { key: name });
+            let error = AskError::KeyTwice { key: name };
+            talk.fault = Some(error.clone());
+            return Err(error);
         }
         let answer = talk.answers.get(key);
         let answer = answer.filter(|(asked, reply)| *asked == shown && is_valid(reply));

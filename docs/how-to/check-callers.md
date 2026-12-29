@@ -48,6 +48,10 @@ The feature `input` also needs `--state-key-file`, as [Serve clients over HTTP](
 | Any | The one that `--scope` names. Without that option, any token for this server is enough |
 | A call to a tool that is not marked as only reading | The one that `--write-scope` names, which is `mcp:write` unless you change it |
 
+<!-- only: tasks -->
+An answer to a question of a task needs the scope that the tool of the task needs.
+<!-- end: tasks -->
+
 The scope for writing includes the other one. A token that lacks a scope gets the status 403 with the name of
 the scope, so that the client can ask for it. The scopes come from `scope` or `scp` in the token.
 

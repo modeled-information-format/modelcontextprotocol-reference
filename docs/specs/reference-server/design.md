@@ -158,7 +158,8 @@ webhooks are on. (3.4, 6.3)
 - `mcpref-auth` decides, and `mcpref-http` asks it through the trait `Guard`, before anything reads the
   request's body. (4.6, 4.7)
 - The HTTP headers say which tool is called, and so which scope the request needs. `rmcp` refuses a request whose
-  body says something else. A tool that is not marked as only reading counts as one that writes. (4.7, D26)
+  body says something else. A tool that is not marked as only reading counts as one that writes. So does a reply to a
+  question of such a tool's task, because the answer can let a change happen. (4.7, D26)
 - Nobody can make the server flood an issuer: it asks for keys at most once in 10 seconds. (D28)
 - `rmcp`'s `TaskManager` finds a task by its ID alone, so `mcpref-tasks` keeps the caller with each task
   and checks it on every task method. Another caller gets the same answer as for an unknown ID. A name that no

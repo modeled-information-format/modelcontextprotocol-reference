@@ -246,6 +246,10 @@ impl TaskProvider for Work {
         Box::pin(async { Err(ErrorData::invalid_params("unknown task", None)) })
     }
 
+    fn writes<'a>(&'a self, _: &'a str, _: &'a Caller) -> Answer<'a, bool> {
+        Box::pin(async { Ok(false) })
+    }
+
     fn reply<'a>(&'a self, _: &'a str, _: &'a Caller, _: InputResponses) -> Answer<'a, ()> {
         Box::pin(async { Ok(()) })
     }

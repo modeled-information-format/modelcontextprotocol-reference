@@ -141,6 +141,9 @@ impl TaskContext {
         call.input = UserInput::new(Arc::clone(&asked) as _);
         loop {
             let result = questions(&call);
+            if let Some(fault) = asked.fault() {
+                return Err(fault.into());
+            }
             let waiting = asked.waiting();
             if result.is_ok() || waiting.is_empty() {
                 return result;

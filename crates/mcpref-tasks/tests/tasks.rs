@@ -10,13 +10,16 @@ mod tasks {
     use jiff::Timestamp;
     use mcpref_core::audit::{AuditLog, Sink};
     use mcpref_core::{
-        Background, BuildError, CallContext, Caller, Identity, ServerBuilder, TaskProvider,
-        ToolProvider,
+        AskError, Background, BuildError, CallContext, Caller, Identity, Questions, ServerBuilder,
+        TaskProvider, ToolProvider, UserInput,
     };
     use mcpref_tasks::{Limits, MaybeTask, MemoryTasks, Task, TaskContext};
     use mcpref_tools::{ReadTool, Registry, Text, ToolError, Tools, WriteTool};
     use rmcp::ErrorData;
-    use rmcp::model::{CallToolRequestParams, CallToolResponse, ClientCapabilities, ElicitResult};
+    use rmcp::model::{
+        CallToolRequestParams, CallToolResponse, ClientCapabilities, ElicitRequestParams,
+        ElicitResult, InputRequiredResult,
+    };
     use rmcp::service::ServiceExt;
     use schemars::JsonSchema;
     use serde::{Deserialize, Serialize};
@@ -45,6 +48,14 @@ mod tasks {
         read(&reply).ok_or_else(|| ToolError::new("no number was given"))
     }
 
+    /// Asks something else.
+    fn again(context: &CallContext, key: &str) -> Result<(), ToolError> {
+        let page = json!({"mode": "form", "message": "Sure?", "requestedSchema": {"type": "object", "properties": {}}});
+        let page = serde_json::from_value(page).unwrap();
+        context.input.ask(key, page, &|_| true)?;
+        Ok(())
+    }
+
     async fn obey(how: String, task: TaskContext) -> Result<Text, ToolError> {
         match how.as_str() {
             "fail" => return Err(ToolError::new("no such thing; try another")),
@@ -57,6 +68,13 @@ mod tasks {
             "say" => {
                 task.say("half way");
                 std::future::pending::<()>().await;
+            },
+            "clash" => {
+                let both = task.ask(|context| {
+                    let (a, b) = (number(context, "a"), again(context, "a"));
+                    Ok((a?, b?))
+                });
+                both.await?;
             },
             "ask" => {
                 let both = task.ask(|context| {
@@ -181,15 +199,28 @@ mod tasks {
             }
         }
 
+        fn context(&self, offers: Value) -> CallContext {
+            let mut context = CallContext::detached(1, Caller::verified("ana"));
+            context.capabilities = serde_json::from_value::<ClientCapabilities>(offers).unwrap();
+            context.background = Background::new(Arc::clone(&self.tasks) as _);
+            context
+        }
+
         async fn call(
             &self,
             name: &'static str,
             how: &str,
             offers: Value,
         ) -> Result<Value, ErrorData> {
-            let mut context = CallContext::detached(1, Caller::verified("ana"));
-            context.capabilities = serde_json::from_value::<ClientCapabilities>(offers).unwrap();
-            context.background = Background::new(Arc::clone(&self.tasks) as _);
+            self.send(name, how, self.context(offers)).await
+        }
+
+        async fn send(
+            &self,
+            name: &'static str,
+            how: &str,
+            context: CallContext,
+        ) -> Result<Value, ErrorData> {
             let mut request = CallToolRequestParams::new(name);
             request.arguments = json!({"how": how}).as_object().cloned();
             Ok(match self.tools.call(request, context).await? {
@@ -421,6 +452,66 @@ mod tasks {
         assert_eq!(task["result"]["isError"], true);
         let text = task["result"]["content"][0]["text"].as_str().unwrap();
         assert!(text.contains("cannot show"), "{text}");
+    }
+
+    #[tokio::test]
+    async fn a_task_knows_for_its_owner_whether_it_writes() {
+        let host = Host::new(Limits::default());
+        for (name, writes) in [("test_read", false), ("test_write", true)] {
+            let id = host.start(name, "work").await;
+            let known = host.tasks.writes(&id, &Caller::verified("ana")).await;
+            assert_eq!(known, Ok(writes));
+            let other = host.tasks.writes(&id, &Caller::verified("ben")).await;
+            assert_eq!(other.unwrap_err().code.0, -32602);
+        }
+    }
+
+    #[tokio::test]
+    async fn two_questions_with_one_key_are_a_fault_and_not_asked() {
+        let host = Host::new(Limits::default());
+        let id = host.start("test_read", "clash").await;
+        let task = host.once(&id, "completed").await;
+        let text = task["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(text.contains("'a'"), "{text}");
+    }
+
+    /// Questions that were all answered before the task.
+    struct Answered;
+
+    impl Questions for Answered {
+        fn ask(
+            &self,
+            _: &str,
+            _: ElicitRequestParams,
+            _: &dyn Fn(&ElicitResult) -> bool,
+        ) -> Result<ElicitResult, AskError> {
+            Err(AskError::Waiting)
+        }
+
+        fn is_waiting(&self) -> bool {
+            false
+        }
+
+        fn was_answered(&self) -> bool {
+            true
+        }
+
+        fn result(&self) -> Result<InputRequiredResult, ErrorData> {
+            Err(ErrorData::internal_error("not asked", None))
+        }
+    }
+
+    #[tokio::test]
+    async fn a_long_result_is_kept_if_the_user_answered_before_the_task() {
+        let host = Host::new(Limits::default());
+        let mut context = host.context(json!({}));
+        context.input = UserInput::new(Arc::new(Answered));
+        let task = host.send("test_read", "long", context).await.unwrap();
+        let task = host
+            .once(task["taskId"].as_str().unwrap(), "completed")
+            .await;
+        let text = task["result"]["content"][0]["text"].as_str().unwrap();
+        assert_eq!(text.chars().count(), 30_000);
     }
 
     #[tokio::test]

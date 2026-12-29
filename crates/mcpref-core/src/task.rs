@@ -78,6 +78,8 @@ pub struct Job {
     pub owner: Caller,
     /// How long it may take, as its author says. The operator can allow less.
     pub lifetime: Duration,
+    /// Whether it may change something.
+    pub writes: bool,
     /// Starts it.
     pub run: StartJob,
 }
@@ -91,6 +93,10 @@ pub trait TaskProvider: Send + Sync {
 
     /// Gives the state of a task.
     fn get<'a>(&'a self, id: &'a str, caller: &'a Caller) -> Answer<'a, DetailedTask>;
+
+    /// Whether the work of a task may change something, as its [`Job`] says. Over HTTP, a reply to such a task
+    /// needs the same right as the call that started it.
+    fn writes<'a>(&'a self, id: &'a str, caller: &'a Caller) -> Answer<'a, bool>;
 
     /// Passes on the user's replies. Those that nobody waits for are ignored.
     fn reply<'a>(

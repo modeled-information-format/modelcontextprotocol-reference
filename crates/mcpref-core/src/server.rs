@@ -377,6 +377,15 @@ impl Server {
         Self(Arc::clone(&self.0), self.1.child_token(), self.2)
     }
 
+    /// Whether this is a task of the caller whose work may change something. A transport asks before it passes
+    /// on a reply to the task.
+    pub async fn task_writes(&self, id: &str, caller: &Caller) -> bool {
+        match &self.0.tasks {
+            Some(provider) => provider.writes(id, caller).await.unwrap_or(false),
+            None => false,
+        }
+    }
+
     /// Tells the server where a transport keeps the caller that it has verified. Without this, a caller is
     /// only who it says it is.
     #[must_use]

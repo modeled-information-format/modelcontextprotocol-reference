@@ -34,7 +34,7 @@ refuse 2 tool Bad.Name
 refuse 2 tool 'a; rm -rf x'
 refuse 2 tool async
 refuse 2 tool register
-refuse 2 feature tasks
+refuse 2 feature logging
 refuse 2 feature default
 refuse 3 feature core
 

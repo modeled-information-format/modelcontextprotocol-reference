@@ -6,13 +6,17 @@ mod guard {
 
     use axum::http::header::AUTHORIZATION;
     use axum::http::{HeaderMap, HeaderValue, StatusCode};
-    use mcpref_core::{Answer, CallContext, Caller, Identity, Server, ServerBuilder, ToolProvider};
-    use mcpref_http::{Checked, Guard, Http, Refusal, Settings};
-    use rmcp::model::{
-        CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, JsonObject, Tool,
-        ToolAnnotations,
+    use mcpref_core::{
+        Answer, CallContext, Caller, Identity, Job, Server, ServerBuilder, TaskProvider,
+        ToolProvider,
     };
-    use serde_json::json;
+    use mcpref_http::{Checked, Guard, Http, Refusal, Settings};
+    use rmcp::ErrorData;
+    use rmcp::model::{
+        CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, DetailedTask,
+        InputResponses, JsonObject, Task, Tool, ToolAnnotations,
+    };
+    use serde_json::{Value, json};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpStream;
     use tokio_util::sync::CancellationToken;
@@ -66,10 +70,44 @@ mod guard {
         }
     }
 
+    /// One task of ana that writes, and one that reads. Every reply is taken.
+    struct Tasks;
+
+    fn unknown<T: Send + 'static>() -> Answer<'static, T> {
+        let error = ErrorData::invalid_params("unknown task", None);
+        Box::pin(std::future::ready(Err(error)))
+    }
+
+    impl TaskProvider for Tasks {
+        fn start(&self, _: Job) -> Answer<'_, Option<Task>> {
+            unknown()
+        }
+
+        fn get<'a>(&'a self, _: &'a str, _: &'a Caller) -> Answer<'a, DetailedTask> {
+            unknown()
+        }
+
+        fn writes<'a>(&'a self, id: &'a str, caller: &'a Caller) -> Answer<'a, bool> {
+            if *caller != Caller::verified("ana") {
+                return unknown();
+            }
+            Box::pin(async move { Ok(id == "changes") })
+        }
+
+        fn reply<'a>(&'a self, _: &'a str, _: &'a Caller, _: InputResponses) -> Answer<'a, ()> {
+            Box::pin(async { Ok(()) })
+        }
+
+        fn cancel<'a>(&'a self, _: &'a str, _: &'a Caller) -> Answer<'a, ()> {
+            unknown()
+        }
+    }
+
     async fn start() -> u16 {
         let identity = Identity::new("com.example", "test", "1.0.0", "A test").unwrap();
         let server: Server = ServerBuilder::new(identity)
             .tools(Arc::new(Tools))
+            .tasks(Arc::new(Tasks))
             .build()
             .unwrap();
         let mut settings = Settings::new("127.0.0.1:0".parse().unwrap());
@@ -90,15 +128,25 @@ mod guard {
     }
 
     async fn call(port: u16, token: &str, headers: &str, tool: &str) -> (u16, String) {
-        let body = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
-            "name": tool,
-            "_meta": {
-                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-                "io.modelcontextprotocol/clientInfo": {"name": "test", "version": "1"},
-                "io.modelcontextprotocol/clientCapabilities": {},
+        post(port, token, headers, "tools/call", json!({"name": tool})).await
+    }
+
+    async fn post(
+        port: u16,
+        token: &str,
+        headers: &str,
+        method: &str,
+        mut params: Value,
+    ) -> (u16, String) {
+        params["_meta"] = json!({
+            "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+            "io.modelcontextprotocol/clientInfo": {"name": "test", "version": "1"},
+            "io.modelcontextprotocol/clientCapabilities": {
+                "extensions": {"io.modelcontextprotocol/tasks": {}},
             },
-        }})
-        .to_string();
+        });
+        let body = json!({"jsonrpc": "2.0", "id": 1, "method": method, "params": params});
+        let body = body.to_string();
         let length = body.len();
         let text = format!(
             "POST /mcp HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\
@@ -146,6 +194,24 @@ mod guard {
         ] {
             let (status, answer) = call(port, "reads", &headers, "writes").await;
             assert_eq!(status, 400, "{headers}: {answer}");
+        }
+    }
+
+    /// The answer can be the yes to a change.
+    #[tokio::test]
+    async fn a_reply_to_a_task_needs_the_scope_of_its_tool() {
+        let port = start().await;
+        for (token, id, name, want) in [
+            ("reads", "reads", "reads", 200),
+            ("reads", "changes", "changes", 403),
+            ("reads", "changes", "=?base64?Y2hhbmdlcw==?=", 403),
+            ("reads", "changes", "reads", 400),
+            ("writes", "changes", "changes", 200),
+        ] {
+            let headers = format!("Mcp-Method: tasks/update\r\nMcp-Name: {name}\r\n");
+            let params = json!({"taskId": id, "inputResponses": {}});
+            let (status, answer) = post(port, token, &headers, "tasks/update", params).await;
+            assert_eq!(status, want, "{token} {id} {name}: {answer}");
         }
     }
 

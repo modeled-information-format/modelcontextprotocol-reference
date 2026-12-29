@@ -68,6 +68,7 @@ impl Later {
         Job {
             owner: context.caller.clone(),
             lifetime: self.lifetime,
+            writes: entry.writes,
             run: Box::new(move |given| {
                 Box::pin(run(entry, limits, self.work, records, context, given))
             }),
@@ -123,6 +124,8 @@ async fn run(
         outcome: Outcome::Aborted,
     };
     let control = given.control;
+    // Before the task, or in it.
+    let was_answered = context.input.was_answered();
     let cancelled = CancellationToken::new();
     // The call has its answer, so what belongs to it has no use any more.
     context.cancelled = cancelled.clone();
@@ -145,7 +148,7 @@ async fn run(
             Ok(Ok(made)) => {
                 let made = made.or_else(|error| shown(entry.writes, error));
                 let made = made.and_then(|result| {
-                    measure(&entry, limits, result, control.was_answered())
+                    measure(&entry, limits, result, was_answered || control.was_answered())
                 });
                 finished.outcome = made.as_ref().map_or(Outcome::Error, |_| Outcome::Ok);
                 return JobEnd::Done(made.unwrap_or_else(|error| failure(&shorten(limits, error))));

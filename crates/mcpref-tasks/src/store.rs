@@ -55,6 +55,7 @@ pub struct MemoryTasks {
 struct Kept {
     manager: TaskManager,
     owner: Caller,
+    writes: bool,
     created: Instant,
     ended: Option<Instant>,
     lifetime: Duration,
@@ -127,6 +128,7 @@ impl MemoryTasks {
         let entry = Kept {
             manager,
             owner: job.owner,
+            writes: job.writes,
             created: Instant::now(),
             ended: None,
             lifetime,
@@ -185,6 +187,10 @@ impl TaskProvider for MemoryTasks {
         })
     }
 
+    fn writes<'a>(&'a self, id: &'a str, caller: &'a Caller) -> Answer<'a, bool> {
+        Box::pin(async { self.find(id, caller, |found| Ok(found.writes)) })
+    }
+
     fn reply<'a>(
         &'a self,
         id: &'a str,
@@ -241,6 +247,7 @@ mod tests {
         let job = Job {
             owner: Caller::claimed("test"),
             lifetime: Duration::from_secs(3600),
+            writes: false,
             run: Box::new(|_| Box::pin(std::future::pending())),
         };
         let task = tasks.begin(job).unwrap();
