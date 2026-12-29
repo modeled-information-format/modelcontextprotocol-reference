@@ -108,7 +108,7 @@ impl Tools {
         let place = Arc::clone(&self.places)
             .try_acquire_owned()
             .map_err(|_| refused("the server is busy; try again in a moment".to_owned()))?;
-        // The tool's author wrote a part of this too, and a panic here would leave no answer.
+        // The tool's author wrote a part of this too. A panic here would skip the event for the call.
         let ready = catch_unwind(AssertUnwindSafe(|| (entry.start)(arguments)))
             .map_err(|_| (Outcome::Panicked, ToolError::new(FAULT)))?
             .map_err(|error| (Outcome::Refused, error))?;

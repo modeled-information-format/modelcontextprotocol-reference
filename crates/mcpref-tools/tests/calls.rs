@@ -2,6 +2,7 @@
 
 #[cfg(test)]
 mod calls {
+    use std::collections::BTreeMap;
     use std::io;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Mutex};
@@ -45,6 +46,7 @@ mod calls {
     async fn obey(order: Order) -> Result<Text, ToolError> {
         match order.how.as_str() {
             "fail" => return Err(ToolError::new("no such thing; try another")),
+            "complain" => return Err(ToolError::new("é".repeat(100))),
             "panic" => drop("private words".parse::<u8>().expect("private words")),
             "wait" => std::future::pending::<()>().await,
             "block" => std::thread::sleep(Duration::from_millis(400)),
@@ -292,6 +294,17 @@ mod calls {
             !call(&tools, "test_write", order(11)).await.0,
             "the change was made"
         );
+    }
+
+    #[tokio::test]
+    async fn a_long_error_is_shortened() {
+        let (tools, _) = tools(Limits {
+            characters: 99,
+            ..Limits::default()
+        });
+        let (failed, text) = call(&tools, "test_read", json!({"how": "complain"})).await;
+        assert!(failed && text.contains("100 characters"), "{text}");
+        assert!(!text.contains('é'), "{text}");
     }
 
     #[tokio::test]
@@ -575,6 +588,88 @@ mod calls {
             error.to_string().contains("put the enum in a field"),
             "{error}"
         );
+    }
+
+    #[derive(Default, Serialize, Deserialize, JsonSchema)]
+    struct Deep {
+        #[serde(default)]
+        tagged: Option<Shape>,
+        #[serde(default)]
+        named: Option<Named>,
+        #[serde(default)]
+        list: Vec<Shape>,
+        #[serde(default)]
+        by_name: BTreeMap<String, Size>,
+        #[serde(default)]
+        any: Value,
+        #[serde(flatten)]
+        more: More,
+    }
+
+    #[derive(Default, Serialize, Deserialize, JsonSchema)]
+    struct More {
+        #[serde(default)]
+        size: Option<Size>,
+    }
+
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    struct Size {
+        width: u8,
+    }
+
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    enum Named {
+        Plain,
+        Sized { width: u8 },
+        Boxed(Size),
+    }
+
+    #[tokio::test]
+    async fn a_name_is_checked_at_any_depth() {
+        let mut registry = Registry::new();
+        registry.read(Odd::<Deep, Counted>(std::marker::PhantomData));
+        let tools = registry.offer(Limits::default(), None).unwrap();
+        for good in [
+            json!({"tagged": {"kind": "Round", "size": 1}, "named": "Plain"}),
+            json!({"tagged": null, "named": {"Sized": {"width": 1}}}),
+            json!({"named": {"Boxed": {"width": 1}}, "size": {"width": 2}}),
+            json!({"list": [{"kind": "Flat", "width": 1}], "by_name": {"x": {"width": 1}}}),
+            json!({"any": {"what": {"ever": [{"it": "is"}]}}}),
+        ] {
+            let (failed, text) = call(&tools, "test_odd", good).await;
+            assert!(!failed, "{text}");
+        }
+        for (bad, name) in [
+            (
+                json!({"tagged": {"kind": "Round", "size": 1, "x": 1}}),
+                "tagged.x",
+            ),
+            (
+                json!({"tagged": {"kind": "Round", "size": 1, "width": 1}}),
+                "tagged.width",
+            ),
+            (
+                json!({"named": {"Sized": {"width": 1, "x": 1}}}),
+                "named.Sized.x",
+            ),
+            (
+                json!({"named": {"Boxed": {"width": 1, "x": 1}}}),
+                "named.Boxed.x",
+            ),
+            (
+                json!({"list": [{"kind": "Flat", "width": 1, "x": 1}]}),
+                "list.0.x",
+            ),
+            (
+                json!({"by_name": {"a": {"width": 1, "x": 1}}}),
+                "by_name.a.x",
+            ),
+            (json!({"size": {"width": 1, "x": 1}}), "size.x"),
+        ] {
+            let (failed, text) = call(&tools, "test_odd", bad).await;
+            let start = format!("unknown argument '{name}';");
+            assert!(failed && text.starts_with(&start), "{name}: {text}");
+        }
     }
 
     #[test]
