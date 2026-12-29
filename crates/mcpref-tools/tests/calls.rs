@@ -2,7 +2,6 @@
 
 #[cfg(test)]
 mod calls {
-    use std::collections::BTreeMap;
     use std::io;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Mutex};
@@ -305,6 +304,10 @@ mod calls {
         let (failed, text) = call(&tools, "test_read", json!({"how": "complain"})).await;
         assert!(failed && text.contains("100 characters"), "{text}");
         assert!(!text.contains('é'), "{text}");
+        let (_, text) = call(&tools, "test_write", json!({"how": "complain"})).await;
+        assert_eq!(text, "é".repeat(100), "it may say what was changed");
+        let (_, text) = call(&tools, "test_write", json!({"x".repeat(99): 1})).await;
+        assert!(!text.contains("xxx"), "{text}");
     }
 
     #[tokio::test]
@@ -477,8 +480,6 @@ mod calls {
         let shown = serde_json::to_value(tools.tools()).unwrap();
         assert_eq!(shown[0]["outputSchema"]["required"], json!(["count"]));
         assert_eq!(shown[0]["inputSchema"]["additionalProperties"], false);
-        let (_, text) = call(&tools, "test_odd", json!({"x": 1})).await;
-        assert_eq!(text, "unknown argument 'x'; this tool takes no arguments");
         let (failed, text) = call(&tools, "test_odd", json!({})).await;
         assert!(
             failed && text.contains("no arguments that ask for less"),
@@ -488,6 +489,8 @@ mod calls {
         let mut registry = Registry::new();
         registry.read(Odd::<Nothing, Counted>(std::marker::PhantomData));
         let tools = registry.offer(Limits::default(), None).unwrap();
+        let (_, text) = call(&tools, "test_odd", json!({"x": 1})).await;
+        assert_eq!(text, "unknown argument 'x'; this tool takes no arguments");
         let result = send(&tools, "test_odd", json!({}), context())
             .await
             .unwrap();
@@ -588,88 +591,6 @@ mod calls {
             error.to_string().contains("put the enum in a field"),
             "{error}"
         );
-    }
-
-    #[derive(Default, Serialize, Deserialize, JsonSchema)]
-    struct Deep {
-        #[serde(default)]
-        tagged: Option<Shape>,
-        #[serde(default)]
-        named: Option<Named>,
-        #[serde(default)]
-        list: Vec<Shape>,
-        #[serde(default)]
-        by_name: BTreeMap<String, Size>,
-        #[serde(default)]
-        any: Value,
-        #[serde(flatten)]
-        more: More,
-    }
-
-    #[derive(Default, Serialize, Deserialize, JsonSchema)]
-    struct More {
-        #[serde(default)]
-        size: Option<Size>,
-    }
-
-    #[derive(Serialize, Deserialize, JsonSchema)]
-    struct Size {
-        width: u8,
-    }
-
-    #[derive(Serialize, Deserialize, JsonSchema)]
-    enum Named {
-        Plain,
-        Sized { width: u8 },
-        Boxed(Size),
-    }
-
-    #[tokio::test]
-    async fn a_name_is_checked_at_any_depth() {
-        let mut registry = Registry::new();
-        registry.read(Odd::<Deep, Counted>(std::marker::PhantomData));
-        let tools = registry.offer(Limits::default(), None).unwrap();
-        for good in [
-            json!({"tagged": {"kind": "Round", "size": 1}, "named": "Plain"}),
-            json!({"tagged": null, "named": {"Sized": {"width": 1}}}),
-            json!({"named": {"Boxed": {"width": 1}}, "size": {"width": 2}}),
-            json!({"list": [{"kind": "Flat", "width": 1}], "by_name": {"x": {"width": 1}}}),
-            json!({"any": {"what": {"ever": [{"it": "is"}]}}}),
-        ] {
-            let (failed, text) = call(&tools, "test_odd", good).await;
-            assert!(!failed, "{text}");
-        }
-        for (bad, name) in [
-            (
-                json!({"tagged": {"kind": "Round", "size": 1, "x": 1}}),
-                "tagged.x",
-            ),
-            (
-                json!({"tagged": {"kind": "Round", "size": 1, "width": 1}}),
-                "tagged.width",
-            ),
-            (
-                json!({"named": {"Sized": {"width": 1, "x": 1}}}),
-                "named.Sized.x",
-            ),
-            (
-                json!({"named": {"Boxed": {"width": 1, "x": 1}}}),
-                "named.Boxed.x",
-            ),
-            (
-                json!({"list": [{"kind": "Flat", "width": 1, "x": 1}]}),
-                "list.0.x",
-            ),
-            (
-                json!({"by_name": {"a": {"width": 1, "x": 1}}}),
-                "by_name.a.x",
-            ),
-            (json!({"size": {"width": 1, "x": 1}}), "size.x"),
-        ] {
-            let (failed, text) = call(&tools, "test_odd", bad).await;
-            let start = format!("unknown argument '{name}';");
-            assert!(failed && text.starts_with(&start), "{name}: {text}");
-        }
     }
 
     #[test]

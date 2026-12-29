@@ -1,5 +1,7 @@
 //! Turns the arguments of a call into the tool's own input type.
 
+use std::collections::HashSet;
+
 use rmcp::model::JsonObject;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -11,8 +13,9 @@ use crate::ToolError;
 /// What a tool's input has to be: a struct that derives `Serialize`, `Deserialize`, and
 /// `JsonSchema`. The documentation of each field becomes its description in the schema.
 ///
-/// Leave out `#[serde(alias)]`: clients cannot see another name in the schema, so it is refused. Give an
-/// enum with data a `#[serde(tag)]`. Without one, a name that belongs to another form is not noticed.
+/// Leave out `#[serde(alias)]`: clients cannot see another name in the schema, so it is refused. Inside an
+/// enum with a tag, or a flattened struct, a name that belongs to another part of the input is dropped
+/// without an error; a name that is nowhere in the schema is always refused.
 pub trait Input: DeserializeOwned + Serialize + JsonSchema + Send + 'static {}
 
 impl<T: DeserializeOwned + Serialize + JsonSchema + Send + 'static> Input for T {}
@@ -42,18 +45,27 @@ pub fn close(schema: &mut JsonObject) -> Result<(), String> {
 
 /// Checks the arguments. An argument that the type does not define is refused by name, at any depth.
 pub fn parse<T: Input>(arguments: JsonObject, schema: &JsonObject) -> Result<T, ToolError> {
-    let arguments = Value::Object(arguments);
-    let shape = Value::Object(schema.clone());
+    let known = schema.get("properties").and_then(Value::as_object);
+    let closed = schema.get("additionalProperties") == Some(&Value::Bool(false));
     let mut unknown: Vec<String> = Vec::new();
-    find_unknown(&arguments, &[&shape], schema, "", &mut unknown);
+    if closed {
+        let is_unknown = |name: &&String| known.is_none_or(|known| !known.contains_key(*name));
+        unknown.extend(arguments.keys().filter(is_unknown).cloned());
+    }
+    let arguments = Value::Object(arguments);
     let mut ignored = Vec::new();
-    let parsed = serde_ignored::deserialize(arguments, |path| {
+    let parsed = serde_ignored::deserialize(&arguments, |path| {
         // A `?` stands for an `Option` or a newtype, which clients do not see.
         let path = path.to_string();
         let path = path.split('.').filter(|part| *part != "?");
         ignored.push(path.collect::<Vec<_>>().join("."));
     });
-    // The schema gives the better path, and `serde` also sees a type whose schema says little.
+    if unknown.is_empty()
+        && let Ok(parsed) = &parsed
+    {
+        unknown = dropped(&arguments, parsed, schema);
+    }
+    // `serde` leaves the name of an enum's variant out of the path, so its report comes last.
     if unknown.is_empty() {
         unknown = ignored;
     }
@@ -72,101 +84,66 @@ pub fn parse<T: Input>(arguments: JsonObject, schema: &JsonObject) -> Result<T, 
     )))
 }
 
-/// Collects the names that no schema in `shapes` has. `serde` does not report every name that it
-/// drops: it says nothing about those inside an enum with a tag, or inside a flattened struct.
-fn find_unknown(
-    value: &Value,
-    shapes: &[&Value],
-    root: &JsonObject,
-    path: &str,
-    unknown: &mut Vec<String>,
-) {
-    let mut forms = Vec::new();
-    for shape in shapes {
-        add_forms(shape, root, &mut forms);
+/// The names that the type did not keep and that its schema does not have.
+///
+/// `serde` does not report every name that it drops: it says nothing about those inside an enum with a
+/// tag, or inside a flattened struct. So the parsed arguments are written as JSON again and compared. A
+/// name in the schema may be missing there, because a type can leave out a value that says nothing.
+fn dropped(arguments: &Value, parsed: &impl Input, schema: &JsonObject) -> Vec<String> {
+    let mut missing = Vec::new();
+    if let Ok(kept) = serde_json::to_value(parsed) {
+        compare(arguments, &kept, "", &mut missing);
     }
+    if missing.is_empty() {
+        return Vec::new();
+    }
+    let mut known = HashSet::new();
+    add_names(schema, &mut known);
+    let unknown = missing
+        .into_iter()
+        .filter(|(name, _)| !known.contains(name));
+    unknown.map(|(_, path)| path).collect()
+}
+
+/// Collects the names, each with its path, that `given` has and `kept` does not. Parts that the type
+/// writes in another form cannot be compared, and are passed over.
+fn compare<'a>(given: &'a Value, kept: &Value, path: &str, missing: &mut Vec<(&'a str, String)>) {
     let inside = |name: &str| match path {
         "" => name.to_owned(),
         _ => format!("{path}.{name}"),
     };
-    match value {
-        Value::Array(items) => {
-            let shapes: Vec<_> = forms.iter().filter_map(|form| form.get("items")).collect();
-            for (at, item) in items.iter().enumerate() {
-                find_unknown(item, &shapes, root, &inside(&at.to_string()), unknown);
+    match (given, kept) {
+        (Value::Object(given), Value::Object(kept)) => {
+            for (name, value) in given {
+                match kept.get(name) {
+                    Some(kept) => compare(value, kept, &inside(name), missing),
+                    None => missing.push((name, inside(name))),
+                }
             }
         },
-        Value::Object(object) => {
-            forms.retain(|form| fits(form, object));
-            let closed = !forms.is_empty() && forms.iter().all(|form| is_closed(form));
-            for (name, value) in object {
-                let shapes = shapes_of(name, &forms);
-                if shapes.is_empty() && closed {
-                    unknown.push(inside(name));
-                }
-                find_unknown(value, &shapes, root, &inside(name), unknown);
+        (Value::Array(given), Value::Array(kept)) if given.len() == kept.len() => {
+            for (at, (given, kept)) in given.iter().zip(kept).enumerate() {
+                compare(given, kept, &inside(&at.to_string()), missing);
             }
         },
         _ => {},
     }
 }
 
-/// Follows references and choices to the schemas that say something about the value itself.
-fn add_forms<'a>(shape: &'a Value, root: &'a JsonObject, forms: &mut Vec<&'a JsonObject>) {
-    let Some(shape) = shape.as_object() else {
-        return;
-    };
-    let reference = shape.get("$ref").and_then(Value::as_str);
-    let name = reference.and_then(|reference| reference.strip_prefix("#/$defs/"));
-    let target = name.and_then(|name| root.get("$defs")?.get(name));
-    let choices = ["oneOf", "anyOf", "allOf"]
-        .iter()
-        .filter_map(|choice| shape.get(*choice)?.as_array())
-        .flatten();
-    let before = forms.len();
-    for next in target.into_iter().chain(choices) {
-        add_forms(next, root, forms);
+/// Collects every name that a schema gives to a property, at any depth.
+fn add_names<'a>(schema: &'a JsonObject, names: &mut HashSet<&'a str>) {
+    let properties = schema.get("properties").and_then(Value::as_object);
+    names.extend(
+        properties
+            .into_iter()
+            .flatten()
+            .map(|(name, _)| name.as_str()),
+    );
+    for part in schema.values() {
+        let list = part.as_array().into_iter().flatten();
+        let parts = list.chain([part]).filter_map(Value::as_object);
+        parts.for_each(|part| add_names(part, names));
     }
-    if forms.len() == before || shape.contains_key("properties") {
-        forms.push(shape);
-    }
-}
-
-/// Whether the object can have this form: a tag that names another form rules it out.
-fn fits(form: &JsonObject, object: &JsonObject) -> bool {
-    let is_object = form.get("type").is_none_or(|kind| {
-        kind == "object"
-            || kind
-                .as_array()
-                .is_some_and(|kinds| kinds.contains(&"object".into()))
-    });
-    let known = form.get("properties").and_then(Value::as_object);
-    is_object
-        && known.into_iter().flatten().all(|(name, shape)| {
-            let tag = shape.get("const");
-            tag.is_none() || object.get(name).is_none_or(|value| Some(value) == tag)
-        })
-}
-
-/// Whether the form names everything that it accepts.
-fn is_closed(form: &JsonObject) -> bool {
-    form.contains_key("type")
-        && !form.contains_key("patternProperties")
-        && form
-            .get("additionalProperties")
-            .is_none_or(|more| *more == Value::Bool(false))
-}
-
-fn shapes_of<'a>(name: &str, forms: &[&'a JsonObject]) -> Vec<&'a Value> {
-    let known = |form: &&'a JsonObject| form.get("properties")?.get(name);
-    let named: Vec<_> = forms.iter().filter_map(known).collect();
-    if named.is_empty() {
-        let more = forms
-            .iter()
-            .filter_map(|form| form.get("additionalProperties"));
-        return more.filter(|more| more.is_object()).collect();
-    }
-    named
 }
 
 /// The names of a tool's arguments, as in `cursor, size`.
