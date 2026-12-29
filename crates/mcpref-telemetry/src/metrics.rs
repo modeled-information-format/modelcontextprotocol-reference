@@ -93,6 +93,7 @@ type Times<L> = Family<L, Histogram, fn() -> Histogram>;
 
 /// Counts what happens, and answers whoever asks at `/metrics`.
 pub struct Metrics {
+    port: u16,
     requests: Family<MethodEnd, Counter>,
     request_times: Times<Method>,
     calls: Family<ToolEnd, Counter>,
@@ -121,7 +122,7 @@ impl Metrics {
             .map_err(unusable)?;
 
         let mut registry = Registry::default();
-        let metrics = Self::register(&mut registry);
+        let metrics = Self::register(&mut registry, port);
         let state = Shown {
             registry: Arc::new(registry),
             is_local: address.ip().to_canonical().is_loopback(),
@@ -131,12 +132,17 @@ impl Metrics {
             .name("metrics".to_owned())
             .spawn(move || runtime.block_on(serve(listener, routes)))
             .map_err(unusable)?;
-        Event::new("metrics_listening").port(port).info();
         Ok(metrics)
     }
 
-    fn register(registry: &mut Registry) -> Self {
+    /// The port, which the system chooses when the address says 0.
+    pub const fn port(&self) -> u16 {
+        self.port
+    }
+
+    fn register(registry: &mut Registry, port: u16) -> Self {
         let metrics = Self {
+            port,
             requests: Family::default(),
             request_times: Family::new_with_constructor(times),
             calls: Family::default(),

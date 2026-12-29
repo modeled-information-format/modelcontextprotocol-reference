@@ -226,6 +226,10 @@ mod telemetry {
         assert!(
             counted.contains(r#"mcpref_requests_total{method="resources/read",outcome="ok"} 1"#)
         );
+        assert!(
+            counted.contains(r#"event="metrics_listening""#),
+            "{counted}"
+        );
         assert!(holds(&traces, b"tools/call mcpref_save_note"));
         // The trace is the client's, although the client did not record it.
         assert!(holds(&traces, &bytes(TRACE)) && holds(&traces, &bytes(STEP)));
@@ -326,6 +330,11 @@ mod telemetry {
             assert!(text.contains("#traces-invalid"), "{text}");
             assert!(!text.contains(PRIVATE), "{text}");
         }
+        let mut command = program("exposed", &options);
+        command.env("OTEL_EXPORTER_OTLP_HEADERS", "");
+        let mut server = Running::start(command);
+        server.port("http_listening");
+        server.stop();
     }
 
     #[test]

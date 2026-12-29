@@ -21,8 +21,9 @@ use opentelemetry_otlp::{Protocol, SpanExporter, WithExportConfig, WithHttpConfi
 use opentelemetry_sdk::Resource;
 use opentelemetry_sdk::trace::{Sampler, SdkTracer, SdkTracerProvider};
 
-/// How long the last spans may take when the program ends.
-const LAST_SPANS: Duration = Duration::from_secs(5);
+/// How long the last spans may take when the program ends. Kubernetes waits 30 seconds, and the last requests
+/// and calls can take 26 of them.
+const LAST_SPANS: Duration = Duration::from_secs(3);
 
 /// Where the exporter finds headers, which can hold a credential.
 const HEADERS: [&str; 2] = [
@@ -93,7 +94,9 @@ impl Traces {
         name: &'static str,
         version: &'static str,
     ) -> Result<Self, TraceError> {
-        let has_headers = HEADERS.iter().any(|name| std::env::var_os(name).is_some());
+        let has_headers = HEADERS
+            .iter()
+            .any(|name| std::env::var_os(name).is_some_and(|value| !value.is_empty()));
         if has_headers && !is_safe(&collector.0) {
             return Err(TraceError::Exposed);
         }

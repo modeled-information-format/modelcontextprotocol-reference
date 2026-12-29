@@ -3,7 +3,8 @@
 use std::net::SocketAddr;
 
 use clap::{ArgMatches, Args, Command, FromArgMatches};
-use mcpref_core::{ServerBuilder, log};
+use mcpref_core::ServerBuilder;
+use mcpref_core::log::{self, Event};
 use mcpref_telemetry::{Collector, Metrics, MetricsError, Telemetry as Signals, Traces};
 
 use crate::{Feature, NetworkFault, StartError, about};
@@ -61,7 +62,11 @@ impl Feature for Telemetry {
         });
         let traces = traces.transpose()?;
         if traces.is_some() || metrics.is_some() {
+            let port = metrics.as_ref().map(Metrics::port);
             log::also_to(Box::new(Signals { traces, metrics }))?;
+            if let Some(port) = port {
+                Event::new("metrics_listening").port(port).info();
+            }
         }
         Ok(builder)
     }
