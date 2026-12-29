@@ -7,6 +7,7 @@ members = [
     "crates/mcpref-resources",
     "crates/mcpref-prompts",
     "crates/mcpref-completion",
+    "crates/mcpref-input",
     "crates/mcpref-tools",
     "crates/mcpref-stdio",
     "crates/mcpref-example",
@@ -26,6 +27,7 @@ repository = "https://github.com/modeled-information-format/modelcontextprotocol
 [workspace.dependencies]
 base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 clap = { version = "4.6.10", default-features = false, features = ["std", "help", "usage", "error-context", "derive"] }
+getrandom = "0.4.4"
 jiff = { version = "1.1.1", default-features = false, features = ["std"] }
 # Exact, because its interface changes often. Read its changes before raising it.
 rmcp = { version = "=3.17.1", default-features = false, features = ["server"] }
@@ -59,6 +61,10 @@ version = "0.1.0"
 
 [workspace.dependencies.mcpref-completion]
 path = "crates/mcpref-completion"
+version = "0.1.0"
+
+[workspace.dependencies.mcpref-input]
+path = "crates/mcpref-input"
 version = "0.1.0"
 
 [workspace.dependencies.mcpref-tools]

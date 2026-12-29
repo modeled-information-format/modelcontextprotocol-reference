@@ -4,6 +4,8 @@ use rmcp::model::{ClientCapabilities, ProgressNotificationParam, ProgressToken};
 use rmcp::service::{Peer, RequestContext, RoleServer};
 use tokio_util::sync::CancellationToken;
 
+use crate::UserInput;
+
 /// Who made a request.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Caller {
@@ -72,6 +74,8 @@ pub struct CallContext {
     pub progress: Progress,
     /// What the client says it can do.
     pub capabilities: ClientCapabilities,
+    /// Asks the user.
+    pub input: UserInput,
 }
 
 impl CallContext {
@@ -83,6 +87,7 @@ impl CallContext {
             cancelled: CancellationToken::new(),
             progress: Progress::default(),
             capabilities: ClientCapabilities::default(),
+            input: UserInput::default(),
         }
     }
 
@@ -104,6 +109,7 @@ impl CallContext {
             caller,
             capabilities: request.client_capabilities().unwrap_or_default(),
             cancelled: request.ct,
+            input: UserInput::default(),
             progress: Progress {
                 to: token.map(|token| (request.peer, token)),
             },

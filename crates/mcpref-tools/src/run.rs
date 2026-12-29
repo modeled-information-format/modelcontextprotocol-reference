@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use mcpref_core::audit::{AuditLog, Change};
 use mcpref_core::log::{Event, Outcome};
-use mcpref_core::{Answer, CallContext, ToolProvider};
+use mcpref_core::{Answer, CallContext, ToolProvider, UserInput};
 use rmcp::ErrorData;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, JsonObject, Tool,
@@ -83,6 +83,7 @@ impl Tools {
         context: CallContext,
     ) -> (Outcome, Result<CallToolResult, ToolError>) {
         let cancelled = context.cancelled.clone();
+        let input = context.input.clone();
         let mut task = match self.admit(entry, arguments, &context) {
             Ok(running) => running.start(context),
             Err((outcome, error)) => return (outcome, Err(self.shorten(error))),
@@ -91,7 +92,8 @@ impl Tools {
         let (outcome, message) = tokio::select! {
             biased;
             ended = &mut task.handle => match ended {
-                Ok(Ok(result)) => return self.measure(entry, result),
+                Ok(Ok(result)) => return self.measure(entry, result, &input),
+                Ok(Err(error)) if input.is_waiting() => return (Outcome::InputRequired, Err(error)),
                 // The message of a tool that writes may say what was already changed.
                 Ok(Err(error)) if entry.writes => return (Outcome::Error, Err(error)),
                 Ok(Err(error)) => return (Outcome::Error, Err(self.shorten(error))),
@@ -165,18 +167,19 @@ impl Tools {
     }
 
     /// Refuses a result that is too long. A tool that writes has already made its change, so its
-    /// result is never refused: the client would try again.
+    /// result is never refused: the client would try again. Nor is one that the user gave answers for.
     fn measure(
         &self,
         entry: &Entry,
         result: CallToolResult,
+        input: &UserInput,
     ) -> (Outcome, Result<CallToolResult, ToolError>) {
         let limit = self.limits.characters;
         let shown: usize = result.content.iter().map(length).sum();
         // The text is often a copy of the structured part, so the longer one counts.
         let data = result.structured_content.as_ref();
         let length = shown.max(data.map_or(0, |data| data.to_string().chars().count()));
-        if entry.writes || length <= limit {
+        if entry.writes || input.was_answered() || length <= limit {
             return (Outcome::Ok, Ok(result));
         }
         let takes = names(&entry.shown.input_schema);
@@ -220,6 +223,7 @@ impl ToolProvider for Tools {
             };
             let started = Instant::now();
             let number = context.number;
+            let input = context.input.clone();
             let arguments = request.arguments.unwrap_or_default();
             let (outcome, result) = self.run(entry, arguments, context).await;
             Event::new("tool_finished")
@@ -228,6 +232,9 @@ impl ToolProvider for Tools {
                 .outcome(outcome)
                 .took(started.elapsed())
                 .info();
+            if outcome == Outcome::InputRequired {
+                return input.respond();
+            }
             let result = result.unwrap_or_else(|error| {
                 CallToolResult::error(vec![ContentBlock::text(error.to_string())])
             });
@@ -254,6 +261,7 @@ impl Running {
         } = self;
         let (wanted, unwanted) = oneshot::channel::<()>();
         let runtime = Handle::current();
+        let input = context.input.clone();
         let handle = spawn_blocking(move || {
             let result = runtime.block_on(async move {
                 tokio::select! {
@@ -264,6 +272,7 @@ impl Running {
             });
             guard.ended = result.as_ref().map(|result| match result {
                 Ok(_) => Outcome::Ok,
+                Err(_) if input.is_waiting() => Outcome::InputRequired,
                 Err(_) => Outcome::Error,
             });
             drop(guard);

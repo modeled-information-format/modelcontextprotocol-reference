@@ -10,6 +10,9 @@ pub enum BuildError {
     /// Two providers were given for completion.
     #[error("the completion was given twice; remove one")]
     CompletionTwice,
+    /// Two providers were given for questions to the user.
+    #[error("the user input was given twice; remove one")]
+    InputTwice,
     /// Two prompts have the same name.
     #[error("two prompts are named '{name}'; rename one")]
     PromptTwice {

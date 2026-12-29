@@ -37,6 +37,14 @@ These options are for the content:
 | `--skip-bad-content` | Off | Start without the files that cannot be served, instead of stopping. Needs `--content` |
 <!-- end: content -->
 
+<!-- only: input -->
+This option is for questions to the user:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--state-key-file PATH` | A new key at each start | The file with the key that signs what a client keeps while the user answers. It needs at least 32 bytes, for example from `openssl rand -hex 32` |
+<!-- end: input -->
+
 ## Exit codes
 
 | Code | Meaning |

@@ -25,4 +25,6 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
   optional `resources.toml`. The server stops when a file cannot be served, and names every one.
 - Prompts: each Markdown file in the content folder, with its arguments in a header. Completion suggests values
   for them and for the names in resource templates, and is off by default.
+- Questions to the user: a tool, prompt, or resource can ask with a form or send the user to a page. The answers travel
+  in signed state, which is refused if it was changed, is older than ten minutes, or is for another request or caller.
 - A sample content image that holds only files, and a guide to mount it in Docker and Kubernetes.

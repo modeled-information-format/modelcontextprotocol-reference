@@ -1,5 +1,7 @@
 //! What can go wrong in this crate.
 
+use mcpref_core::AskError;
+
 /// Why a tool could not do its work. The client and its model read the message, and the log does
 /// not hold it.
 ///
@@ -12,6 +14,12 @@ impl ToolError {
     /// An error with this message.
     pub fn new(message: impl Into<String>) -> Self {
         Self(message.into())
+    }
+}
+
+impl From<AskError> for ToolError {
+    fn from(error: AskError) -> Self {
+        Self::new(error.to_string())
     }
 }
 

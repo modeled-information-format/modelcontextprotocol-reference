@@ -1,0 +1,217 @@
+//! Keeps the answers of earlier rounds in signed state.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use mcpref_core::{InputProvider, Questions, Round};
+use rmcp::ErrorData;
+use rmcp::model::{
+    ClientCapabilities, ElicitRequest, ElicitRequestParams, ElicitResult, ElicitationCapability,
+    FormElicitationCapability, InputRequest, InputRequiredResult, InputResponses,
+    RequestStateCodec, SealOptions, UrlElicitationCapability,
+};
+use serde::{Deserialize, Serialize};
+
+/// How long a user may take for one round.
+const LIFETIME: Duration = Duration::from_secs(600);
+
+/// Why a key cannot be used.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum KeyError {
+    /// It is too short to be safe.
+    #[error(
+        "the key has {length} bytes and needs at least {}",
+        SignedInput::SHORTEST_KEY
+    )]
+    TooShort {
+        /// Its length.
+        length: usize,
+    },
+    /// The system gave no random numbers.
+    #[error("the system gave no random numbers for a key")]
+    NoRandom,
+}
+
+/// Lets providers ask the user, and signs what has to come back.
+pub struct SignedInput {
+    codec: Arc<RequestStateCodec>,
+    lifetime: Duration,
+}
+
+impl SignedInput {
+    /// The fewest bytes that a key may have.
+    pub const SHORTEST_KEY: usize = RequestStateCodec::MIN_KEY_LENGTH;
+
+    /// Signs with this key. Copies of a server that share their clients need the same one.
+    pub fn new(key: Vec<u8>) -> Result<Self, KeyError> {
+        let length = key.len();
+        let codec = RequestStateCodec::try_new(key).map_err(|_| KeyError::TooShort { length })?;
+        Ok(Self {
+            codec: Arc::new(codec),
+            lifetime: LIFETIME,
+        })
+    }
+
+    /// Signs with a new key that nobody else has.
+    pub fn with_random_key() -> Result<Self, KeyError> {
+        let mut key = vec![0; Self::SHORTEST_KEY];
+        getrandom::fill(&mut key).map_err(|_| KeyError::NoRandom)?;
+        Self::new(key)
+    }
+
+    /// Changes how long a user may take for one round, which is ten minutes otherwise.
+    #[must_use]
+    pub const fn lifetime(mut self, lifetime: Duration) -> Self {
+        self.lifetime = lifetime;
+        self
+    }
+}
+
+/// What travels through the client. It holds only what the client sent or was asked.
+#[derive(Serialize, Deserialize)]
+struct State {
+    asked: BTreeSet<String>,
+    answers: BTreeMap<String, ElicitResult>,
+}
+
+impl State {
+    /// Adds the new answers. One to a question that was not asked is ignored.
+    fn with(self, new: InputResponses) -> Result<BTreeMap<String, ElicitResult>, ErrorData> {
+        let mut answers = self.answers;
+        for (key, answer) in new.into_iter().filter(|(key, _)| self.asked.contains(key)) {
+            let answer = serde_json::from_value(answer).map_err(|_| {
+                ErrorData::invalid_params("an answer in inputResponses is not valid", None)
+            })?;
+            answers.insert(key, answer);
+        }
+        Ok(answers)
+    }
+}
+
+impl InputProvider for SignedInput {
+    fn begin(&self, round: Round) -> Result<Arc<dyn Questions>, ErrorData> {
+        let mut subject = round.subject;
+        // A client may write the same arguments in another order the second time.
+        subject.sort_all_objects();
+        let subject = subject.to_string().into_bytes();
+        let answers = if let Some(state) = &round.state {
+            let state: State = self.codec.open_json_with(state, &subject).map_err(|_| {
+                let message = "requestState was changed, has expired, or is for another request; \
+                               send the request again without it";
+                ErrorData::invalid_params(message, None)
+            })?;
+            state.with(round.responses.unwrap_or_default())?
+        } else {
+            BTreeMap::new()
+        };
+        Ok(Arc::new(Asked {
+            codec: Arc::clone(&self.codec),
+            lifetime: self.lifetime,
+            subject,
+            capabilities: round.capabilities,
+            talk: Mutex::new(Talk {
+                answers,
+                waiting: BTreeMap::new(),
+                used: false,
+            }),
+        }))
+    }
+}
+
+struct Asked {
+    codec: Arc<RequestStateCodec>,
+    lifetime: Duration,
+    subject: Vec<u8>,
+    capabilities: ClientCapabilities,
+    talk: Mutex<Talk>,
+}
+
+struct Talk {
+    answers: BTreeMap<String, ElicitResult>,
+    waiting: BTreeMap<String, ElicitRequestParams>,
+    used: bool,
+}
+
+impl Asked {
+    fn talk(&self) -> MutexGuard<'_, Talk> {
+        self.talk.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The abilities that the questions need and the client did not declare.
+    fn lacks<'a>(
+        &self,
+        questions: impl Iterator<Item = &'a ElicitRequestParams>,
+    ) -> Option<ClientCapabilities> {
+        let declared = self.capabilities.elicitation.as_ref();
+        let mut missing = ElicitationCapability::new();
+        for question in questions {
+            let is_page = matches!(question, ElicitRequestParams::UrlElicitationParams { .. });
+            let shows = |one: &ElicitationCapability| {
+                (is_page && one.supports_url()) || (!is_page && one.supports_form())
+            };
+            match (declared.is_some_and(shows), is_page) {
+                (true, _) => {},
+                (false, true) => missing.url = Some(UrlElicitationCapability::default()),
+                (false, false) => missing.form = Some(FormElicitationCapability::default()),
+            }
+        }
+        let is_missing = missing.form.is_some() || missing.url.is_some();
+        is_missing.then(|| {
+            let mut all = ClientCapabilities::default();
+            all.elicitation = Some(missing);
+            all
+        })
+    }
+}
+
+impl Questions for Asked {
+    fn ask(
+        &self,
+        key: &str,
+        question: ElicitRequestParams,
+        is_valid: &dyn Fn(&ElicitResult) -> bool,
+    ) -> Option<ElicitResult> {
+        let mut talk = self.talk();
+        if let Some(answer) = talk.answers.get(key).filter(|answer| is_valid(answer)) {
+            let answer = answer.clone();
+            talk.used = true;
+            return Some(answer);
+        }
+        talk.answers.remove(key);
+        talk.waiting.insert(key.to_owned(), question);
+        None
+    }
+
+    fn is_waiting(&self) -> bool {
+        !self.talk().waiting.is_empty()
+    }
+
+    fn was_answered(&self) -> bool {
+        self.talk().used
+    }
+
+    fn result(&self) -> Result<InputRequiredResult, ErrorData> {
+        let talk = self.talk();
+        if let Some(missing) = self.lacks(talk.waiting.values()) {
+            return Err(ErrorData::missing_required_client_capability(missing));
+        }
+        let state = State {
+            asked: talk.waiting.keys().cloned().collect(),
+            answers: talk.answers.clone(),
+        };
+        let options = SealOptions::new()
+            .associated_data(&self.subject)
+            .ttl(self.lifetime);
+        let state = self.codec.seal_json_with(&state, &options);
+        let state = state.map_err(|_| ErrorData::internal_error("cannot keep the state", None))?;
+        let questions = talk.waiting.iter().map(|(key, question)| {
+            let request = ElicitRequest::new(question.clone());
+            (key.clone(), InputRequest::Elicitation(request))
+        });
+        let questions = Some(questions.collect());
+        drop(talk);
+        Ok(InputRequiredResult::new(questions, Some(state)))
+    }
+}

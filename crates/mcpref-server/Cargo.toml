@@ -21,6 +21,10 @@ name = "content"
 required-features = ["resources", "stdio"]
 
 [[test]]
+name = "input"
+required-features = ["input", "stdio"]
+
+[[test]]
 name = "own_content"
 required-features = ["content", "stdio"]
 
@@ -52,6 +56,7 @@ tools = ["dep:mcpref-custom", "dep:mcpref-tools"]
 resources = ["content", "dep:mcpref-resources"]
 prompts = ["content", "dep:mcpref-prompts"]
 completion = ["prompts", "dep:mcpref-completion"]
+input = ["tools", "dep:mcpref-input"]
 # only: content
 # Turned on by each feature that reads files. It serves nothing by itself.
 # end: content
@@ -69,6 +74,7 @@ mcpref-content = { workspace = true, optional = true }
 mcpref-core.workspace = true
 mcpref-custom = { workspace = true, optional = true }
 mcpref-example = { workspace = true, optional = true }
+mcpref-input = { workspace = true, optional = true }
 mcpref-prompts = { workspace = true, optional = true }
 mcpref-resources = { workspace = true, optional = true }
 mcpref-stdio = { workspace = true, optional = true }

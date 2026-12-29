@@ -42,6 +42,14 @@ pub enum StartError {
         /// The cause.
         source: io::Error,
     },
+    /// The key that signs the state of a question cannot be used.
+    #[error("the key in '{}' cannot be used: {reason}", path.display())]
+    Key {
+        /// The file.
+        path: PathBuf,
+        /// What is wrong with it.
+        reason: String,
+    },
     /// Some of the content cannot be served.
     #[error("cannot serve all of the content in '{}':{}", folder.display(), list(files))]
     Content {
@@ -175,6 +183,13 @@ impl From<&StartError> for Problem {
                 400,
                 4,
                 "check that the folder exists and that this user may write to the file",
+            ),
+            StartError::Key { .. } => (
+                "key-invalid",
+                "The key cannot be used",
+                400,
+                4,
+                "make a new one, for example with `openssl rand -hex 32`",
             ),
             StartError::Content { .. } => (
                 "content-invalid",

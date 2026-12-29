@@ -22,7 +22,7 @@ write to the file but not read it. Leave them out when you read the file.
 | `request` | The server's own number for the request |
 | `method` | The method or transport |
 | `subject` | The tool, or the kind of content |
-| `outcome` | `ok`, `error`, `refused`, `panicked`, `timed_out`, `cancelled`, or `aborted` |
+| `outcome` | `ok`, `error`, `refused`, `panicked`, `timed_out`, `cancelled`, `input_required`, or `aborted` |
 | `duration_ms` | How long it took |
 | `count` | How many |
 | `file`, `line` | Where the code failed |
@@ -33,7 +33,7 @@ write to the file but not read it. Leave them out when you read the file.
 | `content_skipped` | The server started without some of the content. `count` says how many problems it passed over |
 | `request_finished` | A request was answered |
 | `request_refused` | An older client sent `initialize` or `ping`, which this version of the protocol does not have |
-| `tool_finished` | A tool call was answered. `refused` means that the tool did not run |
+| `tool_finished` | A tool call was answered. `refused` means that the tool did not run, and `input_required` that it asked the user first |
 | `calls_unfinished` | The input ended, and calls still ran ten minutes later. The server stops them a few seconds after this |
 | `audit_failed` | The second record of a change could not be written |
 | `panic` | Code failed. The fields `file` and `line` say where. Its message is left out |

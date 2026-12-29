@@ -43,6 +43,8 @@ pub enum Outcome {
     TimedOut,
     /// The client gave up.
     Cancelled,
+    /// It has to ask the user something first.
+    InputRequired,
     /// It was dropped before it ended.
     Aborted,
 }
@@ -57,6 +59,7 @@ impl Outcome {
             Self::Panicked => "panicked",
             Self::TimedOut => "timed_out",
             Self::Cancelled => "cancelled",
+            Self::InputRequired => "input_required",
             Self::Aborted => "aborted",
         }
     }

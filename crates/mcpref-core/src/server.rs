@@ -13,19 +13,19 @@ use rmcp::model::{
     CompleteRequestMethod, CompleteRequestParams, CompleteResult, ConstString, CustomRequest,
     CustomResult, DiscoverRequestMethod, DiscoverResult, ErrorCode, GetPromptRequestMethod,
     GetPromptRequestParams, GetPromptResponse, Implementation, InitializeRequestParams,
-    InitializeResult, ListPromptsRequestMethod, ListPromptsResult,
+    InitializeResult, InputResponses, ListPromptsRequestMethod, ListPromptsResult,
     ListResourceTemplatesRequestMethod, ListResourceTemplatesResult, ListResourcesRequestMethod,
     ListResourcesResult, ListToolsRequestMethod, ListToolsResult, PaginatedRequestParams,
     ProtocolVersion, ReadResourceRequestMethod, ReadResourceRequestParams, ReadResourceResponse,
     Reference, ServerCapabilities, ServerConfig,
 };
 use rmcp::service::{RequestContext, RoleServer};
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::log::{Event, Outcome};
 use crate::{
-    BuildError, CallContext, CompletionProvider, ExtensionProvider, Identity, PROTOCOL_VERSION,
-    Page, PromptProvider, ResourceProvider, ToolProvider, page,
+    BuildError, CallContext, CompletionProvider, ExtensionProvider, Identity, InputProvider,
+    PROTOCOL_VERSION, Page, PromptProvider, ResourceProvider, Round, ToolProvider, UserInput, page,
 };
 
 /// How many items one page of a list holds.
@@ -63,6 +63,7 @@ pub struct ServerBuilder {
     resources: Vec<Arc<dyn ResourceProvider>>,
     prompts: Vec<Arc<dyn PromptProvider>>,
     completion: Option<Arc<dyn CompletionProvider>>,
+    input: Option<Arc<dyn InputProvider>>,
     extensions: Vec<Arc<dyn ExtensionProvider>>,
     error: Option<BuildError>,
 }
@@ -78,6 +79,7 @@ impl ServerBuilder {
             resources: Vec::new(),
             prompts: Vec::new(),
             completion: None,
+            input: None,
             extensions: Vec::new(),
             error: None,
         }
@@ -118,6 +120,15 @@ impl ServerBuilder {
     pub fn completion(mut self, provider: Arc<dyn CompletionProvider>) -> Self {
         if self.completion.replace(provider).is_some() {
             self.error.get_or_insert(BuildError::CompletionTwice);
+        }
+        self
+    }
+
+    /// Lets the other parts ask the user.
+    #[must_use]
+    pub fn input(mut self, provider: Arc<dyn InputProvider>) -> Self {
+        if self.input.replace(provider).is_some() {
+            self.error.get_or_insert(BuildError::InputTwice);
         }
         self
     }
@@ -176,6 +187,7 @@ impl ServerBuilder {
             resources: self.resources,
             prompts: self.prompts,
             completion: self.completion,
+            input: self.input,
             methods,
             count: AtomicU64::new(0),
         })))
@@ -238,6 +250,7 @@ struct Parts {
     resources: Vec<Arc<dyn ResourceProvider>>,
     prompts: Vec<Arc<dyn PromptProvider>>,
     completion: Option<Arc<dyn CompletionProvider>>,
+    input: Option<Arc<dyn InputProvider>>,
     methods: Methods,
     count: AtomicU64,
 }
@@ -287,6 +300,27 @@ impl Server {
 }
 
 impl Parts {
+    /// Gives a request the means to ask the user. `about` is its method and what it asks for.
+    fn with_input(
+        &self,
+        mut call: CallContext,
+        about: &Value,
+        responses: &mut Option<InputResponses>,
+        state: &mut Option<String>,
+    ) -> Result<CallContext, ErrorData> {
+        if let Some(provider) = &self.input {
+            let caller = json!([call.caller.name(), call.caller.is_verified()]);
+            let questions = provider.begin(Round {
+                subject: json!([about, caller]),
+                capabilities: call.capabilities.clone(),
+                responses: responses.take(),
+                state: state.take(),
+            })?;
+            call.input = UserInput::new(questions);
+        }
+        Ok(call)
+    }
+
     /// The values that the providers offer for an argument, or a name in a template.
     fn values(&self, request: &CompleteRequestParams) -> Option<Vec<String>> {
         let name = &request.argument.name;
@@ -382,14 +416,20 @@ impl ServerHandler for Server {
 
     async fn call_tool(
         &self,
-        request: CallToolRequestParams,
+        mut request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
         let Some(provider) = &self.0.tools else {
             return self.missing::<CallToolRequestMethod, _>(context).await;
         };
-        self.answer(CallToolRequestMethod::VALUE, context, |call| {
-            provider.call(request, call)
+        self.answer(CallToolRequestMethod::VALUE, context, |call| async {
+            let about = json!([
+                CallToolRequestMethod::VALUE,
+                json!([request.name, request.arguments])
+            ]);
+            let (responses, state) = (&mut request.input_responses, &mut request.request_state);
+            let call = self.0.with_input(call, &about, responses, state)?;
+            provider.call(request, call).await
         })
         .await
     }
@@ -440,7 +480,7 @@ impl ServerHandler for Server {
 
     async fn get_prompt(
         &self,
-        request: GetPromptRequestParams,
+        mut request: GetPromptRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<GetPromptResponse, ErrorData> {
         let providers = &self.0.prompts;
@@ -453,10 +493,16 @@ impl ServerHandler for Server {
                     .iter()
                     .any(|prompt| prompt.name == request.name)
             };
-            match providers.iter().find(lists) {
-                Some(provider) => provider.get(request, call).await,
-                None => Err(ErrorData::invalid_params("unknown prompt", None)),
-            }
+            let Some(provider) = providers.iter().find(lists) else {
+                return Err(ErrorData::invalid_params("unknown prompt", None));
+            };
+            let about = json!([
+                GetPromptRequestMethod::VALUE,
+                json!([request.name, request.arguments])
+            ]);
+            let (responses, state) = (&mut request.input_responses, &mut request.request_state);
+            let call = self.0.with_input(call, &about, responses, state)?;
+            provider.get(request, call).await
         })
         .await
     }
@@ -530,7 +576,7 @@ impl ServerHandler for Server {
 
     async fn read_resource(
         &self,
-        request: ReadResourceRequestParams,
+        mut request: ReadResourceRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<ReadResourceResponse, ErrorData> {
         let providers = &self.0.resources;
@@ -540,13 +586,18 @@ impl ServerHandler for Server {
         self.answer(ReadResourceRequestMethod::VALUE, context, |call| async {
             let owner = providers.iter().find(|one| one.owns(&request.uri));
             let Some(provider) = owner else {
-                let data = serde_json::json!({"uri": request.uri});
+                let data = json!({"uri": request.uri});
                 return Err(ErrorData::invalid_params("Resource not found", Some(data)));
             };
+            let is_retry = request.input_responses.is_some() || request.request_state.is_some();
+            let about = json!([ReadResourceRequestMethod::VALUE, json!(request.uri)]);
+            let (responses, state) = (&mut request.input_responses, &mut request.request_state);
+            let call = self.0.with_input(call, &about, responses, state)?;
             let mut response = provider.read(request, call).await?;
             // The specification requires both hints. Without them, a result is stale at once.
             if let ReadResourceResponse::Complete(result) = &mut response {
-                result.ttl_ms.get_or_insert(0);
+                // What depends on a user's answers must not be kept for a request without them.
+                result.ttl_ms = result.ttl_ms.filter(|_| !is_retry).or(Some(0));
                 result.cache_scope.get_or_insert(CacheScope::Private);
             }
             Ok(response)

@@ -199,6 +199,7 @@ function setUp() {
   }
   TEMPLATE_ONLY.forEach(remove);
   if (!on.has('tools')) remove('docs/how-to/add-a-tool.md');
+  if (!on.has('input')) remove('docs/how-to/ask-the-user.md');
   if (!on.has('content')) ['content', 'content.Dockerfile', 'docs/how-to/mount-content.md'].forEach(remove);
   KINDS.filter((kind) => !on.has(kind)).forEach((kind) => remove(`content/${kind}`));
 

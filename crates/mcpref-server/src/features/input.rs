@@ -1,0 +1,51 @@
+//! Joins the questions to the user to the program.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use clap::{ArgMatches, Args, Command, FromArgMatches};
+use mcpref_core::ServerBuilder;
+use mcpref_input::SignedInput;
+
+use crate::{Feature, StartError};
+
+/// Lets the tools ask the user.
+pub struct Input;
+
+#[derive(Args)]
+struct InputOptions {
+    /// The file with the key that signs what a client keeps while the user answers a question. It
+    /// needs at least 32 bytes. Without it, the server makes a new key each time it starts.
+    #[arg(long, value_name = "PATH")]
+    state_key_file: Option<PathBuf>,
+}
+
+impl Feature for Input {
+    fn options(&self, command: Command) -> Command {
+        InputOptions::augment_args(command)
+    }
+
+    fn add(
+        &self,
+        options: &ArgMatches,
+        builder: ServerBuilder,
+    ) -> Result<ServerBuilder, StartError> {
+        let options = InputOptions::from_arg_matches(options).map_err(StartError::parts)?;
+        let input = match options.state_key_file {
+            Some(path) => read(&path)?,
+            None => SignedInput::with_random_key().map_err(StartError::parts)?,
+        };
+        Ok(builder.input(Arc::new(input)))
+    }
+}
+
+/// Reads the key. An editor may have added the end of the line, so that does not count.
+fn read(path: &Path) -> Result<SignedInput, StartError> {
+    let unusable = |reason: String| StartError::Key {
+        path: path.to_owned(),
+        reason,
+    };
+    let key = fs::read(path).map_err(|error| unusable(error.to_string()))?;
+    SignedInput::new(key.trim_ascii_end().to_vec()).map_err(|error| unusable(error.to_string()))
+}

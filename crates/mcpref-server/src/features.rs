@@ -9,6 +9,8 @@ use crate::{Feature, Transport};
 mod completion;
 #[cfg(feature = "content")]
 pub mod content;
+#[cfg(feature = "input")]
+mod input;
 #[cfg(feature = "prompts")]
 mod prompts;
 #[cfg(feature = "resources")]
@@ -36,6 +38,8 @@ pub(crate) const FEATURES: &[&dyn Feature] = &[
     &prompts::Prompts,
     #[cfg(feature = "completion")]
     &completion::Completion,
+    #[cfg(feature = "input")]
+    &input::Input,
 ];
 
 /// The folders that the content folder may have, one for each kind of content.

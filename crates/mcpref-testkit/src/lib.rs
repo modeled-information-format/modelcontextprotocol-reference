@@ -5,13 +5,17 @@
 
 use std::io;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use jiff::Timestamp;
 use mcpref_core::audit::{AuditLog, Sink};
-use mcpref_core::{CallContext, Caller, ToolProvider};
+use mcpref_core::{CallContext, Caller, Questions, ToolProvider, UserInput};
 use mcpref_tools::{Limits, Registry, Tools};
-use rmcp::model::{CallToolRequestParams, CallToolResponse, CallToolResult, Tool};
+use rmcp::ErrorData;
+use rmcp::model::{
+    CallToolRequestParams, CallToolResponse, CallToolResult, ElicitRequestParams, ElicitResult,
+    InputRequiredResult, Tool,
+};
 use serde_json::Value;
 
 /// An argument that no tool has.
@@ -54,13 +58,16 @@ pub async fn check(registry: &Registry) -> Report {
         let mut faults = shown(tool);
         faults.extend(unknown_argument(&normal, tool, &sample).await);
         records.clear();
-        match call(&normal, tool, &sample).await {
-            Ok(result) if result.is_error == Some(true) => {
+        let first = call(&normal, tool, &sample).await;
+        let asks = matches!(first, Ok(None));
+        match first {
+            Ok(Some(result)) if result.is_error == Some(true) => {
                 faults.push(format!("its sample arguments fail: {}", text(&result)));
             },
-            Ok(result) if is_empty(&result) => {
+            Ok(Some(result)) if is_empty(&result) => {
                 faults.push("its sample arguments give an empty result".to_owned());
             },
+            // If the user has to answer first, there is no result to look at.
             Ok(_) => {},
             Err(message) => faults.push(message),
         }
@@ -72,10 +79,7 @@ pub async fn check(registry: &Registry) -> Report {
             if call(&off, tool, &sample).await.is_ok() {
                 faults.push("it can be called while tools that write are off".to_owned());
             }
-        } else if !call(&tiny, tool, &sample)
-            .await
-            .is_ok_and(|result| is_error(&result))
-        {
+        } else if !asks && !call(&tiny, tool, &sample).await.is_ok_and(is_refused) {
             faults.push("a result over the size limit is not refused".to_owned());
         }
         report.tested += 1;
@@ -127,25 +131,61 @@ async fn unknown_argument(tools: &Tools, tool: &Tool, sample: &Value) -> Option<
     arguments
         .as_object_mut()?
         .insert(UNKNOWN.to_owned(), Value::Null);
-    let refused = call(tools, tool, &arguments)
-        .await
-        .is_ok_and(|result| is_error(&result) && text(&result).contains(UNKNOWN));
+    let refused = call(tools, tool, &arguments).await.is_ok_and(|result| {
+        let result = result.filter(|result| result.is_error == Some(true));
+        result.is_some_and(|result| text(&result).contains(UNKNOWN))
+    });
     (!refused).then(|| "an unknown argument is not refused by name".to_owned())
 }
 
-async fn call(tools: &Tools, tool: &Tool, arguments: &Value) -> Result<CallToolResult, String> {
+/// Calls the tool. There is no result if it asks the user first.
+async fn call(
+    tools: &Tools,
+    tool: &Tool,
+    arguments: &Value,
+) -> Result<Option<CallToolResult>, String> {
     let mut request = CallToolRequestParams::new(tool.name.clone());
     request.arguments = arguments.as_object().cloned();
-    let context = CallContext::detached(1, Caller::claimed("testkit"));
+    let mut context = CallContext::detached(1, Caller::claimed("testkit"));
+    context.input = UserInput::new(Arc::new(Unanswered::default()));
     match tools.call(request, context).await {
-        Ok(CallToolResponse::Complete(result)) => Ok(result),
+        Ok(CallToolResponse::Complete(result)) => Ok(Some(result)),
+        Ok(CallToolResponse::InputRequired(_)) => Ok(None),
         Ok(_) => Err("its sample arguments do not give a complete result".to_owned()),
         Err(error) => Err(format!("its sample call was refused: {}", error.message)),
     }
 }
 
-fn is_error(result: &CallToolResult) -> bool {
-    result.is_error == Some(true)
+fn is_refused(result: Option<CallToolResult>) -> bool {
+    result.is_some_and(|result| result.is_error == Some(true))
+}
+
+/// A user who never answers.
+#[derive(Default)]
+struct Unanswered(AtomicBool);
+
+impl Questions for Unanswered {
+    fn ask(
+        &self,
+        _: &str,
+        _: ElicitRequestParams,
+        _: &dyn Fn(&ElicitResult) -> bool,
+    ) -> Option<ElicitResult> {
+        self.0.store(true, Ordering::SeqCst);
+        None
+    }
+
+    fn is_waiting(&self) -> bool {
+        self.0.load(Ordering::SeqCst)
+    }
+
+    fn was_answered(&self) -> bool {
+        false
+    }
+
+    fn result(&self) -> Result<InputRequiredResult, ErrorData> {
+        Ok(InputRequiredResult::from_request_state("testkit"))
+    }
 }
 
 /// Whether the result holds nothing. An image or another block that is not text is something.
