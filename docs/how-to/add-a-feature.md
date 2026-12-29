@@ -20,6 +20,8 @@ For a tool, see [Add a tool](add-a-tool.md) instead.
    Cargo feature `odd-jobs`, which is off by default, and joins it to the program in
    `crates/mcpref-server/src/features.rs`.
 2. Edit `crates/mcpref-odd-jobs/src/lib.rs`. Do not change `mcpref-core` or another feature's crate.
+   The name of an extension needs a prefix that you control, such as `com.example/odd-jobs`. Without one, the
+   server does not start.
 3. If the feature has options for the command line, add them in
    `crates/mcpref-server/src/features/odd_jobs.rs`, with the `options` function of the `Feature` trait.
 4. If it needs another feature, name that one in its line under `[features]` in

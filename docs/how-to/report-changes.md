@@ -34,4 +34,5 @@ that a feature of your own provides in code. [Add a feature](add-a-feature.md) s
    Use `Change::Resources`, `Change::Prompts`, or `Change::Tools` when the list itself changed.
 
 The server then says in `server/discover` that the list can change. A report never waits for a client, and a
-change that happens many times before the client hears of it is told once.
+change that happens many times before the client hears of it is told once. When the server stops, each client gets
+`notifications/cancelled` and then the result of its subscription, so it knows that it hears no more.

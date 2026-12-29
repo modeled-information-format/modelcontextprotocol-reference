@@ -56,6 +56,23 @@ A call may take 30 seconds, or what the tool sets as `TIME_LIMIT`. For longer wo
 [Show it as a page](show-a-page.md), such as a chart or a map.
 <!-- end: apps -->
 
+<!-- only: http -->
+## If a proxy should see an argument
+
+Over HTTP, a client can repeat an argument in a header, so that a proxy can send the call to the right place
+without reading its body. Name the header on the field. This one becomes `Mcp-Param-Region`:
+
+```rust
+/// The region to look in.
+#[schemars(extend("x-mcp-header" = "Region"))]
+region: String,
+```
+
+The field has to be in `Input` itself, and be a text, a whole number, or a yes or no, but not an `Option`. No two
+names may be the same, whatever their capital letters. Otherwise the server does not start, because clients would
+leave the tool out. Never do this with private text: proxies often log headers.
+<!-- end: http -->
+
 ## If the tool can return a lot
 
 A result of more than 25,000 characters is refused, not shortened. Add a `cursor` to `Input`, and use
