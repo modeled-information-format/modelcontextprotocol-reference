@@ -33,6 +33,7 @@ The rest of the protocol is not there yet.** The
 | Resources and prompts from a mounted content image, and completion | Built |
 | Questions to the user, and subscriptions to changes | Built |
 | Streamable HTTP, with health checks | Built |
+| The official conformance suite | 33 of the 37 required scenarios pass. The other four need Sampling or Roots, which are left out |
 | Authorization, telemetry, and extensions | Planned |
 
 ## Create a server

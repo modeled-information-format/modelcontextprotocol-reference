@@ -16,6 +16,9 @@ members = [
     "crates/mcpref-custom",
     "crates/mcpref-testkit",
     "crates/mcpref-server",
+    # only: template
+    "crates/mcpref-conformance",
+    # end: template
 ]
 
 [workspace.package]

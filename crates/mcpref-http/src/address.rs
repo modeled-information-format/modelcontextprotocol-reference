@@ -1,7 +1,7 @@
 //! Names and addresses that clients use for this server, checked when they are read.
 
 use std::fmt;
-use std::net::IpAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::str::FromStr;
 
 use axum::http::Uri;
@@ -73,6 +73,14 @@ impl fmt::Display for Host {
 /// the same origin are equal.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Origin(String);
+
+impl Origin {
+    /// The origin of pages that come from this address itself. A page of another program cannot have it,
+    /// because only one program can listen there.
+    pub(crate) fn of(address: SocketAddr) -> Self {
+        Self(format!("http://{address}"))
+    }
+}
 
 impl FromStr for Origin {
     type Err = AddressError;

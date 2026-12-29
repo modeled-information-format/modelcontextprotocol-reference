@@ -13,7 +13,7 @@ const KINDS = ['prompts', 'resources'];
 // These belong to the template and not to a project made from it.
 const TEMPLATE_ONLY = [
   'cargo-generate.toml', 'template', 'docs/specs', 'docs/adr', 'docs/how-to/create-a-project.md', '.github/social-preview.png', '.github/social-preview.svg',
-  '.github/workflows/release.yml', 'scripts/check-new.sh', 'scripts/check-requirements.mjs', 'scripts/check-template.sh',
+  '.github/workflows/release.yml', 'scripts/check-new.sh', 'scripts/check-requirements.mjs', 'scripts/check-template.sh', 'scripts/conformance.mjs',
   'scripts/manifest-version.sh', 'scripts/pack-source.sh', 'scripts/release-notes.sh',
 ];
 
@@ -193,6 +193,8 @@ function setUp() {
   const answers = readAnswers();
   checkAnswers(answers, known);
 
+  // First, because it needs crates that may be removed.
+  remove(`crates/${PREFIX}-conformance`);
   const on = removeFeatures(answers.features, known);
   for (const file of files('template/project')) {
     const path = file.slice('template/project/'.length);

@@ -34,7 +34,8 @@ pub struct Settings {
     pub public_url: Option<PublicUrl>,
     /// More hosts that a client may ask for. This computer's own names are always allowed.
     pub hosts: Vec<Host>,
-    /// The web pages that may use the server. Every other one is refused.
+    /// The web pages that may use the server. Every other one is refused, except a page that comes from the
+    /// local address of the server itself.
     pub origins: Vec<Origin>,
     /// Accepts that anyone who reaches the server may use it.
     pub allow_no_authorization: bool,

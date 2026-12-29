@@ -61,7 +61,7 @@ The proxy has to:
 
 ## Let a web page use it
 
-Name each page's origin. Every other origin is refused:
+Name each page's origin. Every other origin is refused, except the local address of the server itself:
 
 ```bash
 mcpref http --allow-origin https://app.example.com

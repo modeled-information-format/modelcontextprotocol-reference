@@ -1,0 +1,35 @@
+[package]
+name = "mcpref-conformance"
+description = "The server that the official conformance suite tests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["mcp", "server", "protocol"]
+categories = ["network-programming"]
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+jiff.workspace = true
+mcpref-completion.workspace = true
+mcpref-core.workspace = true
+mcpref-http.workspace = true
+mcpref-input.workspace = true
+mcpref-subscriptions.workspace = true
+mcpref-tools.workspace = true
+rmcp.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+mcpref-stdio.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros"] }

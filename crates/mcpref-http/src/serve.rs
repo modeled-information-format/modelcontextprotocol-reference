@@ -13,7 +13,7 @@ use tokio::net::{TcpListener, TcpStream};
 use tokio_util::sync::CancellationToken;
 
 use crate::routes::routes;
-use crate::{HttpError, Settings};
+use crate::{HttpError, Origin, Settings};
 
 /// How long a client may take to send the headers of a request.
 const LONGEST_HEADERS: Duration = Duration::from_secs(30);
@@ -34,12 +34,15 @@ pub struct Http {
 
 impl Http {
     /// Starts to listen, unless the settings would open the server by accident.
-    pub async fn listen(settings: Settings) -> Result<Self, HttpError> {
+    pub async fn listen(mut settings: Settings) -> Result<Self, HttpError> {
         settings.check()?;
         let address = settings.listen;
-        let listener = TcpListener::bind(address)
-            .await
-            .map_err(|source| HttpError::Address { address, source })?;
+        let unusable = |source| HttpError::Address { address, source };
+        let listener = TcpListener::bind(address).await.map_err(unusable)?;
+        let own = listener.local_addr().map_err(unusable)?;
+        if own.ip().to_canonical().is_loopback() {
+            settings.origins.push(Origin::of(own));
+        }
         Ok(Self { listener, settings })
     }
 
