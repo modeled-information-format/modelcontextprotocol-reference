@@ -61,6 +61,19 @@ pub enum StartError {
     /// Tools that write are on, with no place for the audit log.
     #[error("--allow-writes needs --audit-file, so that every change is recorded")]
     NoAuditFile,
+    /// The server signs what clients keep, and other copies of it could not check that.
+    #[error(
+        "this transport needs --state-key-file, so that every copy of the server has the same key"
+    )]
+    NoStateKey,
+    /// The server cannot be reached safely over the network, or not at all.
+    #[error("{source}")]
+    Network {
+        /// What is wrong.
+        kind: NetworkFault,
+        /// The cause, from the transport.
+        source: Box<dyn Error + Send + Sync>,
+    },
     /// The program was built with no transport.
     #[error("this program was built with no transport, so no client can connect")]
     NoTransport,
@@ -91,6 +104,49 @@ pub enum StartError {
         /// The cause.
         source: io::Error,
     },
+}
+
+/// Why the server cannot be reached over the network.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum NetworkFault {
+    /// Anyone who reaches the server could use it.
+    NoAuthorization,
+    /// Requests would cross a network in clear text.
+    NoHttps,
+    /// The address cannot be used.
+    Address,
+}
+
+/// The end of the problem's address, its title, HTTP status, exit code, and fix.
+type About = (&'static str, &'static str, u16, u8, &'static str);
+
+impl NetworkFault {
+    const fn about(self) -> About {
+        match self {
+            Self::NoAuthorization => (
+                "authorization-missing",
+                "The server would be open to anyone",
+                400,
+                2,
+                "use only addresses of this computer, or add --allow-no-authorization to accept the risk",
+            ),
+            Self::NoHttps => (
+                "https-missing",
+                "Requests would not be encrypted",
+                400,
+                2,
+                "give the https address of the proxy with --public-url, or add --allow-plain-http to accept the risk",
+            ),
+            Self::Address => (
+                "address-unusable",
+                "The address cannot be used",
+                500,
+                5,
+                "stop the other program that uses the port, or choose another address with --listen",
+            ),
+        }
+    }
 }
 
 impl StartError {
@@ -205,12 +261,20 @@ impl From<&StartError> for Problem {
                 2,
                 "add --audit-file PATH, or leave out --allow-writes",
             ),
+            StartError::NoStateKey => (
+                "state-key-missing",
+                "No key for the state of a question",
+                400,
+                2,
+                "make a key with `openssl rand -hex 32`, and name its file with --state-key-file",
+            ),
+            StartError::Network { kind, .. } => kind.about(),
             StartError::NoTransport => (
                 "no-transport",
                 "No transport is built in",
                 500,
                 70,
-                "build the program with a transport, such as the Cargo feature `stdio`",
+                "build the program with a transport, such as the Cargo feature `stdio` or `http`",
             ),
             StartError::Connection { .. } => (
                 "connection-failed",

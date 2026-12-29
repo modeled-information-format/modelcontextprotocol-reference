@@ -45,7 +45,7 @@ pub fn run(matches: &ArgMatches) -> Result<(), StartError> {
 }
 
 fn serve(matches: &ArgMatches, transport: &dyn Transport) -> Result<(), StartError> {
-    let server = server(matches)?;
+    let server = server(matches, transport)?;
     let runtime = Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -69,7 +69,7 @@ fn serve(matches: &ArgMatches, transport: &dyn Transport) -> Result<(), StartErr
     result
 }
 
-fn server(matches: &ArgMatches) -> Result<Server, StartError> {
+fn server(matches: &ArgMatches, transport: &dyn Transport) -> Result<Server, StartError> {
     let version = env!("CARGO_PKG_VERSION");
     let identity = Identity::new(about::NAMESPACE, about::NAME, version, about::DESCRIPTION)
         .map_err(StartError::parts)?;
@@ -77,7 +77,10 @@ fn server(matches: &ArgMatches) -> Result<Server, StartError> {
     let mut bad: Option<(PathBuf, Vec<BadFile>)> = None;
     let mut other = None;
     for part in FEATURES {
-        match part.add(matches, builder.clone()) {
+        let added = part
+            .check(matches, transport)
+            .and_then(|()| part.add(matches, builder.clone()));
+        match added {
             Ok(next) => builder = next,
             // Go on, so that one start names the bad files of every feature.
             Err(StartError::Content { folder, files }) => {

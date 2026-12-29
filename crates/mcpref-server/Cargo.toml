@@ -25,6 +25,14 @@ name = "input"
 required-features = ["input", "stdio"]
 
 [[test]]
+name = "http"
+required-features = ["http"]
+
+[[test]]
+name = "http_state"
+required-features = ["http", "input", "subscriptions"]
+
+[[test]]
 name = "subscriptions"
 required-features = ["subscriptions", "example", "stdio"]
 
@@ -56,6 +64,7 @@ required-features = ["stdio"]
 [features]
 default = ["stdio", "tools", "resources", "prompts", "example"]
 stdio = ["dep:mcpref-stdio"]
+http = ["dep:mcpref-http"]
 tools = ["dep:mcpref-custom", "dep:mcpref-tools"]
 resources = ["content", "dep:mcpref-resources"]
 prompts = ["content", "dep:mcpref-prompts"]
@@ -79,6 +88,7 @@ mcpref-content = { workspace = true, optional = true }
 mcpref-core.workspace = true
 mcpref-custom = { workspace = true, optional = true }
 mcpref-example = { workspace = true, optional = true }
+mcpref-http = { workspace = true, optional = true }
 mcpref-input = { workspace = true, optional = true }
 mcpref-prompts = { workspace = true, optional = true }
 mcpref-resources = { workspace = true, optional = true }

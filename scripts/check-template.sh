@@ -72,10 +72,10 @@ check() {
 }
 
 generate my-smallest "A server" com.example stdio || fail "$(cat "$work/log")"
-check my-smallest 'my[-_]smallest[-_](tools|custom|example|testkit|content|resources|prompts|completion|input|subscriptions)' \
-    'feature = "(tools|example|content|resources|prompts|completion|input|subscriptions)"' 'mount-content|content\.Dockerfile|ask-the-user|report-changes'
+check my-smallest 'my[-_]smallest[-_](http|tools|custom|example|testkit|content|resources|prompts|completion|input|subscriptions)' \
+    'feature = "(http|tools|example|content|resources|prompts|completion|input|subscriptions)"' 'mount-content|content\.Dockerfile|ask-the-user|report-changes|serve-over-http'
 
-generate my-small "A server" org.example.tools-team stdio,tools || fail "$(cat "$work/log")"
+generate my-small "A server" org.example.tools-team stdio,http,tools || fail "$(cat "$work/log")"
 check my-small 'my[-_]small[-_](example|content|resources|prompts|completion|input|subscriptions)' 'feature = "(example|content|resources|prompts|completion|input|subscriptions)"'
 (
     cd "$work/my-small"

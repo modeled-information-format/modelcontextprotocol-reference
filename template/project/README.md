@@ -7,11 +7,18 @@ A [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server in Rust
 
 ## Run it
 
+<!-- only: stdio -->
 ```bash
 cargo run -- stdio
 ```
 
-This serves one client on standard input and output. See the
+This serves one client on standard input and output.
+<!-- end: stdio -->
+<!-- only: http -->
+To serve many clients, see [how to serve them over HTTP](docs/how-to/serve-over-http.md).
+<!-- end: http -->
+
+See the
 [command line](docs/reference/command-line.md), and [how to run it in a container](docs/how-to/run-in-a-container.md).
 
 ## Develop

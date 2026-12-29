@@ -5,17 +5,42 @@ diataxis_type: reference
 # Command line
 
 ```text
-mcpref stdio [OPTIONS]
+mcpref TRANSPORT [OPTIONS]
 ```
 
+<!-- only: stdio -->
 `stdio` serves one client over standard input and output, and stops when the input ends or the program
 gets an interrupt or terminate signal. Calls that are running when the input ends are finished first,
 if that takes at most ten minutes.
+<!-- end: stdio -->
+
+<!-- only: http -->
+`http` serves many clients at `/mcp`, until the program gets an interrupt or terminate signal. It then takes
+no more requests, and gives those that run 25 seconds to finish. A client that takes more than 30 seconds to
+send the headers of a request, or the next part of its body, is dropped. A request may have at most 4 MiB.
+<!-- end: http -->
 
 | Option | Default | Meaning |
 |---|---|---|
 | `--log-level LEVEL` | `info` | The least serious events to log: `off`, `error`, `warn`, `info`, or `debug` |
 | `--log-file PATH` | Standard error | Add the log to this file |
+
+<!-- only: http -->
+These options are for `http`. [Serve clients over HTTP](../how-to/serve-over-http.md) explains how to choose
+them:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--listen ADDRESS` | `127.0.0.1:8080` | An IP address of this computer, and a port. Port 0 stands for any free one, which the log names |
+| `--public-url URL` | None | The address that clients use, such as `https://mcp.example.com/mcp`. Its host is allowed. It has to be `https`, except on this computer, and says that a proxy uses HTTPS |
+| `--allow-host HOST` | None | Another host that clients may ask for. Without a port, every port is allowed. `localhost`, `127.0.0.1`, and `[::1]` are always allowed. Repeat it for more |
+| `--allow-origin ORIGIN` | None | A web page that may use the server. Without a port, it is the usual one, 443 or 80. Repeat it for more |
+| `--allow-no-authorization` | Off | Accept that anyone who reaches the server can use it |
+| `--allow-plain-http` | Off | Accept that requests cross the network without encryption |
+
+The last two are needed only when other computers can reach the server: it listens on an address that is not
+local, or accepts a host that is not.
+<!-- end: http -->
 
 <!-- only: tools -->
 These options are for the tools:
@@ -42,7 +67,7 @@ This option is for questions to the user:
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--state-key-file PATH` | A new key at each start | The file with the key that signs what a client keeps while the user answers. It needs at least 32 bytes, for example from `openssl rand -hex 32` |
+| `--state-key-file PATH` | A new key at each start. `http` needs one | The file with the key that signs what a client keeps while the user answers. It needs at least 32 bytes, for example from `openssl rand -hex 32` |
 <!-- end: input -->
 
 ## Exit codes
@@ -52,7 +77,7 @@ This option is for questions to the user:
 | 0 | The client left, or the system asked the program to stop |
 | 2 | An option is wrong or missing |
 | 4 | A file cannot be used |
-| 5 | The connection failed |
+| 5 | The connection failed, or the address cannot be used |
 | 70 | A mistake in the program |
 
 [Errors](errors.md) describes each problem and what to do.

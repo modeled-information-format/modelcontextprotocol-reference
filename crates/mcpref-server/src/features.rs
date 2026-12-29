@@ -9,6 +9,8 @@ use crate::{Feature, Transport};
 mod completion;
 #[cfg(feature = "content")]
 pub mod content;
+#[cfg(feature = "http")]
+mod http;
 #[cfg(feature = "input")]
 mod input;
 #[cfg(feature = "prompts")]
@@ -26,6 +28,8 @@ pub mod tools;
 pub(crate) const TRANSPORTS: &[&dyn Transport] = &[
     #[cfg(feature = "stdio")]
     &stdio::Stdio,
+    #[cfg(feature = "http")]
+    &http::OverHttp,
 ];
 
 /// What the server offers.

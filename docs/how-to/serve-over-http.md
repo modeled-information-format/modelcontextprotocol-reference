@@ -1,0 +1,99 @@
+---
+diataxis_type: how-to
+---
+
+# Serve clients over HTTP
+
+This needs the feature `http`. One server then answers many clients at `/mcp`, with revision 2026-07-28 of
+Streamable HTTP.
+
+## Try it on this computer
+
+<!-- only: input -->
+The feature `input` needs a key first. Make one, and add `--state-key-file state.key` to each command on this
+page. Every copy of the server needs the same key:
+
+```bash
+(umask 077 && openssl rand -hex 32 > state.key)
+```
+<!-- end: input -->
+
+1. Start the server:
+
+   ```bash
+   cargo run --features http -- http
+   ```
+
+2. Check that it answers:
+
+   ```bash
+   curl --fail http://127.0.0.1:8080/readyz && echo ready
+   ```
+
+3. Give your client the address `http://127.0.0.1:8080/mcp`.
+
+Only programs on this computer can reach it. Requests from web pages are refused.
+
+## Let other computers use it
+
+The server refuses to start in a way that opens it to others until you have made two decisions.
+
+1. **Encryption.** The server has no HTTPS of its own. Put a proxy in front of it, and give the address that
+   clients use:
+
+   ```bash
+   mcpref http --listen 0.0.0.0:8080 --public-url https://mcp.example.com/mcp …
+   ```
+
+   An `https` address says that the proxy encrypts the requests. Only `--allow-plain-http` accepts a network
+   without encryption.
+2. **Authorization.** This version cannot check who a client is. `--allow-no-authorization` accepts that anyone
+   who reaches the server can use everything it offers. Use it only on a network that you trust.
+
+This also applies to a server at a local address that you give a public address or another host with
+`--allow-host`, because a proxy on the same computer can open it too.
+
+The proxy has to:
+
+- pass on the `Host` that the client sent, or a name that you allow with `--allow-host`
+- pass on `text/event-stream` answers as they come, and allow a pause of more than 15 seconds in them
+- limit how many connections one client may open, because the server does not
+
+## Let a web page use it
+
+Name each page's origin. Every other origin is refused:
+
+```bash
+mcpref http --allow-origin https://app.example.com
+```
+
+## Run it in a container
+
+A container has a network of its own, so the server has to listen on all of its addresses. Here Docker opens
+the port only to this computer:
+
+```bash
+docker build --build-arg FEATURES=stdio,tools,http --tag mcpref .
+docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
+  --publish 127.0.0.1:8080:8080 --stop-timeout 30 \
+  mcpref http --listen 0.0.0.0:8080 --allow-no-authorization --allow-plain-http
+```
+
+When it is told to stop, the server gives running requests 25 seconds. Docker allows only 10 unless you give
+`--stop-timeout`. Kubernetes allows 30.
+
+## Health checks
+
+| Path | Answer |
+|---|---|
+| `/livez` | 200 while the program runs |
+| `/readyz` | 200 while it takes requests, and 503 once it is told to stop |
+
+Both answer any `Host`, need no token, and give no reasons. For Kubernetes:
+
+```yaml
+livenessProbe:
+  httpGet: { path: /livez, port: 8080 }
+readinessProbe:
+  httpGet: { path: /readyz, port: 8080 }
+```

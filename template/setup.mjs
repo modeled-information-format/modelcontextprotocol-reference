@@ -64,7 +64,7 @@ function checkAnswers({ name, description, namespace, features }, known) {
     if (!known.has(feature)) throw new Stop(2, `there is no feature '${feature}'`, `choose from: ${[...known.keys()].join(', ')}`);
   }
   if (!features.some((feature) => TRANSPORTS.includes(feature))) {
-    throw new Stop(2, 'no transport was chosen, so no client could connect', 'add the feature stdio');
+    throw new Stop(2, 'no transport was chosen, so no client could connect', 'add the feature stdio or http');
   }
   const lock = new Set([...read('Cargo.lock').matchAll(/^name = "([^"]+)"/gm)].map((m) => m[1].replaceAll('_', '-')));
   for (const folder of readdirSync('crates')) {
@@ -198,6 +198,7 @@ function setUp() {
     writeFileSync(path, read(file));
   }
   TEMPLATE_ONLY.forEach(remove);
+  if (!on.has('http')) remove('docs/how-to/serve-over-http.md');
   if (!on.has('tools')) remove('docs/how-to/add-a-tool.md');
   if (!on.has('input')) remove('docs/how-to/ask-the-user.md');
   if (!on.has('subscriptions')) remove('docs/how-to/report-changes.md');

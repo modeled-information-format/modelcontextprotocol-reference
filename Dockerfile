@@ -27,4 +27,6 @@ COPY --from=build /server /server
 # A number, because the image has no list of users. Nothing in the image belongs to this one.
 USER 65532:65532
 ENTRYPOINT ["/server"]
+# only: stdio
 CMD ["stdio"]
+# end: stdio
