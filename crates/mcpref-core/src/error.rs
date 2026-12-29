@@ -55,6 +55,16 @@ pub enum BuildError {
     /// Skills were given, and no resources.
     #[error("the skills need a resource provider that serves their files; add one")]
     SkillsWithoutResources,
+    /// A tool links to a page that a client could not read.
+    #[error(
+        "no resource provider owns the page '{uri}' of the tool '{tool}'; turn on the feature 'apps'"
+    )]
+    PageNotOwned {
+        /// The tool.
+        tool: String,
+        /// The address of the page.
+        uri: String,
+    },
     /// Two extensions have the same identifier.
     #[error("the extension '{identifier}' was added twice; remove one")]
     ExtensionTwice {

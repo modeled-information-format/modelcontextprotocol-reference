@@ -43,5 +43,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - Tasks, off by default: a tool can answer at once and go on working, and ask the user meanwhile. Each task has a
   longest time, and ends then even if nobody asks for it. Clients ask for the status; the server sends no
   notifications of it.
+- Pages for the results of tools (the Apps extension), off by default. A page reaches no other site unless its
+  settings name it, and clients without pages get the text.
 - The official conformance suite runs in `just check`. A result that is not the listed one fails it.
 - A sample content image that holds only files, and a guide to mount it in Docker and Kubernetes.

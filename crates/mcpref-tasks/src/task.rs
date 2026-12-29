@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use mcpref_core::{CallContext, TaskControl, UserInput};
-use mcpref_tools::{Ended, Later, Output, ToolError};
+use mcpref_tools::{Ended, Later, Linked, Output, ToolError};
 use rmcp::model::{CallToolResult, JsonObject};
 
 use crate::ask::Asked;
@@ -72,6 +72,10 @@ impl<O: Output> Output for Task<O> {
         O::schema()
     }
 
+    fn linked() -> Option<Linked> {
+        O::linked()
+    }
+
     fn into_result(self) -> Result<CallToolResult, ToolError> {
         Err(ToolError::new("a task cannot be the result of a task"))
     }
@@ -93,6 +97,10 @@ pub enum MaybeTask<O> {
 impl<O: Output> Output for MaybeTask<O> {
     fn schema() -> Option<Arc<JsonObject>> {
         O::schema()
+    }
+
+    fn linked() -> Option<Linked> {
+        O::linked()
     }
 
     fn into_result(self) -> Result<CallToolResult, ToolError> {
