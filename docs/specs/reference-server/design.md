@@ -86,7 +86,7 @@ could hold private text, with a fixed log event that gives only the place in the
 
 A time limit, a cancellation, or a closed HTTP connection first signals the call and then, after a
 short wait, aborts it. Work that blocks a thread cannot be aborted: it keeps its place in the limit
-until it ends, and the audit log gives its outcome as `unknown` until then.
+until it ends, and its second audit record is written then.
 
 **The safety tests find the tools themselves.** `mcpref-testkit` reads the registry itself, so it
 also finds tools that are switched off. It fails if it tested fewer tools than are registered. It tests
@@ -190,8 +190,9 @@ copied by default. The client is the token's subject, or `local` without authori
 identify a person, so the operator has to choose where the records go: `--audit-file <path>`, or
 `--audit-file -` for standard error. (9.3, 9.4)
 
-There are two records for a call, joined by an ID, because the outcome is not known until the change
-is made. If only the second one fails, the caller still gets the real result, the log reports the
+There are at most two records for a call, joined by an ID, because the outcome is not known until the
+change is made. A first record without a second means that the outcome is unknown. When a call returns
+a task, the second record is written when the task ends. If only the second one fails, the caller still gets the real result, the log reports the
 failure, and the server refuses further writes until the audit log works again.
 
 **Health checks** give only a status code. They skip the `Host` check, because Kubernetes calls them by
