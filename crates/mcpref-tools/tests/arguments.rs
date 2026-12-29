@@ -178,9 +178,7 @@ mod arguments {
         accepts::<Tagged>(json!({"kind": "Sized", "width": 1, "notes": []})).await;
         accepts::<Tagged>(json!({"kind": "Raw", "data": {"y": [1]}})).await;
         accepts::<Named>(json!("Plain")).await;
-        accepts::<Untagged>(json!(1)).await;
         accepts::<BTreeMap<Ipv6Addr, u8>>(json!({"0:0:0:0:0:0:0:1": 1})).await;
-        accepts::<Untagged>(json!("text")).await;
         accepts::<Extra>(json!({"size": 1, "note": {"y": 1}})).await;
         accepts::<Value>(json!({"a": {"b": 1}})).await;
         accepts::<BTreeSet<BTreeMap<String, u8>>>(json!([{"b": 1}, {"a": 1}])).await;
@@ -364,6 +362,7 @@ mod arguments {
             ("the type 'FlatEnum'", refusal::<FlatEnum>()),
             ("the type 'FlatWrapper'", refusal::<FlatWrapper>()),
             ("the type 'NoTag'", refusal::<NoTag>()),
+            ("the type 'Untagged'", refusal::<Untagged>()),
             ("the type 'NoTagInside'", refusal::<NoTagInside>()),
             ("the type 'NoTagList'", refusal::<NoTagList>()),
             ("the type 'OrAnything'", refusal::<OrAnything>()),

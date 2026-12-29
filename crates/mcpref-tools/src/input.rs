@@ -17,7 +17,7 @@ use crate::ToolError;
 ///
 /// 1. Every struct and enum has `#[serde(deny_unknown_fields)]`. So does the input, if it holds itself.
 ///    The exception is a struct that flattens a map to keep any other name: it must not have it.
-/// 2. No enum is `#[serde(untagged)]`, unless its forms are plain, such as a number or a text.
+/// 2. No enum or variant is `#[serde(untagged)]`.
 /// 3. `#[serde(flatten)]` is only for such a map, and for a struct with named fields that flattens
 ///    nothing itself.
 /// 4. In an enum with a tag, a variant holds another type in a field with a name: `Has { value: Other }`.
@@ -68,8 +68,8 @@ pub fn close(schema: &mut JsonObject) -> Result<(), String> {
 /// one is broken, because a schema does not always show that.
 const RULES: &str = "\
 does not make clear which names it takes. Inside an input, every struct and enum needs \
-    `#[serde(deny_unknown_fields)]`, except a struct that flattens a map to keep any name. No enum is \
-    `untagged`, unless its forms are plain. Only that map, or a struct with named fields, is flattened. A \
+    `#[serde(deny_unknown_fields)]`, except a struct that flattens a map to keep any name. No enum or \
+    variant is `untagged`. Only that map, or a struct with named fields, is flattened. A \
     variant of an enum with a tag holds another type in a field with a name. A type from a library \
     becomes a plain field, such as a number of seconds. The comment of `Input` in the tools crate says \
     more";
@@ -96,22 +96,11 @@ fn find_unclear(input: &JsonObject) -> Option<String> {
 fn is_clear(schema: &JsonObject) -> bool {
     let is_open = has_type(schema, "object") && !schema.contains_key("additionalProperties");
     let forms = schema.get("anyOf").and_then(Value::as_array);
-    let forms = forms.into_iter().flatten();
-    // The null of an `Option`. A form that can be null, but also something else, is a real form.
-    let forms = forms.filter(|form| form.get("type").is_none_or(|kind| kind != "null"));
-    let forms: Vec<&Value> = forms.collect();
-    let is_choice = forms.len() > 1 && !forms.into_iter().all(is_plain);
-    !is_open && !is_choice
-}
-
-/// Whether a form is only a text, a number, or a boolean. The form for any value is `true`, which is no
-/// object, and it would take what another form refuses.
-fn is_plain(form: &Value) -> bool {
-    let plain = ["string", "integer", "number", "boolean"];
-    form.as_object().is_some_and(|form| {
-        let is_plain = plain.iter().any(|kind| has_type(form, kind));
-        is_plain && !has_type(form, "object") && !has_type(form, "array")
-    })
+    let is_option = forms.is_none_or(|forms| {
+        let is_null = |form: &Value| form.get("type").is_some_and(|kind| kind == "null");
+        matches!(forms.as_slice(), [form, null] if !is_null(form) && is_null(null))
+    });
+    !is_open && is_option
 }
 
 /// The type of an `Option` can be a list, such as `["object", "null"]`.
