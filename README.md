@@ -27,7 +27,8 @@ from yet.** The
 | Workspace, checks, and decision records | Built |
 | Core: discovery, versions, lists in pages, logs, and the audit log | Built |
 | Tools over standard input/output, with safety tests for each tool | Built |
-| Feature switches, a `scratch` container, and generating a project | Next |
+| Feature switches, and `just new` for a tool or a feature | Built |
+| A `scratch` container, and generating a project | Next |
 | Prompts, resources, network, authorization, and extensions | Planned |
 
 ## Try it

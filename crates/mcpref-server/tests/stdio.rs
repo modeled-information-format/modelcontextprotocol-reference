@@ -1,15 +1,12 @@
-//! The program itself, started as a client would start it.
+//! The program over standard input and output, with whatever features are built in.
 
 #[cfg(test)]
-mod program {
+mod stdio {
     use std::io::Write;
-    use std::path::{Path, PathBuf};
     use std::process::{Command, Output, Stdio};
     use std::time::Duration;
 
     use serde_json::{Value, json};
-
-    const SECRET: &str = "a-very-private-text";
 
     fn run(arguments: &[&str], input: &[Value]) -> Output {
         let mut child = Command::new(env!("CARGO_BIN_EXE_mcpref"))
@@ -37,15 +34,6 @@ mod program {
         json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params})
     }
 
-    fn save(id: u32) -> Value {
-        let arguments = json!({"text": SECRET});
-        request(
-            id,
-            "tools/call",
-            json!({"name": "mcpref_save_note", "arguments": arguments}),
-        )
-    }
-
     fn lines(text: &[u8]) -> Vec<Value> {
         let text = std::str::from_utf8(text).unwrap();
         text.lines()
@@ -53,27 +41,14 @@ mod program {
             .collect()
     }
 
-    fn file(name: &str) -> PathBuf {
-        let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
-        let _ = std::fs::remove_file(&path);
-        path
-    }
-
     #[test]
     fn a_client_is_served_until_it_leaves() {
-        let list = request(1, "tools/list", json!({}));
-        let output = run(&["stdio"], &[list, save(2)]);
+        let output = run(&["stdio"], &[request(1, "server/discover", json!({}))]);
         assert_eq!(output.status.code(), Some(0));
-        let mut answers = lines(&output.stdout);
-        answers.sort_by_key(|answer| answer["id"].as_u64());
+        let answers = lines(&output.stdout);
         assert_eq!(
-            answers[0]["result"]["tools"][0]["name"],
-            "mcpref_list_notes"
-        );
-        assert_eq!(answers[0]["result"]["tools"].as_array().unwrap().len(), 1);
-        assert_eq!(
-            answers[1]["error"]["code"], -32602,
-            "tools that write start off"
+            answers[0]["result"]["supportedVersions"],
+            json!(["2026-07-28"])
         );
         let events = lines(&output.stderr);
         assert_eq!(events.first().unwrap()["event"], "server_started");
@@ -81,62 +56,41 @@ mod program {
     }
 
     #[test]
-    fn a_change_is_audited_and_private_text_is_in_no_log() {
-        let (audit, log) = (file("audit.jsonl"), file("log.jsonl"));
-        let options = [
-            "stdio",
-            "--log-level",
-            "debug",
-            "--log-file",
-            log.to_str().unwrap(),
-            "--allow-writes",
-            "--audit-file",
-            audit.to_str().unwrap(),
-        ];
-        let wrong = json!({"name": "mcpref_save_note", "arguments": {SECRET: SECRET}});
-        let output = run(&options, &[save(1), request(2, "tools/call", wrong)]);
-        assert_eq!(output.status.code(), Some(0));
-        assert_eq!(output.stderr, b"");
-        let audit = std::fs::read(audit).unwrap();
-        let log = std::fs::read(log).unwrap();
-        let records = lines(&audit);
-        assert_eq!(records.len(), 2);
-        assert_eq!(records[0]["action"], "mcpref_save_note");
-        assert_eq!(records[1]["outcome"], "ok");
+    fn a_problem_has_its_own_exit_code_and_a_fix() {
+        let output = run(&["stdio", "--log-file", env!("CARGO_TARGET_TMPDIR")], &[]);
+        assert_eq!(output.status.code(), Some(4));
+        assert_eq!(output.stdout, b"");
+        let problem = lines(&output.stderr).pop().unwrap();
         assert!(
-            lines(&log)
-                .iter()
-                .any(|event| event["event"] == "tool_finished")
+            problem["type"]
+                .as_str()
+                .unwrap()
+                .ends_with("#file-unusable")
         );
-        for text in [audit, log] {
-            assert!(!String::from_utf8(text).unwrap().contains(SECRET));
-        }
+        assert_eq!(problem["exit_code"], 4);
+        assert_ne!(problem["suggested_fix"]["description"], "");
     }
 
     #[test]
-    fn a_problem_has_its_own_exit_code_and_a_fix() {
-        let folder = env!("CARGO_TARGET_TMPDIR");
-        for (arguments, code, kind) in [
-            (vec!["stdio", "--allow-writes"], 2, "audit-file-missing"),
-            (vec!["stdio", "--log-file", folder], 4, "file-unusable"),
-            (
-                vec!["stdio", "--allow-writes", "--audit-file", folder],
-                4,
-                "file-unusable",
-            ),
-        ] {
-            let output = run(&arguments, &[]);
-            assert_eq!(output.status.code(), Some(code), "{arguments:?}");
-            assert_eq!(output.stdout, b"");
-            let problem = lines(&output.stderr).pop().unwrap();
-            assert!(
-                problem["type"]
-                    .as_str()
-                    .unwrap()
-                    .ends_with(&format!("#{kind}"))
+    fn the_help_says_what_the_command_does() {
+        let output = run(&["stdio", "--help"], &[]);
+        let help = String::from_utf8(output.stdout).unwrap();
+        assert!(
+            help.starts_with("Serve one client over standard input and output\n"),
+            "{help}"
+        );
+    }
+
+    #[test]
+    fn a_log_level_is_one_of_five() {
+        for level in ["off", "error", "warn", "info", "debug"] {
+            let output = run(&["stdio", "--log-level", level], &[]);
+            assert_eq!(output.status.code(), Some(0));
+            assert_eq!(
+                output.stderr.is_empty(),
+                !matches!(level, "info" | "debug"),
+                "{level}"
             );
-            assert_eq!(problem["exit_code"], code);
-            assert_ne!(problem["suggested_fix"]["description"], "");
         }
         assert_eq!(
             run(&["stdio", "--log-level", "loud"], &[]).status.code(),

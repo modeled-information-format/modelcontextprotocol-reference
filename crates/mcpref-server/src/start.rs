@@ -3,31 +3,35 @@
 use std::fs::{File, OpenOptions};
 use std::io;
 use std::path::Path;
-use std::sync::Arc;
 use std::time::Duration;
 
+use clap::{ArgMatches, FromArgMatches};
 use jiff::Timestamp;
-use mcpref_core::audit::AuditLog;
 use mcpref_core::log::{self, Event};
 use mcpref_core::{Identity, Server, ServerBuilder};
-use mcpref_tools::Limits;
 use tokio::runtime::Builder;
 use tokio_util::sync::CancellationToken;
 
-use crate::cli::Options;
-use crate::{StartError, Transport, about, features};
+use crate::cli::LogOptions;
+use crate::features::{FEATURES, TRANSPORTS};
+use crate::{StartError, about};
 
 /// How long calls that are still running may take to stop.
 const LAST_MOMENT: Duration = Duration::from_secs(1);
 
 /// Runs the server until the client leaves or the system asks it to stop.
-pub fn run(transport: &Transport) -> Result<(), StartError> {
-    let options = transport.options();
+pub fn run(matches: &ArgMatches) -> Result<(), StartError> {
+    let (name, matches) = matches.subcommand().ok_or(StartError::NoTransport)?;
+    let mut transports = TRANSPORTS.iter();
+    let transport = transports
+        .find(|known| known.name() == name)
+        .ok_or(StartError::NoTransport)?;
+    let options = LogOptions::from_arg_matches(matches).map_err(StartError::parts)?;
     match &options.log_file {
         Some(path) => log::start(options.log_level, append(path)?, Timestamp::now)?,
         None => log::start(options.log_level, io::stderr(), Timestamp::now)?,
     }
-    let server = server(options)?;
+    let server = server(matches)?;
     // Two threads at least, so that one tool that blocks cannot stop the clock of the others.
     let threads = std::thread::available_parallelism().map_or(2, |count| count.get().max(2));
     let runtime = Builder::new_multi_thread()
@@ -38,36 +42,28 @@ pub fn run(transport: &Transport) -> Result<(), StartError> {
     let result = runtime.block_on(async {
         let stop = CancellationToken::new();
         tokio::spawn(stop_on_signal(stop.clone()));
-        Event::new("server_started").method("stdio").info();
-        match transport {
-            Transport::Stdio(_) => mcpref_stdio::serve(server, stop).await,
-        }
+        Event::new("server_started").method(transport.name()).info();
+        transport.serve(matches, server, stop).await
     });
     // Standard input cannot be interrupted, so do not wait for it for ever.
     runtime.shutdown_timeout(LAST_MOMENT);
     Event::new("server_stopped").info();
-    Ok(result?)
+    result
 }
 
-fn server(options: &Options) -> Result<Server, StartError> {
-    let audit = match (options.allow_writes, &options.audit_file) {
-        (false, _) => None,
-        (true, None) => return Err(StartError::NoAuditFile),
-        (true, Some(path)) => Some(AuditLog::new(append(path)?, Timestamp::now)),
-    };
+fn server(matches: &ArgMatches) -> Result<Server, StartError> {
     let version = env!("CARGO_PKG_VERSION");
-    let identity = Identity::new(about::NAMESPACE, about::NAME, version, about::DESCRIPTION)?;
-    let limits = Limits {
-        characters: options.max_result_characters,
-        calls: options.max_calls.max(1),
-    };
-    let tools = features::registry().offer(limits, audit)?;
-    Ok(ServerBuilder::new(identity)
-        .tools(Arc::new(tools))
-        .build()?)
+    let identity = Identity::new(about::NAMESPACE, about::NAME, version, about::DESCRIPTION)
+        .map_err(StartError::parts)?;
+    let start = ServerBuilder::new(identity);
+    let builder = FEATURES
+        .iter()
+        .try_fold(start, |builder, part| part.add(matches, builder))?;
+    builder.build().map_err(StartError::parts)
 }
 
-fn append(path: &Path) -> Result<File, StartError> {
+/// Opens a file to add to it.
+pub fn append(path: &Path) -> Result<File, StartError> {
     OpenOptions::new()
         .create(true)
         .append(true)

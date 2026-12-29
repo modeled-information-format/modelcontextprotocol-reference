@@ -9,6 +9,81 @@ use crate::{Input, Output, ToolError};
 const HALF_A_MINUTE: Duration = Duration::from_secs(30);
 
 /// A tool that changes nothing.
+///
+/// ```
+/// # use mcpref_core::CallContext;
+/// # use mcpref_tools::{ReadTool, Text, ToolError};
+/// # #[derive(serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+/// # struct Nothing {}
+/// struct Hello;
+///
+/// impl ReadTool for Hello {
+///     const NAME: &'static str = "demo_say_hello";
+///     const DESCRIPTION: &'static str = "Says hello.";
+///     type Input = Nothing;
+///     type Output = Text;
+///
+///     fn sample() -> Nothing {
+///         Nothing {}
+///     }
+///
+///     async fn run(&self, _: Nothing, _: CallContext) -> Result<Text, ToolError> {
+///         Ok(Text("hello".to_owned()))
+///     }
+/// }
+/// # mcpref_tools::Registry::new().read(Hello);
+/// ```
+///
+/// It does not compile without a description:
+///
+/// ```compile_fail
+/// # use mcpref_core::CallContext;
+/// # use mcpref_tools::{ReadTool, Text, ToolError};
+/// # #[derive(serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+/// # struct Nothing {}
+/// struct Hello;
+///
+/// impl ReadTool for Hello {
+///     const NAME: &'static str = "demo_say_hello";
+///     type Input = Nothing;
+///     type Output = Text;
+///
+///     fn sample() -> Nothing {
+///         Nothing {}
+///     }
+///
+///     async fn run(&self, _: Nothing, _: CallContext) -> Result<Text, ToolError> {
+///         Ok(Text("hello".to_owned()))
+///     }
+/// }
+/// # mcpref_tools::Registry::new().read(Hello);
+/// ```
+///
+/// Nor with an empty one:
+///
+/// ```compile_fail
+/// # use mcpref_core::CallContext;
+/// # use mcpref_tools::{ReadTool, Text, ToolError};
+/// # #[derive(serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+/// # struct Nothing {}
+/// struct Hello;
+///
+/// impl ReadTool for Hello {
+///     const NAME: &'static str = "demo_say_hello";
+///     const DESCRIPTION: &'static str = " ";
+///     type Input = Nothing;
+///     type Output = Text;
+///
+///     fn sample() -> Nothing {
+///         Nothing {}
+///     }
+///
+///     async fn run(&self, _: Nothing, _: CallContext) -> Result<Text, ToolError> {
+///         Ok(Text("hello".to_owned()))
+///     }
+/// }
+/// # mcpref_tools::Registry::new().read(Hello);
+/// ```
 pub trait ReadTool: Send + Sync + Sized + 'static {
     /// The name, such as `weather_get_forecast`: letters, digits, `_`, `-`, and `.`.
     const NAME: &'static str;
@@ -36,6 +111,60 @@ pub trait ReadTool: Send + Sync + Sized + 'static {
 }
 
 /// A tool that changes something. It is off until the server has an audit log for it.
+///
+/// ```
+/// # use mcpref_core::CallContext;
+/// # use mcpref_tools::{WriteTool, Text, ToolError};
+/// # #[derive(serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+/// # struct Nothing {}
+/// struct Hello;
+///
+/// impl WriteTool for Hello {
+///     const NAME: &'static str = "demo_say_hello";
+///     const DESCRIPTION: &'static str = "Says hello.";
+///     type Input = Nothing;
+///     type Output = Text;
+///
+///     fn target(_: &Nothing) -> String {
+///         "nothing".to_owned()
+///     }
+///
+///     fn stand_in() -> (Self, Nothing) {
+///         (Self, Nothing {})
+///     }
+///
+///     async fn run(&self, _: Nothing, _: CallContext) -> Result<Text, ToolError> {
+///         Ok(Text("hello".to_owned()))
+///     }
+/// }
+/// # mcpref_tools::Registry::new().write(Hello);
+/// ```
+///
+/// It does not compile without saying what it changes:
+///
+/// ```compile_fail
+/// # use mcpref_core::CallContext;
+/// # use mcpref_tools::{WriteTool, Text, ToolError};
+/// # #[derive(serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+/// # struct Nothing {}
+/// struct Hello;
+///
+/// impl WriteTool for Hello {
+///     const NAME: &'static str = "demo_say_hello";
+///     const DESCRIPTION: &'static str = "Says hello.";
+///     type Input = Nothing;
+///     type Output = Text;
+///
+///     fn stand_in() -> (Self, Nothing) {
+///         (Self, Nothing {})
+///     }
+///
+///     async fn run(&self, _: Nothing, _: CallContext) -> Result<Text, ToolError> {
+///         Ok(Text("hello".to_owned()))
+///     }
+/// }
+/// # mcpref_tools::Registry::new().write(Hello);
+/// ```
 pub trait WriteTool: Send + Sync + Sized + 'static {
     /// The name, such as `calendar_delete_event`: letters, digits, `_`, `-`, and `.`.
     const NAME: &'static str;

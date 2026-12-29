@@ -1,12 +1,11 @@
 //! Why the program stopped, for a person and for another program.
 
+use std::error::Error;
 use std::fmt;
 use std::io;
 use std::path::PathBuf;
 
-use mcpref_core::{BuildError, IdentityError, LogError};
-use mcpref_stdio::StdioError;
-use mcpref_tools::RegistryError;
+use mcpref_core::LogError;
 use serde::Serialize;
 use serde_json::Value;
 
@@ -25,18 +24,21 @@ pub enum StartError {
     /// Tools that write are on, with no place for the audit log.
     #[error("--allow-writes needs --audit-file, so that every change is recorded")]
     NoAuditFile,
+    /// The program was built with no transport.
+    #[error("this program was built with no transport, so no client can connect")]
+    NoTransport,
     /// The connection to the client failed.
-    #[error(transparent)]
-    Stdio(#[from] StdioError),
-    /// The name, version, or description of this server is not valid.
-    #[error(transparent)]
-    Identity(#[from] IdentityError),
-    /// The tools do not fit together.
-    #[error(transparent)]
-    Tools(#[from] RegistryError),
-    /// The features do not fit together.
-    #[error(transparent)]
-    Features(#[from] BuildError),
+    #[error("{source}")]
+    Connection {
+        /// The cause, from the transport.
+        source: Box<dyn Error + Send + Sync>,
+    },
+    /// The features do not fit together, or one of them is not valid.
+    #[error("{source}")]
+    Parts {
+        /// The cause, from the feature.
+        source: Box<dyn Error + Send + Sync>,
+    },
     /// Logging could not start.
     #[error(transparent)]
     Log(#[from] LogError),
@@ -46,6 +48,22 @@ pub enum StartError {
         /// The cause.
         source: io::Error,
     },
+}
+
+impl StartError {
+    /// The connection to the client failed.
+    pub fn connection(source: impl Error + Send + Sync + 'static) -> Self {
+        Self::Connection {
+            source: Box::new(source),
+        }
+    }
+
+    /// The features do not fit together, or one of them is not valid.
+    pub fn parts(source: impl Error + Send + Sync + 'static) -> Self {
+        Self::Parts {
+            source: Box::new(source),
+        }
+    }
 }
 
 /// The same, as RFC 9457 problem details.
@@ -98,14 +116,21 @@ impl From<&StartError> for Problem {
                 2,
                 "add --audit-file PATH, or leave out --allow-writes",
             ),
-            StartError::Stdio(_) => (
+            StartError::NoTransport => (
+                "no-transport",
+                "No transport is built in",
+                500,
+                70,
+                "build the program with a transport, such as the Cargo feature `stdio`",
+            ),
+            StartError::Connection { .. } => (
                 "connection-failed",
                 "The connection failed",
                 502,
                 5,
-                "check that the client speaks MCP 2026-07-28 over standard input and output",
+                "check that the client speaks MCP 2026-07-28 over this transport",
             ),
-            StartError::Identity(_) | StartError::Tools(_) | StartError::Features(_) => (
+            StartError::Parts { .. } => (
                 "parts-invalid",
                 "The parts of this server do not fit together",
                 500,

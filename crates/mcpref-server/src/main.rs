@@ -3,11 +3,10 @@
 use std::io::{IsTerminal, Write};
 use std::process::ExitCode;
 
-use clap::Parser;
-use mcpref_server::{Cli, Problem, run};
+use mcpref_server::{Problem, command, run};
 
 fn main() -> ExitCode {
-    let Err(error) = run(&Cli::parse().transport) else {
+    let Err(error) = run(&command().get_matches()) else {
         return ExitCode::SUCCESS;
     };
     let problem = Problem::from(&error);

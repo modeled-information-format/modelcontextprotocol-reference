@@ -24,13 +24,21 @@ address of a section on this page as its `type`.
 |---|---|---|
 | 400 | 2 | add --audit-file PATH, or leave out --allow-writes |
 
+## no-transport
+
+**No transport is built in.** The program was built without any Cargo feature that lets a client connect.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 500 | 70 | build the program with a transport, such as the Cargo feature `stdio` |
+
 ## connection-failed
 
 **The connection failed.** The first message was not a request, or the connection broke.
 
 | Status | Exit code | What to do |
 |---|---|---|
-| 502 | 5 | check that the client speaks MCP 2026-07-28 over standard input and output |
+| 502 | 5 | check that the client speaks MCP 2026-07-28 over this transport |
 
 ## parts-invalid
 

@@ -14,7 +14,19 @@ check: fmt-check rust-checks coverage msrv deny scripts-lint docs-lint
 rust-checks: lint doc-test doc-build
 
 # Everything, with the slow checks that are not in `check`
-gate: check
+gate: check features check-new
+
+# Build and test with no feature, each one, and all of them
+features:
+    node scripts/features.mjs
+
+# Add a working sample, with a test: `just new tool NAME` or `just new feature NAME`
+new KIND NAME:
+    node scripts/new.mjs {{quote(KIND)}} {{quote(NAME)}}
+
+# Add a tool and a feature to a copy of this project, and check the copy
+check-new:
+    scripts/check-new.sh
 
 test:
     cargo test --workspace --all-features
@@ -48,7 +60,7 @@ deny:
 
 # Build on the minimum supported Rust version
 msrv:
-    cargo +1.95 check --workspace --all-features --target-dir target/msrv
+    cargo +1.95 check --workspace --all-features --target-dir "${CARGO_TARGET_DIR:-target}/msrv"
 
 # Workflows, action pins, and shell scripts
 scripts-lint:

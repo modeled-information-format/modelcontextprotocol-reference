@@ -5,39 +5,26 @@ mod errors {
     use std::collections::BTreeSet;
     use std::io;
 
-    use mcpref_core::{BuildError, IdentityError, LogError};
+    use mcpref_core::LogError;
     use mcpref_server::{Problem, StartError};
-    use mcpref_stdio::StdioError;
-    use mcpref_tools::RegistryError;
 
     const PAGE: &str = include_str!("../../../docs/reference/errors.md");
 
     fn every_problem() -> Vec<Problem> {
         let source = || io::Error::other("no");
-        let identity = mcpref_core::Identity::new("", "", "", "").unwrap_err();
-        let errors: [StartError; 8] = [
+        let errors: [StartError; 7] = [
             StartError::File {
                 path: "x".into(),
                 source: source(),
             },
             StartError::NoAuditFile,
-            StdioError::Connection.into(),
-            IdentityError::into(identity),
-            RegistryError::NameTwice { name: "x" }.into(),
-            build_error().into(),
+            StartError::NoTransport,
+            StartError::connection(source()),
+            StartError::parts(source()),
             log_error().into(),
             StartError::Runtime { source: source() },
         ];
         errors.iter().map(Problem::from).collect()
-    }
-
-    fn build_error() -> BuildError {
-        use mcpref_core::{Identity, ServerBuilder};
-        use mcpref_tools::{Limits, Registry};
-        let tools = || std::sync::Arc::new(Registry::new().offer(Limits::default(), None).unwrap());
-        let identity = Identity::new("com.example", "test", "1", "A test").unwrap();
-        let twice = ServerBuilder::new(identity).tools(tools()).tools(tools());
-        twice.build().err().unwrap()
     }
 
     fn log_error() -> LogError {

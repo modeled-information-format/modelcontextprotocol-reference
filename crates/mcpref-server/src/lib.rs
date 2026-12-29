@@ -2,11 +2,12 @@
 
 mod about;
 mod cli;
-mod features;
+mod feature;
+pub mod features;
 mod problem;
 mod start;
 
-pub use cli::{Cli, Transport};
-pub use features::registry;
-pub use problem::{Problem, StartError};
+pub use cli::command;
+pub use feature::{Feature, Serving, Transport};
+pub use problem::{Fix, Problem, StartError};
 pub use start::run;

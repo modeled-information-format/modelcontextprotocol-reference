@@ -2,4 +2,6 @@
 //!
 //! `just new tool <name>` adds both.
 
-mcpref_tools::tools! {}
+mcpref_tools::tools! {
+    // One line for each file, such as `get_forecast,`.
+}

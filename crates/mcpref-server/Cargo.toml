@@ -15,6 +15,26 @@ publish = false
 name = "mcpref"
 path = "src/main.rs"
 
+# Leaves out a test when a feature that it needs is off.
+[[test]]
+name = "safety"
+required-features = ["tools"]
+
+[[test]]
+name = "samples"
+required-features = ["example", "stdio"]
+
+[[test]]
+name = "stdio"
+required-features = ["stdio"]
+
+# One feature for each optional crate. `crates/mcpref-server/src/features.rs` says what each one adds.
+[features]
+default = ["stdio", "tools", "example"]
+stdio = ["dep:mcpref-stdio"]
+tools = ["dep:mcpref-custom", "dep:mcpref-tools"]
+example = ["tools", "dep:mcpref-example"]
+
 [lints]
 workspace = true
 
@@ -22,10 +42,10 @@ workspace = true
 clap.workspace = true
 jiff.workspace = true
 mcpref-core.workspace = true
-mcpref-custom.workspace = true
-mcpref-example.workspace = true
-mcpref-stdio.workspace = true
-mcpref-tools.workspace = true
+mcpref-custom = { workspace = true, optional = true }
+mcpref-example = { workspace = true, optional = true }
+mcpref-stdio = { workspace = true, optional = true }
+mcpref-tools = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
