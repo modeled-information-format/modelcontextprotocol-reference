@@ -9,7 +9,8 @@ mcpref stdio [OPTIONS]
 ```
 
 `stdio` serves one client over standard input and output, and stops when the input ends or the program
-gets an interrupt or terminate signal. Calls that are running when the input ends are finished first.
+gets an interrupt or terminate signal. Calls that are running when the input ends are finished first,
+if that takes at most ten minutes.
 
 | Option | Default | Meaning |
 |---|---|---|

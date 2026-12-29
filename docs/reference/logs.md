@@ -29,6 +29,7 @@ libraries are left out, because some hold whole requests.
 | `request_finished` | A request was answered |
 | `request_refused` | An older client sent `initialize` or `ping`, which this version of the protocol does not have |
 | `tool_finished` | A tool call was answered. `refused` means that the tool did not run |
+| `calls_stopped` | The input ended, and calls still ran ten minutes later. They were stopped |
 | `audit_failed` | The second record of a change could not be written |
 | `panic` | Code failed. The fields `file` and `line` say where. Its message is left out |
 

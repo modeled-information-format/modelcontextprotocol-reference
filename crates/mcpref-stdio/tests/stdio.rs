@@ -158,4 +158,11 @@ mod stdio {
         let talking = tokio::time::timeout(Duration::from_secs(60), talk(&lines));
         assert!(talking.await.unwrap().1.is_ok());
     }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_call_that_hangs_does_not_keep_the_server_for_ever() {
+        let lines = [request(1, "slow/never", "2026-07-28")];
+        let talking = tokio::time::timeout(Duration::from_secs(700), talk(&lines));
+        assert!(talking.await.is_ok());
+    }
 }

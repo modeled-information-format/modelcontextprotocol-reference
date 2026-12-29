@@ -4,6 +4,7 @@ use std::borrow::Cow;
 use std::collections::HashSet;
 use std::io;
 use std::pin::Pin;
+use std::time::Duration;
 
 use mcpref_core::log::Event;
 use mcpref_core::{PROTOCOL_VERSION, Server};
@@ -17,7 +18,12 @@ use rmcp::transport::Transport;
 use rmcp::transport::async_rw::AsyncRwTransport;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::watch;
+use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
+
+/// How long calls may still run after the input ended. Without a limit, a call that hangs would keep
+/// the program running after its client has gone.
+const LONGEST_WAIT: Duration = Duration::from_secs(600);
 
 /// Why the connection failed.
 #[derive(Debug, thiserror::Error)]
@@ -32,7 +38,7 @@ pub enum StdioError {
 }
 
 /// Serves one client over standard input and output, until the input ends or `stop` is cancelled.
-/// Calls that are running when the input ends are finished first.
+/// Calls that are running when the input ends are finished first, if that takes at most ten minutes.
 pub async fn serve(server: Server, stop: CancellationToken) -> Result<(), StdioError> {
     serve_on(server, tokio::io::stdin(), tokio::io::stdout(), stop).await
 }
@@ -52,7 +58,7 @@ where
         inner: AsyncRwTransport::new(read, write),
         refusal: None,
         open: watch::Sender::default(),
-        ended: false,
+        latest: None,
     };
     let running = match serve_server_with_ct(server, transport, stop).await {
         Ok(running) => running,
@@ -72,7 +78,7 @@ type Sending = Pin<Box<dyn Future<Output = Result<(), io::Error>> + Send>>;
 /// Refuses the requests of older protocol versions itself. `rmcp` would answer an early `ping`, and
 /// would close the connection after an `initialize`, so that the client could not try again.
 ///
-/// It also holds back the end of the input until every request has its answer, because `rmcp` stops the
+/// It also holds back the end of the input until every request has its answer or ten minutes have passed, because `rmcp` stops the
 /// calls that still run five seconds after it.
 struct Current<T> {
     inner: T,
@@ -80,13 +86,21 @@ struct Current<T> {
     refusal: Option<Sending>,
     /// The requests that have no answer yet.
     open: watch::Sender<HashSet<RequestId>>,
-    /// Whether the input has ended.
-    ended: bool,
+    /// Once the input has ended, when to stop waiting for answers. It is kept here because `receive` can
+    /// be dropped and called again, which must not start the time again.
+    latest: Option<Instant>,
 }
 
 fn close(open: &watch::Sender<HashSet<RequestId>>, id: Option<&RequestId>) {
     if let Some(id) = id {
         open.send_modify(|open| drop(open.take(id)));
+    }
+}
+
+async fn all_answered(mut open: watch::Receiver<HashSet<RequestId>>, latest: Instant) {
+    let answered = open.wait_for(HashSet::is_empty);
+    if tokio::time::timeout_at(latest, answered).await.is_err() {
+        Event::new("calls_stopped").warn();
     }
 }
 
@@ -150,13 +164,12 @@ where
                 self.refusal = None;
                 sent.ok()?;
             }
-            if self.ended {
-                let mut open = self.open.subscribe();
-                let _ = open.wait_for(HashSet::is_empty).await;
+            if let Some(latest) = self.latest {
+                all_answered(self.open.subscribe(), latest).await;
                 return None;
             }
             let Some(message) = self.inner.receive().await else {
-                self.ended = true;
+                self.latest = Some(Instant::now() + LONGEST_WAIT);
                 continue;
             };
             let Some(refusal) = refuse(&message) else {
