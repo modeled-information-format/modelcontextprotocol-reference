@@ -67,7 +67,8 @@ both.*
 - 4.2 WHILE it uses standard input/output, THE server SHALL write logs only to standard error.
 - 4.3 THE HTTP transport SHALL listen on `127.0.0.1` unless told otherwise.
 - 4.4 IF an HTTP request has an `Origin` or `Host` that is not allowed, THEN THE server SHALL
-  refuse it.
+  refuse it. Health checks (9.5) skip the `Host` check, and the server card and AI Catalog (6.6) skip
+  the `Origin` check.
 - 4.5 IF the server is told to listen beyond this computer without authorization, THEN THE server
   SHALL refuse to start, unless a separate option accepts that risk by name.
 - 4.6 WHERE authorization is on, THE server SHALL publish Protected Resource Metadata, and SHALL
