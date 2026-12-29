@@ -243,6 +243,30 @@ mod arguments {
     }
 
     #[derive(Serialize, Deserialize, JsonSchema)]
+    #[serde(untagged)]
+    enum OrAnything {
+        Sized(Size),
+        Any(Value),
+    }
+
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    #[serde(tag = "kind", deny_unknown_fields)]
+    enum TagOrAnything {
+        Round {
+            size: u8,
+        },
+        #[serde(untagged)]
+        Other(Value),
+    }
+
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    #[serde(untagged)]
+    enum OrMaybeMap {
+        Sized(Size),
+        Map(Option<BTreeMap<String, Value>>),
+    }
+
+    #[derive(Serialize, Deserialize, JsonSchema)]
     struct Wrapper(Size);
 
     #[derive(Serialize, Deserialize, JsonSchema)]
@@ -342,6 +366,9 @@ mod arguments {
             ("the type 'NoTag'", refusal::<NoTag>()),
             ("the type 'NoTagInside'", refusal::<NoTagInside>()),
             ("the type 'NoTagList'", refusal::<NoTagList>()),
+            ("the type 'OrAnything'", refusal::<OrAnything>()),
+            ("the type 'TagOrAnything'", refusal::<TagOrAnything>()),
+            ("the type 'OrMaybeMap'", refusal::<OrMaybeMap>()),
             ("the type 'AnyData'", refusal::<AnyData>()),
             ("the type 'HoldsExtra'", refusal::<HoldsExtra>()),
             ("the type 'HoldsWrapper'", refusal::<HoldsWrapper>()),

@@ -16,8 +16,10 @@ use crate::ToolError;
 /// starts only if each of them follows these rules:
 ///
 /// 1. Every struct and enum has `#[serde(deny_unknown_fields)]`. So does the input, if it holds itself.
+///    The exception is a struct that flattens a map to keep any other name: it must not have it.
 /// 2. No enum is `#[serde(untagged)]`, unless its forms are plain, such as a number or a text.
-/// 3. `#[serde(flatten)]` is only for a plain struct that flattens nothing itself.
+/// 3. `#[serde(flatten)]` is only for such a map, and for a struct with named fields that flattens
+///    nothing itself.
 /// 4. In an enum with a tag, a variant holds another type in a field with a name: `Has { value: Other }`.
 /// 5. A type from a library, such as `Duration`, becomes a plain field, such as a number of seconds.
 ///
@@ -30,6 +32,7 @@ use crate::ToolError;
 /// - An untagged choice between one struct and nothing looks like an `Option`. Use an `Option`.
 /// - A flattened struct that flattens another one makes `serde` refuse valid calls.
 /// - `#[serde(flatten)]` on an `Option` takes a wrong value as no value.
+/// - A struct that flattens a map and has `deny_unknown_fields` refuses the names that it should keep.
 /// - `#[serde(alias)]` gives a name that clients cannot see.
 pub trait Input: DeserializeOwned + Serialize + JsonSchema + Send + 'static {}
 
@@ -64,10 +67,12 @@ pub fn close(schema: &mut JsonObject) -> Result<(), String> {
 /// What to say about any type that the server cannot check. It lists the rules and does not guess which
 /// one is broken, because a schema does not always show that.
 const RULES: &str = "\
-    does not make clear which names it takes. Inside an input, every struct and enum needs \
-    `#[serde(deny_unknown_fields)]`, no enum is `untagged` or flattened, a variant of an enum with a tag \
-    holds another type in a field with a name, and a type from a library becomes a plain field, such as \
-    a number of seconds. The comment of `Input` in the tools crate says more";
+does not make clear which names it takes. Inside an input, every struct and enum needs \
+    `#[serde(deny_unknown_fields)]`, except a struct that flattens a map to keep any name. No enum is \
+    `untagged`, unless its forms are plain. Only that map, or a struct with named fields, is flattened. A \
+    variant of an enum with a tag holds another type in a field with a name. A type from a library \
+    becomes a plain field, such as a number of seconds. The comment of `Input` in the tools crate says \
+    more";
 
 /// Finds a type inside the input whose schema is not one of the few that the server can check.
 fn find_unclear(input: &JsonObject) -> Option<String> {
@@ -91,15 +96,22 @@ fn find_unclear(input: &JsonObject) -> Option<String> {
 fn is_clear(schema: &JsonObject) -> bool {
     let is_open = has_type(schema, "object") && !schema.contains_key("additionalProperties");
     let forms = schema.get("anyOf").and_then(Value::as_array);
-    let forms = forms.into_iter().flatten().filter_map(Value::as_object);
-    let forms: Vec<&JsonObject> = forms.filter(|form| !has_type(form, "null")).collect();
+    let forms = forms.into_iter().flatten();
+    // The null of an `Option`. A form that can be null, but also something else, is a real form.
+    let forms = forms.filter(|form| form.get("type").is_none_or(|kind| kind != "null"));
+    let forms: Vec<&Value> = forms.collect();
     let is_choice = forms.len() > 1 && !forms.into_iter().all(is_plain);
     !is_open && !is_choice
 }
 
-fn is_plain(schema: &JsonObject) -> bool {
+/// Whether a form is only a text, a number, or a boolean. The form for any value is `true`, which is no
+/// object, and it would take what another form refuses.
+fn is_plain(form: &Value) -> bool {
     let plain = ["string", "integer", "number", "boolean"];
-    plain.iter().any(|kind| has_type(schema, kind)) && !has_type(schema, "object")
+    form.as_object().is_some_and(|form| {
+        let is_plain = plain.iter().any(|kind| has_type(form, kind));
+        is_plain && !has_type(form, "object") && !has_type(form, "array")
+    })
 }
 
 /// The type of an `Option` can be a list, such as `["object", "null"]`.
