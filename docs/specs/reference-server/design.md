@@ -122,6 +122,9 @@ webhooks are on. (3.4, 6.3)
   to return. Without this, a caller could flood someone else's address. An operator can also list
   trusted addresses, which skip the challenge. The result is kept for each caller and address. (6.7)
 - Each delivery is signed as the Events specification describes, and signed again on each retry. (6.8)
+- `rmcp`'s `TaskManager` finds a task by its ID alone. So `mcpref-tasks` stores the caller with each
+  task and checks it before `tasks/get`, `tasks/update`, and `tasks/cancel`, and before it sends task
+  notifications. Another caller gets the same answer as for an unknown ID. A test uses two callers. (6.3)
 - Tools are read-only by default. The sample that writes sits behind a switch that starts off.
 
 ## Logs and telemetry
