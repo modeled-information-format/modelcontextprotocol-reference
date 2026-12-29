@@ -54,7 +54,8 @@ special cases.*
 - 3.9 IF a tool call has an argument the tool does not define, THEN THE server SHALL refuse the
   call and name the argument.
 - 3.10 THE server SHALL limit the text of each tool result, to 25,000 characters by default, and
-  give a cursor for the rest. It SHALL NOT shorten a resource, a prompt, or a skill file.
+  give a cursor for the rest. All pages joined SHALL equal the whole text. It SHALL NOT shorten a
+  resource, a prompt, a skill file, or the result of a tool that writes.
 
 ## 4. Transports and authorization
 

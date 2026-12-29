@@ -89,6 +89,12 @@ in logs. A new tool is covered from its first build. (10.7)
 **A new feature crate** implements a provider trait. It is added in two places: `Cargo.toml` and the
 one file in `mcpref-server` that lists the features. `just new feature` writes both. (10.2, 10.8)
 
+**Long results come in pages.** MCP has no cursor for tool results, so the core adds an optional
+`cursor` argument to the schema of each read-only tool. The cursor holds the position and a hash of
+the whole text. The server keeps nothing: it runs the tool again and returns the next page. If the
+text has changed, it says so and asks the client to start again. A tool that writes is never run a
+second time for a page, so its result is returned whole. (3.4, 3.10)
+
 ## Older clients
 
 `rmcp` accepts older versions by default, so the server lists only 2026-07-28 as supported. Over
