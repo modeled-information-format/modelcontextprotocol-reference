@@ -72,7 +72,7 @@ The core does the safety work, so that the author of a tool writes only what the
 | The author writes | The server supplies |
 |---|---|
 | One Rust type for the input | The JSON Schema, and refusal of unknown or invalid arguments (3.9, 10.3) |
-| A description, and `ReadOnly` or `Writes` | The four annotations, and a build error if either is missing (10.4) |
+| A description, and `ReadOnly` or `Writes` | The four annotations, and a build error if either is missing. A tool that writes is marked destructive, not repeatable, and open to the outside unless its author says otherwise (10.4) |
 | The audit target, for a tool that writes | The audit records, and a switch that starts off (9.3, 10.5) |
 | A sample input for a read-only tool, or a stand-in for what a writing tool changes | The safety tests (10.7) |
 | The work itself, returning a result or an error | The time limit, size limit, logs, traces, and error format (3.10, 10.6) |
@@ -147,8 +147,8 @@ webhooks are on. (3.4, 6.3)
   and checks it on every task method. Another caller gets the same answer as for an unknown ID. (6.3)
 - A webhook address is checked again at each delivery, and the server connects to the address that it
   checked. Redirects are not followed. (6.5)
-- A webhook address confirms that it wants events by returning a signed, single-use challenge, unless
-  an operator has listed it as trusted. (6.7)
+- The server sends a new webhook address a signed, single-use challenge. The address confirms by
+  sending the plain value back, unless an operator has listed it as trusted. (6.7)
 - An event provider has to say who may see an event. There is no default. (6.9)
 
 ## Logs and telemetry
@@ -191,6 +191,9 @@ or Roots. The owner left those features out, so these four fail by design:
 
 The last one checks that the server never asks for input the client did not declare. A test of our
 own covers that rule with elicitation. (3.6)
+
+`server-stateless` also needs a tool that asks for Sampling and is refused with `-32021`. Only
+`mcpref-conformance` has it, and it never sends a Sampling request, so D3 still holds.
 
 The project therefore says "2026-07-28, without the deprecated features", never "fully
 conformant". The suite has no Events or Server Cards scenarios, so this project tests those itself.
@@ -238,13 +241,13 @@ how it works, records that in its own documentation, and proves the rule with th
 | Part | Task | The tests have to show |
 |---|---|---|
 | Panics, time limits, and cancellation | 1.3 | A call that panics, takes too long, or is cancelled stops, or keeps its place in the limit until it ends. Other calls go on. No private text is logged (9.2, 10.6) |
-| Audit records | 1.2, 4.2 | Each first record gets a second one after success, failure, panic, time limit, cancellation, and an expired task. A record that cannot be written stops further writes (9.3) |
+| Audit records | 1.3, 4.2 | Each first record gets a second one after success, failure, panic, time limit, cancellation, and an expired task (9.3) |
 | Lifetime of a task | 4.2 | A task runs past the call's time limit and past `rmcp`'s default of five minutes, and ends at its own lifetime (6.11) |
 | Pages of a tool result | 1.3 | The pages join to the whole, and changed data gives an error (3.11) |
 | Safety tests | 1.3 | They fail for a bad tool, count every registered tool, and never make a real change (10.7) |
 | Template answers | 1.6 | Hyphens, quotes, backslashes, and too long a name or description are handled or refused (1.3) |
 | `requestState` key | 2.4 | Without a long enough key, an HTTP server with `input` refuses to start; standard input/output needs none (3.7) |
-| Missing version or `_meta` | 1.2, 3.1 | Each transport refuses the request, with the code that the specification gives (3.2, 3.3) |
+| Missing version or `_meta` | 1.3, 3.1 | Each transport refuses the request, with the code that the specification gives (3.2, 3.3) |
 | Server card start-up | 5.1 | A missing public address stops an HTTP server, and has no effect on standard input/output (6.6) |
 | Access to events | 5.2, 5.3 | Every poll, stream, and webhook is checked at the start and again while it lasts (6.9) |
 

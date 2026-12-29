@@ -47,7 +47,8 @@ special cases.*
 - 3.5 THE server SHALL support tools, resources, resource templates, prompts, completion,
   `subscriptions/listen`, pagination, caching hints, progress, and cancellation.
 - 3.6 WHEN the server needs more input, THE server SHALL return an `InputRequiredResult`, and
-  only for a kind of input that the client declared.
+  only for a kind of input that the client declared. IF it needs another kind, THEN THE server SHALL
+  refuse the request with `-32021` and name what is missing.
 - 3.7 IF `requestState` was changed, has expired, or belongs to another request, THEN THE server
   SHALL refuse it. WHERE authorization is on, the same applies when it belongs to another caller.
 - 3.8 THE server SHALL list items in the same order each time.
@@ -66,7 +67,7 @@ special cases.*
 both.*
 
 - 4.1 THE server SHALL support standard input/output and Streamable HTTP, each as a feature.
-- 4.2 WHILE it uses standard input/output, THE server SHALL write logs only to standard error.
+- 4.2 WHILE it uses standard input/output, THE server SHALL never write logs to standard output.
 - 4.3 THE HTTP transport SHALL listen on `127.0.0.1` unless told otherwise.
 - 4.4 IF an HTTP request has an `Origin` or `Host` that is not allowed, THEN THE server SHALL
   refuse it. Health checks (9.5) skip the `Host` check, and the server card and AI Catalog (6.6) skip
@@ -104,9 +105,11 @@ that I can sign, approve, and roll back each one.*
 - 6.1 THE template SHALL implement the server side of Tasks, Skills, Apps, Events, and Server
   Cards, each in its own crate.
 - 6.2 IF a client did not declare the Tasks extension, THEN THE server SHALL NOT return a task to it.
+  IF the work can only run as a task, THEN THE server SHALL refuse the call with `-32021`.
 - 6.3 WHERE authorization is on, THE server SHALL let only the caller who made a task or a webhook
   subscription use it.
-- 6.4 THE Events crate SHALL support poll, push, and webhook delivery.
+- 6.4 THE Events extension SHALL support poll and push delivery, and webhook delivery as a separate
+  feature.
 - 6.5 IF a webhook address is not `https`, or leads to a private or local network, THEN THE server
   SHALL refuse it, both when subscribing and on each delivery.
 - 6.6 WHERE HTTP is in use, THE server card SHALL be built from the same values as `server/discover`, and SHALL be valid
@@ -160,14 +163,15 @@ exposing private data.*
 - 9.3 WHERE tools that write are on, THE server SHALL write an audit record before each call to one,
   with the time, client, action, and target, and another with the outcome when the work ends, also when
   it fails, is stopped, or expires. It SHALL hold no other argument, content, or credential. IF the
-  first record cannot be written, THEN THE server SHALL refuse the call.
+  first record cannot be written, THEN THE server SHALL refuse the call. IF a second record cannot be written, THEN THE server SHALL refuse further
+  writes until the audit log works again.
 - 9.4 IF the log or audit file cannot be opened, or tools that write are on and no place for the audit
   log is set, THEN THE server SHALL refuse to start.
 - 9.5 THE HTTP transport SHALL answer `/livez` and `/readyz` without a token, whatever the `Host`,
   and without giving reasons.
 - 9.6 WHERE the `telemetry` feature is built in, THE server SHALL export nothing and open no
   metrics endpoint until the settings turn each one on.
-- 9.7 WHEN a request carries valid trace context, THE server SHALL link its trace to it, and SHALL
+- 9.7 WHERE trace export is on, WHEN a request carries valid trace context, THE server SHALL link its trace to it, and SHALL
   NOT use those values for any other decision.
 - 9.8 THE metrics endpoint SHALL listen on `127.0.0.1`, unless a separate option accepts by name the
   risk of opening it further.
@@ -191,6 +195,9 @@ the safe way is also the easy way.*
   keep up to date. They SHALL NOT make a real change.
 - 10.8 WHEN a developer adds a feature crate, THE change SHALL NOT edit `mcpref-core` or another
   feature crate.
+- 10.9 THE server SHALL limit how many tool calls run at once. IF the limit is reached, THEN THE server
+  SHALL refuse the next call with an error that says to try again. Event streams and subscriptions
+  SHALL NOT count.
 
 ## Out of scope
 

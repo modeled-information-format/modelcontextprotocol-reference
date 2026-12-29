@@ -17,7 +17,7 @@ If a gate fails, stop and report. Do not start the next phase.
 - [ ] 1.1 Workspace, root files, `just check`, workflows, and decision records for D1 to D5. Later tasks
   add records for D15 (1.2), D17 (1.3), and D10 and D11 (2.1); the design's table covers the rest (1.4, 8.1, 8.5)
 - [ ] 1.2 `mcpref-core`: traits, builder, dispatch, `server/discover`, refusal of older versions, caching hints, pagination, progress, cancellation, logs, and the audit log (2.2, 3.1 to 3.5, 9.1 to 9.4)
-- [ ] 1.3 `mcpref-tools`, `mcpref-stdio`, `mcpref-server`, `mcpref-example`, `mcpref-custom`, and `mcpref-testkit` (3.8 to 3.11, 4.1, 4.2, 10.1, 10.3 to 10.7)
+- [ ] 1.3 `mcpref-tools`, `mcpref-stdio`, `mcpref-server`, `mcpref-example`, `mcpref-custom`, and `mcpref-testkit` (3.2, 3.3, 3.5, 3.8 to 3.11, 4.1, 4.2, 9.3, 10.1, 10.3 to 10.7, 10.9)
 - [ ] 1.4 Feature switches, `just features`, and `just new` (2.1 to 2.5, 10.2, 10.8)
 - [ ] 1.5 `scratch` container and `just container` (7.1, 7.2)
 - [ ] 1.6 `cargo-generate` hook and `just template` (1.1 to 1.4, and 1.5 for the sample tool)
@@ -57,7 +57,7 @@ stops the server with the file named.
 ## Phase 5: Server Cards and Events (v0.5.0)
 
 - [ ] 5.1 `mcpref-server-card`, checked against the published schema (4.4, 6.1, 6.6)
-- [ ] 5.2 `mcpref-events`: the push test first, then poll and push (6.4, 6.9)
+- [ ] 5.2 `mcpref-events`: the push test first, then poll and push (6.1, 6.4 except webhooks, 6.9, 10.9)
 - [ ] 5.3 `mcpref-events-webhook` (6.3 to 6.5, 6.7 to 6.10)
 
 **Gate:** each "MUST" for a server in the Events and Server Cards specifications has a passing test, or a
