@@ -19,7 +19,7 @@ use crate::ToolError;
 ///    The exception is a struct that flattens a map to keep any other name: it must not have it.
 /// 2. No enum or variant is `#[serde(untagged)]`.
 /// 3. `#[serde(flatten)]` is only for such a map, and for a struct with named fields that flattens
-///    nothing itself.
+///    nothing itself. A variant of an enum never flattens a map: put the map in a struct of its own.
 /// 4. In an enum with a tag, a variant holds another type in a field with a name: `Has { value: Other }`.
 /// 5. A type from a library, such as `Duration`, becomes a plain field, such as a number of seconds.
 ///
@@ -32,7 +32,8 @@ use crate::ToolError;
 /// - An untagged choice between one struct and nothing looks like an `Option`. Use an `Option`.
 /// - A flattened struct that flattens another one makes `serde` refuse valid calls.
 /// - `#[serde(flatten)]` on an `Option` takes a wrong value as no value.
-/// - A struct that flattens a map and has `deny_unknown_fields` refuses the names that it should keep.
+/// - A struct or a variant that flattens a map and has `deny_unknown_fields` refuses the names that it
+///   should keep.
 /// - `#[serde(alias)]` gives a name that clients cannot see.
 pub trait Input: DeserializeOwned + Serialize + JsonSchema + Send + 'static {}
 
@@ -137,8 +138,8 @@ fn parts<'a>(schema: &'a JsonObject, name: &str) -> Vec<(String, &'a JsonObject)
         .collect()
 }
 
-/// Checks the arguments. The names at the top are compared with the schema, and `serde` refuses the
-/// others, because `close` made sure that every type inside the input does so.
+/// Checks the arguments. The names at the top are compared with the schema. `serde` refuses the others,
+/// because `close` made sure that every type inside the input either refuses other names or keeps them.
 pub fn parse<T: Input>(arguments: JsonObject, schema: &JsonObject) -> Result<T, ToolError> {
     let known = schema.get("properties").and_then(Value::as_object);
     let closed = schema.get("additionalProperties") == Some(&Value::Bool(false));
