@@ -23,6 +23,7 @@ pub fn page<T>(items: Vec<T>, cursor: Option<&str>, size: usize) -> Result<Page<
             .parse::<usize>()
             .ok()
             .filter(|start| *start > 0 && *start < items.len() && start.is_multiple_of(size))
+            .filter(|start| start.to_string() == cursor)
             .ok_or_else(|| {
                 ErrorData::invalid_params("unknown cursor; start again without one", None)
             })?,

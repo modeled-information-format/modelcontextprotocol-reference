@@ -21,7 +21,17 @@ mod page {
 
     #[test]
     fn a_cursor_that_the_server_did_not_make_is_refused() {
-        for cursor in ["", "0", "-1", "2", "99", "x", "99999999999999999999999"] {
+        for cursor in [
+            "",
+            "0",
+            "-1",
+            "+3",
+            "03",
+            "2",
+            "99",
+            "x",
+            "99999999999999999999999",
+        ] {
             let error = page(vec![1, 2, 3, 4], Some(cursor), 3).unwrap_err();
             assert_eq!(error.code.0, -32602, "{cursor}");
         }
