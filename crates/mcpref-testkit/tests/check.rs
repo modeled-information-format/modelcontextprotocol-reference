@@ -7,7 +7,8 @@ mod check {
 
     use mcpref_core::CallContext;
     use mcpref_testkit::check;
-    use mcpref_tools::{ReadTool, Registry, Text, ToolError, WriteTool};
+    use mcpref_tools::{Output, ReadTool, Registry, Structured, Text, ToolError, WriteTool};
+    use rmcp::model::{CallToolResult, ContentBlock};
     use schemars::JsonSchema;
     use serde::{Deserialize, Serialize};
 
@@ -79,6 +80,85 @@ mod check {
         async fn run(&self, _: Good, _: CallContext) -> Result<Text, ToolError> {
             Err(ToolError::new("it never works"))
         }
+    }
+
+    struct Image;
+
+    impl Output for Image {
+        fn into_result(self) -> Result<CallToolResult, ToolError> {
+            let image = ContentBlock::image("AAAA", "image/png");
+            Ok(CallToolResult::success(vec![image]))
+        }
+    }
+
+    struct Draws;
+
+    impl ReadTool for Draws {
+        const NAME: &'static str = "test_draws";
+        const DESCRIPTION: &'static str = "Draws.";
+        type Input = Good;
+        type Output = Image;
+
+        fn sample() -> Good {
+            Reads::sample()
+        }
+
+        async fn run(&self, _: Good, _: CallContext) -> Result<Image, ToolError> {
+            Ok(Image)
+        }
+    }
+
+    /// Has a type inside its input with a field that has no description.
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    struct Search {
+        /// What to look for.
+        filter: Filter,
+    }
+
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    #[serde(deny_unknown_fields)]
+    struct Filter {
+        word: String,
+    }
+
+    #[derive(Serialize, JsonSchema)]
+    struct Found {
+        items: Vec<String>,
+        next: Option<String>,
+    }
+
+    struct FindsNothing;
+
+    impl ReadTool for FindsNothing {
+        const NAME: &'static str = "test_finds_nothing";
+        const DESCRIPTION: &'static str = "Finds nothing.";
+        type Input = Search;
+        type Output = Structured<Found>;
+
+        fn sample() -> Search {
+            let word = "x".to_owned();
+            Search {
+                filter: Filter { word },
+            }
+        }
+
+        async fn run(&self, _: Search, _: CallContext) -> Result<Structured<Found>, ToolError> {
+            let items = Vec::new();
+            Ok(Structured(Found { items, next: None }))
+        }
+    }
+
+    #[tokio::test]
+    async fn an_image_is_a_result_and_an_empty_list_is_not() {
+        let mut registry = Registry::new();
+        registry.read(Draws).read(FindsNothing);
+        assert_eq!(
+            check(&registry).await.faults,
+            [
+                "test_finds_nothing: 'word' in its type 'Filter' has no description",
+                "test_finds_nothing: its sample arguments give an empty result",
+            ]
+        );
     }
 
     /// Counts the changes that the real tool makes.

@@ -58,7 +58,7 @@ pub async fn check(registry: &Registry) -> Report {
             Ok(result) if result.is_error == Some(true) => {
                 faults.push(format!("its sample arguments fail: {}", text(&result)));
             },
-            Ok(result) if text(&result).is_empty() => {
+            Ok(result) if is_empty(&result) => {
                 faults.push("its sample arguments give an empty result".to_owned());
             },
             Ok(_) => {},
@@ -110,6 +110,15 @@ fn shown(tool: &Tool) -> Vec<String> {
             faults.push(format!("its argument '{name}' has no description"));
         }
     }
+    let types = tool.input_schema.get("$defs").and_then(Value::as_object);
+    for (of, shape) in types.into_iter().flatten() {
+        let fields = shape.get("properties").and_then(Value::as_object);
+        for (name, about) in fields.into_iter().flatten() {
+            if about.get("description").is_none() {
+                faults.push(format!("'{name}' in its type '{of}' has no description"));
+            }
+        }
+    }
     faults
 }
 
@@ -137,6 +146,26 @@ async fn call(tools: &Tools, tool: &Tool, arguments: &Value) -> Result<CallToolR
 
 fn is_error(result: &CallToolResult) -> bool {
     result.is_error == Some(true)
+}
+
+/// Whether the result holds nothing. An image or another block that is not text is something.
+fn is_empty(result: &CallToolResult) -> bool {
+    let mut blocks = result.content.iter();
+    result.structured_content.as_ref().map_or_else(
+        || blocks.all(|block| block.as_text().is_some_and(|text| text.text.is_empty())),
+        is_blank,
+    )
+}
+
+/// Whether there is no value in this, at any depth.
+fn is_blank(value: &Value) -> bool {
+    match value {
+        Value::Null => true,
+        Value::String(text) => text.is_empty(),
+        Value::Array(items) => items.iter().all(is_blank),
+        Value::Object(fields) => fields.values().all(is_blank),
+        Value::Bool(_) | Value::Number(_) => false,
+    }
 }
 
 fn text(result: &CallToolResult) -> String {

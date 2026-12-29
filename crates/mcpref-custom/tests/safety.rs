@@ -2,7 +2,7 @@
 
 #[cfg(test)]
 mod safety {
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn every_tool_is_safe() {
         let mut registry = mcpref_tools::Registry::new();
         mcpref_custom::register(&mut registry);
