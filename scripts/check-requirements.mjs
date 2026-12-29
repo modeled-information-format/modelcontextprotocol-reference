@@ -20,6 +20,13 @@ const problems = [];
 for (const r of defined) if (!tasks.has(r)) problems.push(`requirement ${r} has no task`);
 for (const f of ['tasks.md', 'design.md']) for (const c of cited(read(f))) if (!defined.has(c)) problems.push(`${f} cites ${c}, which does not exist`);
 const named = [...read('extension-rules.md').matchAll(/`([\w-]+): (\w+)`/g)];
+for (const row of read('extension-rules.md').split('\n').filter((line) => /^\| (?!Rule \|)/.test(line))) {
+  const why = row.split(' | ').at(-1);
+  const spans = [...why.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+  const isTest = (span) => /^[\w-]+: \w+$/.test(span);
+  for (const span of spans) if (!isTest(span) && (/(?<!:):(?!:)/.test(span) || /[a-z]+[_-][a-z]+[_-][a-z]+/.test(span))) problems.push(`extension-rules.md: '${span}' is not written as 'crate: test'`);
+  if (!spans.some(isTest) && !/^(Does|Do) not apply|^`scripts\//.test(why)) problems.push(`extension-rules.md: this rule has no test and no reason: ${row}`);
+}
 if (named.length === 0) problems.push('extension-rules.md names no test');
 for (const [, crate, test] of named) {
   const files = ['src', 'tests'].flatMap((folder) => {

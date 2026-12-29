@@ -5,12 +5,14 @@
 //! up.
 
 use std::collections::BTreeSet;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use jiff::Timestamp;
 use mcpref_core::log::{Event, Outcome};
 use mcpref_events::{Access, Reader, fault};
+use mcpref_https::Fault;
 use serde_json::{Value, json};
 use tokio::sync::{Semaphore, watch};
 use tokio::task::JoinSet;
@@ -188,7 +190,10 @@ impl Line {
                 Ok(Access::Allowed) => {},
                 Ok(Access::Refused) => return Fate::Refused,
                 // Nobody knows whether the caller may, so nothing is sent, and the next attempt asks again.
-                Err(_) => continue,
+                Err(_) => {
+                    self.record((office.now)(), Some(reason(Fault::TimedOut)));
+                    continue;
+                },
             }
             if self.attempt(&office, &message, places).await {
                 return Fate::Settled;
@@ -274,7 +279,9 @@ impl Courier {
         };
         loop {
             news.borrow_and_update();
-            self.fill(&mut flight);
+            if self.fill(&mut flight).is_none() {
+                return;
+            }
             let settled = flight.open.first().copied().unwrap_or(flight.next);
             self.line.state().settled = settled;
             tokio::select! {
@@ -290,16 +297,18 @@ impl Courier {
         }
     }
 
-    /// Starts to send what is new, as far as there is room.
-    fn fill(&self, flight: &mut Flight) {
+    /// Starts to send what is new, as far as there is room. `None` if the author's code panicked, because then
+    /// nobody knows what the caller may have.
+    fn fill(&self, flight: &mut Flight) -> Option<()> {
         let reader = &self.line.reader;
         let names = &self.office.names;
         loop {
             let room = WINDOW.saturating_sub(flight.open.len());
             if room == 0 {
-                return;
+                return Some(());
             }
-            let batch = reader.read(flight.next, room);
+            let read = AssertUnwindSafe(|| reader.read(flight.next, room));
+            let batch = catch_unwind(read).ok()?;
             if batch.start.truncated {
                 let after = batch.start.at;
                 self.launch(flight, after, |cursor| Message::gap(names, &cursor));
@@ -310,7 +319,7 @@ impl Courier {
             }
             flight.next = batch.next;
             if !batch.more {
-                return;
+                return Some(());
             }
         }
     }

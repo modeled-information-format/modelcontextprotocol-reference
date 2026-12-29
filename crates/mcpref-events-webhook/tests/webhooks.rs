@@ -564,6 +564,8 @@ mod webhooks {
         sleep(Duration::from_secs(8)).await;
         assert!(sky.world.ids().is_empty());
         sky.door.store(OPEN, Ordering::SeqCst);
+        let status = sky.subscribe(at(HOOK)).await["deliveryStatus"].clone();
+        assert_eq!(status["lastError"], "timeout");
         sleep(Duration::from_mins(1)).await;
         assert_eq!(sky.world.ids(), ["one"]);
     }
@@ -745,6 +747,7 @@ mod webhooks {
         let town = "atlantis".to_owned();
         sky.feed.publish("one", now(), Fell { town }).unwrap();
         sleep(some_seconds()).await;
+        assert_eq!(sky.world.got()[1].body["type"], "terminated");
         let gone = sky.refused("events/unsubscribe", "ana", at(HOOK)).await;
         assert_eq!(gone["code"], -32023);
     }

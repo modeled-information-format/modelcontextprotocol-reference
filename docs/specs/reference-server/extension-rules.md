@@ -7,7 +7,7 @@ diataxis_type: reference
 The conformance suite has no scenarios for these two extensions. So this page lists each rule that their
 specifications state for a server with the word "MUST", and the test that shows it. It is the gate of Phase 5.
 
-`just check` fails if a test named here does not exist. The first word of each test is its crate, without `mcpref-`.
+`just check` fails if a test named here does not exist, or if a rule has neither a test nor a reason. The first word of each test is its crate, without `mcpref-`.
 
 ## Events
 
@@ -66,7 +66,7 @@ From [ext-server-card](https://github.com/modelcontextprotocol/ext-server-card),
 | A web page of any origin can read them | `http: any_web_page_can_read_a_document` |
 | They are served over HTTPS | The proxy does that. `http: an_address_that_would_be_misread_is_refused` shows that the public address has to say so |
 | The entry in the catalog has an identifier, the type of a card, and either an address or the card | `server-card: the_catalog_leads_to_the_card` |
-| The identifier is unique in the catalog | There is one entry |
+| The identifier is unique in the catalog | Does not apply. There is one entry |
 | The catalog is valid JSON and names the version of its specification | `server-card: the_catalog_leads_to_the_card` |
 | The rules for signatures, trust, and nested catalogs | Do not apply. The catalog has none of these |
 

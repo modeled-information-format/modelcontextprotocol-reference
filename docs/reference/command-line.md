@@ -86,6 +86,9 @@ This option is for every request that the server itself makes to another system:
 
 If the environment names a proxy, such as in `HTTPS_PROXY`, these requests use it. Those to this computer never
 do.
+<!-- only: events-webhook -->
+Those to webhooks never use a proxy, because it could lead them into your own network.
+<!-- end: events-webhook -->
 <!-- end: https -->
 
 <!-- only: tools -->

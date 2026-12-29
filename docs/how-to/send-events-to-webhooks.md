@@ -60,10 +60,12 @@ The server still checks where the address leads.
   copy. A client notices when it renews: the answer then has no `deliveryStatus`.
 - **A subscription lasts an hour at most**, and a minute at least. The client then has to come back with a valid token.
 - **An event is sent up to five times**, over about 8 minutes, and is then given up. The log says so with
-  `webhook_given_up`. The client can ask for it again with its cursor, as long as the feed still holds it.
+  `webhook_given_up`. The client can still get it with `events/poll` and a cursor from before the event, as long as
+  the feed holds it. To renew with an old cursor does not help, because a subscription goes on where it is.
 - **Events can arrive in another order**, because each one is sent by itself. The time in the event says when it
   happened.
 - **If a caller loses access**, the server sends nothing more, except one message that the subscription is over. It asks
-  `access` before each delivery. If the answer takes longer than 5 seconds, that attempt sends nothing.
+  `access` before each delivery. If the answer takes longer than 5 seconds, that attempt sends nothing, and the
+  client sees `timeout` in `lastError`.
 - There can be 1,000 subscriptions, and one caller can have a tenth of them. `--max-webhooks` changes that.
 - To trust the certificate authority of a company, use `--ca-file`.
