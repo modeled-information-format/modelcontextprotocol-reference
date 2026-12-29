@@ -43,3 +43,5 @@ description: Where to find the plan and the decisions of the MCP server template
 | [ADR-006](adr/ADR-006-no-change-without-audit-record.md) | No change is made without an audit record | Accepted |
 | [ADR-007](adr/ADR-007-unwind-on-panic.md) | The release build unwinds on a panic | Accepted |
 | [ADR-008](adr/ADR-008-script-sets-up-a-project.md) | A script sets up a generated project | Accepted |
+| [ADR-009](adr/ADR-009-platform-mounts-content.md) | The platform mounts the content, and the server never downloads it | Accepted |
+| [ADR-010](adr/ADR-010-stop-on-bad-content.md) | The server stops when content is bad | Accepted |

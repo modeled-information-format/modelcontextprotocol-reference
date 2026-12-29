@@ -14,21 +14,21 @@ If a gate fails, stop and report. Do not start the next phase.
 
 ## Phase 1: A small server that works (v0.1.0)
 
-- [ ] 1.1 Workspace, root files, `just check`, workflows, and decision records for D1 to D5. Later tasks
+- [x] 1.1 Workspace, root files, `just check`, workflows, and decision records for D1 to D5. Later tasks
   add records for D15 (1.2), D17 (1.3), and D10 and D11 (2.1); the design's table covers the rest (1.4, 8.1, 8.5)
-- [ ] 1.2 `mcpref-core`: traits, builder, dispatch, `server/discover`, refusal of older versions, caching hints, pagination, progress, cancellation, logs, and the audit log (2.2, 3.1 to 3.5, 9.1 to 9.4)
-- [ ] 1.3 `mcpref-tools`, `mcpref-stdio`, `mcpref-server`, `mcpref-example`, `mcpref-custom`, and `mcpref-testkit` (3.2, 3.3, 3.5, 3.8 to 3.11, 4.1, 4.2, 9.3, 10.1, 10.3 to 10.7, 10.9)
-- [ ] 1.4 Feature switches, `just features`, and `just new` (2.1 to 2.5, 10.2, 10.8)
-- [ ] 1.5 `scratch` container and `just container` (7.1, 7.2)
-- [ ] 1.6 `cargo-generate` hook and `just template` (1.1 to 1.4, and 1.5 for the sample tool)
+- [x] 1.2 `mcpref-core`: traits, builder, dispatch, `server/discover`, refusal of older versions, caching hints, pagination, progress, cancellation, logs, and the audit log (2.2, 3.1 to 3.5, 9.1 to 9.4)
+- [x] 1.3 `mcpref-tools`, `mcpref-stdio`, `mcpref-server`, `mcpref-example`, `mcpref-custom`, and `mcpref-testkit` (3.2, 3.3, 3.5, 3.8 to 3.11, 4.1, 4.2, 9.3, 10.1, 10.3 to 10.7, 10.9)
+- [x] 1.4 Feature switches, `just features`, and `just new` (2.1 to 2.5, 10.2, 10.8)
+- [x] 1.5 `scratch` container and `just container` (7.1, 7.2)
+- [x] 1.6 `cargo-generate` hook and `just template` (1.1 to 1.4, and 1.5 for the sample tool)
 
 **Gate:** in a project generated with only `tools` and `stdio`, `just new tool` adds a tool, `just check`
 passes with no other edit, and that tool answers a call from a `scratch` container.
 
 ## Phase 2: The rest of the core, with mounted content (v0.2.0)
 
-- [ ] 2.1 `mcpref-content` and the sample content image (5.1 to 5.6)
-- [ ] 2.2 `mcpref-resources` (1.5, 3.5)
+- [ ] 2.1 `mcpref-content` (5.2, 5.3)
+- [ ] 2.2 `mcpref-resources`, the option that names the content folder, and the sample content image (1.5, 3.5, 5.1, 5.4 to 5.6)
 - [ ] 2.3 `mcpref-prompts` and `mcpref-completion` (1.5, 3.5)
 - [ ] 2.4 `mcpref-input` (3.6, 3.7, 3.10)
 - [ ] 2.5 `mcpref-subscriptions` (3.5, 10.9)
