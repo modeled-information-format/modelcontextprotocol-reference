@@ -18,15 +18,27 @@ clients do not support that revision yet, and they cannot use a server built fro
 
 ## Status
 
-This is early work. **There is no server to run yet.** The
+This is early work. **You can run a server with sample tools, and there is no template to generate
+from yet.** The
 [tasks](docs/specs/reference-server/tasks.md) show what is planned and what is done.
 
 | Part | State |
 |---|---|
 | Workspace, checks, and decision records | Built |
 | Core: discovery, versions, lists in pages, logs, and the audit log | Built |
-| Tools over standard input/output, in a `scratch` container | Next |
+| Tools over standard input/output, with safety tests for each tool | Built |
+| Feature switches, a `scratch` container, and generating a project | Next |
 | Prompts, resources, network, authorization, and extensions | Planned |
+
+## Try it
+
+```bash
+cargo run -- stdio
+```
+
+This serves two sample tools to an MCP client on standard input and output. The one that writes stays
+off until you add `--allow-writes --audit-file PATH`. See the
+[command line](docs/reference/command-line.md).
 
 ## Development
 

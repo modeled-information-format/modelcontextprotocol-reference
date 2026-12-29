@@ -1,0 +1,258 @@
+//! Runs a call, and keeps one that goes wrong from hurting the others.
+
+use std::collections::BTreeMap;
+use std::pin::Pin;
+use std::sync::{Arc, OnceLock};
+use std::time::Instant;
+
+use mcpref_core::audit::{AuditLog, Change};
+use mcpref_core::log::{Event, Outcome};
+use mcpref_core::{Answer, CallContext, ToolProvider};
+use rmcp::ErrorData;
+use rmcp::model::{
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, JsonObject, Tool,
+};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+use tokio::task::JoinHandle;
+
+use crate::ToolError;
+use crate::input::names;
+use crate::registry::Entry;
+
+/// A tool at work.
+pub type Work = Pin<Box<dyn Future<Output = Result<CallToolResult, ToolError>> + Send>>;
+
+/// How much the tools may use.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limits {
+    /// The longest result of a tool that only reads, in characters.
+    pub characters: usize,
+    /// How many calls may run at once.
+    pub calls: usize,
+}
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            characters: 25_000,
+            calls: 32,
+        }
+    }
+}
+
+/// The tools, ready for calls.
+pub struct Tools {
+    entries: BTreeMap<&'static str, Entry>,
+    limits: Limits,
+    places: Arc<Semaphore>,
+    audit: Option<AuditLog>,
+}
+
+impl Tools {
+    pub(crate) fn new(entries: Vec<Entry>, limits: Limits, audit: Option<AuditLog>) -> Self {
+        let on = entries
+            .into_iter()
+            .filter(|entry| audit.is_some() || !entry.writes);
+        Self {
+            entries: on.map(|entry| (entry.name, entry)).collect(),
+            limits,
+            places: Arc::new(Semaphore::new(limits.calls.min(Semaphore::MAX_PERMITS))),
+            audit,
+        }
+    }
+
+    async fn run(
+        &self,
+        entry: &Entry,
+        arguments: JsonObject,
+        context: CallContext,
+    ) -> (Outcome, Result<CallToolResult, ToolError>) {
+        let cancelled = context.cancelled.clone();
+        let mut task = match self.admit(entry, arguments, &context) {
+            Ok(running) => running.start(context),
+            Err(error) => return (Outcome::Refused, Err(error)),
+        };
+        let (outcome, message) = tokio::select! {
+            ended = &mut task.handle => match ended {
+                Ok(Ok(result)) => return self.measure(entry, result),
+                Ok(Err(error)) => return (Outcome::Error, Err(error)),
+                Err(_) => (Outcome::Panicked, "the tool failed; this is a fault in the server"),
+            },
+            () = tokio::time::sleep(entry.time_limit) => {
+                (Outcome::TimedOut, "the tool took too long and was stopped; ask for less")
+            }
+            () = cancelled.cancelled() => (Outcome::Cancelled, "the call was cancelled"),
+        };
+        task.stop(outcome);
+        (outcome, Err(ToolError::new(message)))
+    }
+
+    /// Everything that has to be true before the work starts.
+    fn admit(
+        &self,
+        entry: &Entry,
+        arguments: JsonObject,
+        context: &CallContext,
+    ) -> Result<Running, ToolError> {
+        let place = Arc::clone(&self.places)
+            .try_acquire_owned()
+            .map_err(|_| ToolError::new("the server is busy; try again in a moment"))?;
+        let ready = (entry.start)(arguments)?;
+        let change = match (&self.audit, &ready.target) {
+            (_, None) => None,
+            (None, Some(_)) => return Err(ToolError::new("this tool is off")),
+            (Some(audit), Some(target)) => Some(
+                audit
+                    .begin(context.number, &context.caller, entry.name, target)
+                    .map_err(|error| ToolError::new(error.to_string()))?,
+            ),
+        };
+        let stopped = Arc::new(OnceLock::new());
+        let guard = Guard {
+            change,
+            ended: None,
+            stopped: Arc::clone(&stopped),
+            _place: place,
+        };
+        Ok(Running {
+            work: ready.work,
+            guard,
+            stopped,
+        })
+    }
+
+    /// Refuses a result that is too long. A tool that writes has already made its change, so its
+    /// result is never refused: the client would try again.
+    fn measure(
+        &self,
+        entry: &Entry,
+        result: CallToolResult,
+    ) -> (Outcome, Result<CallToolResult, ToolError>) {
+        let limit = self.limits.characters;
+        let length: usize = result.content.iter().map(length).sum();
+        if entry.writes || length <= limit {
+            return (Outcome::Ok, Ok(result));
+        }
+        let takes = names(&entry.shown.input_schema);
+        let how = if takes.is_empty() {
+            "this tool has no arguments that ask for less".to_owned()
+        } else {
+            format!("ask for less with its arguments: {takes}")
+        };
+        let message = format!("the result has {length} characters and the limit is {limit}; {how}");
+        (Outcome::Error, Err(ToolError::new(message)))
+    }
+}
+
+fn length(block: &ContentBlock) -> usize {
+    block.as_text().map_or_else(
+        || serde_json::to_string(block).map_or(usize::MAX, |json| json.len()),
+        |text| text.text.chars().count(),
+    )
+}
+
+impl ToolProvider for Tools {
+    fn tools(&self) -> Vec<Tool> {
+        self.entries
+            .values()
+            .map(|entry| entry.shown.clone())
+            .collect()
+    }
+
+    fn call(
+        &self,
+        request: CallToolRequestParams,
+        context: CallContext,
+    ) -> Answer<'_, CallToolResponse> {
+        Box::pin(async move {
+            let Some(entry) = self.entries.get(request.name.as_ref()) else {
+                let message = format!("unknown tool: {}", request.name);
+                return Err(ErrorData::invalid_params(message, None));
+            };
+            let started = Instant::now();
+            let number = context.number;
+            let arguments = request.arguments.unwrap_or_default();
+            let (outcome, result) = self.run(entry, arguments, context).await;
+            Event::new("tool_finished")
+                .request(number)
+                .subject(entry.name)
+                .outcome(outcome)
+                .took(started.elapsed())
+                .info();
+            let result = result.unwrap_or_else(|error| {
+                CallToolResult::error(vec![ContentBlock::text(error.to_string())])
+            });
+            Ok(result.into())
+        })
+    }
+}
+
+/// A call that was let in and has not started.
+struct Running {
+    work: Box<dyn FnOnce(CallContext) -> Work + Send>,
+    guard: Guard,
+    stopped: Arc<OnceLock<Outcome>>,
+}
+
+impl Running {
+    /// Starts the work as a task of its own, so that a time limit works even while the tool blocks.
+    fn start(self, context: CallContext) -> Task {
+        let Self {
+            work,
+            mut guard,
+            stopped,
+        } = self;
+        let handle = tokio::spawn(async move {
+            let result = work(context).await;
+            guard.ended = Some(if result.is_ok() {
+                Outcome::Ok
+            } else {
+                Outcome::Error
+            });
+            drop(guard);
+            result
+        });
+        Task { handle, stopped }
+    }
+}
+
+struct Task {
+    handle: JoinHandle<Result<CallToolResult, ToolError>>,
+    stopped: Arc<OnceLock<Outcome>>,
+}
+
+impl Task {
+    fn stop(&self, why: Outcome) {
+        let _ = self.stopped.set(why);
+        self.handle.abort();
+    }
+}
+
+impl Drop for Task {
+    /// The work does not outlive the request that asked for it.
+    fn drop(&mut self) {
+        self.handle.abort();
+    }
+}
+
+/// Lives as long as the work itself. A tool that blocks cannot be stopped, so it keeps its place in
+/// the limit until it ends, and only then is its outcome recorded.
+struct Guard {
+    change: Option<Change>,
+    ended: Option<Outcome>,
+    stopped: Arc<OnceLock<Outcome>>,
+    _place: OwnedSemaphorePermit,
+}
+
+impl Drop for Guard {
+    fn drop(&mut self) {
+        let panicked = std::thread::panicking().then_some(Outcome::Panicked);
+        let outcome = self
+            .ended
+            .or(panicked)
+            .or_else(|| self.stopped.get().copied());
+        if let Some(change) = self.change.take() {
+            change.finish(outcome.unwrap_or(Outcome::Aborted));
+        }
+    }
+}

@@ -1,0 +1,25 @@
+[package]
+name = "mcpref-example"
+description = "Sample tools that can be deleted"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["mcp", "server", "protocol"]
+categories = ["network-programming"]
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcpref-core.workspace = true
+mcpref-tools.workspace = true
+schemars.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+mcpref-testkit.workspace = true
+tokio = { workspace = true, features = ["macros"] }

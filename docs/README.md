@@ -14,6 +14,14 @@ description: Where to find the plan and the decisions of the MCP server template
 | [Design](specs/reference-server/design.md) | How it is built, and every decision with its source |
 | [Tasks](specs/reference-server/tasks.md) | Six phases, each with a gate |
 
+## Reference
+
+| Page | Holds |
+|---|---|
+| [Command line](reference/command-line.md) | Options, defaults, and exit codes |
+| [Errors](reference/errors.md) | Each problem that stops the program, and what to do |
+| [Logs](reference/logs.md) | The fields of the log and the audit log |
+
 ## Decisions
 
 | Record | Decision | Status |
@@ -24,3 +32,4 @@ description: Where to find the plan and the decisions of the MCP server template
 | [ADR-004](adr/ADR-004-cargo-generate.md) | Projects are created with `cargo-generate` | Accepted |
 | [ADR-005](adr/ADR-005-private-with-local-checks.md) | Private, with local checks, until it is ready to be public | Accepted |
 | [ADR-006](adr/ADR-006-no-change-without-audit-record.md) | No change is made without an audit record | Accepted |
+| [ADR-007](adr/ADR-007-unwind-on-panic.md) | The release build unwinds on a panic | Accepted |

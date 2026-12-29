@@ -3,6 +3,12 @@
 resolver = "3"
 members = [
     "crates/mcpref-core",
+    "crates/mcpref-tools",
+    "crates/mcpref-stdio",
+    "crates/mcpref-example",
+    "crates/mcpref-custom",
+    "crates/mcpref-testkit",
+    "crates/mcpref-server",
 ]
 
 [workspace.package]
@@ -14,15 +20,43 @@ repository = "https://github.com/modeled-information-format/modelcontextprotocol
 
 # Declare each dependency once, at full precision, with only the features used.
 [workspace.dependencies]
+clap = { version = "4.6.10", default-features = false, features = ["std", "help", "usage", "error-context", "derive"] }
 jiff = { version = "1.1.1", default-features = false, features = ["std"] }
 # Exact, because its interface changes often. Read its changes before raising it.
 rmcp = { version = "=3.17.1", default-features = false, features = ["server"] }
+schemars = { version = "1.2.3", default-features = false, features = ["derive", "std"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_ignored = "0.1.14"
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
 thiserror = "2.0.27"
 tokio = { version = "1.55.1", default-features = false, features = ["rt-multi-thread", "sync", "time"] }
 tokio-util = { version = "0.7.18", default-features = false }
 tracing = { version = "0.1.45", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "0.3.24", default-features = false, features = ["registry", "std"] }
+
+[workspace.dependencies.mcpref-core]
+path = "crates/mcpref-core"
+version = "0.1.0"
+
+[workspace.dependencies.mcpref-tools]
+path = "crates/mcpref-tools"
+version = "0.1.0"
+
+[workspace.dependencies.mcpref-stdio]
+path = "crates/mcpref-stdio"
+version = "0.1.0"
+
+[workspace.dependencies.mcpref-example]
+path = "crates/mcpref-example"
+version = "0.1.0"
+
+[workspace.dependencies.mcpref-custom]
+path = "crates/mcpref-custom"
+version = "0.1.0"
+
+[workspace.dependencies.mcpref-testkit]
+path = "crates/mcpref-testkit"
+version = "0.1.0"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
@@ -51,6 +85,8 @@ must_use_candidate = "allow"
 redundant_pub_crate = "allow"
 multiple_crate_versions = "allow"
 assert_is_empty = "allow"
+# A tool's `run` is async because the trait is, also when that tool has nothing to wait for.
+unused_async_trait_impl = "allow"
 
 [profile.dev]
 debug = 1

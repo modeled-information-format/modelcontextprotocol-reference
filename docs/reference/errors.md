@@ -1,0 +1,50 @@
+---
+diataxis_type: reference
+---
+
+# Errors
+
+When the program stops because of a problem, it writes one problem to standard error. On a terminal
+that is a sentence and a fix. Anywhere else it is one line of JSON, as RFC 9457 describes, with the
+address of a section on this page as its `type`.
+
+## file-unusable
+
+**A file cannot be used.** The file for the log or the audit log cannot be opened.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 400 | 4 | check that the folder exists and that this user may write to the file |
+
+## audit-file-missing
+
+**No place for the audit log.** Tools that change something are on, and no audit file was given.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 400 | 2 | add --audit-file PATH, or leave out --allow-writes |
+
+## connection-failed
+
+**The connection failed.** The first message was not a request, or the connection broke.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 502 | 5 | check that the client speaks MCP 2026-07-28 over standard input and output |
+
+## parts-invalid
+
+**The parts of this server do not fit together.** Two tools or features have the same name, or the
+name, version, or description of the server is not valid. This is a mistake in the source code.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 500 | 70 | correct the source code of the server; `just check` finds this before a release |
+
+## start-failed
+
+**The program could not start.** Logging or the asynchronous runtime could not start.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 500 | 70 | try again, and report it if it happens each time |

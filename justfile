@@ -7,11 +7,11 @@ default:
 
 # The quick gate. Groups that do not share a build folder run at the same time.
 [parallel]
-check: fmt-check rust-checks msrv deny scripts-lint docs-lint
+check: fmt-check rust-checks coverage msrv deny scripts-lint docs-lint
 
-# `coverage` runs every test and needs cargo-llvm-cov
+# These share a build folder, so they take turns
 [private]
-rust-checks: lint coverage doc-test doc-build
+rust-checks: lint doc-test doc-build
 
 # Everything, with the slow checks that are not in `check`
 gate: check
@@ -23,7 +23,7 @@ test:
 test-single NAME:
     cargo test --workspace --all-features {{NAME}}
 
-# Fails under 90% line coverage
+# Runs every test, and fails under 90% line coverage. Needs cargo-llvm-cov
 coverage:
     cargo llvm-cov --workspace --all-features --fail-under-lines 90
 

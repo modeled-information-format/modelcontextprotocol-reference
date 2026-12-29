@@ -1,0 +1,166 @@
+//! The safety tests that every tool goes through.
+//!
+//! [`check`] reads the registry itself, so there is no list of tools to keep up to date. It calls a
+//! tool that writes only through its harmless stand-in.
+
+use std::io;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use jiff::Timestamp;
+use mcpref_core::audit::{AuditLog, Sink};
+use mcpref_core::{CallContext, Caller, ToolProvider};
+use mcpref_tools::{Limits, Registry, Tools};
+use rmcp::model::{CallToolRequestParams, CallToolResponse, CallToolResult, Tool};
+use serde_json::Value;
+
+/// An argument that no tool has.
+const UNKNOWN: &str = "an_argument_that_does_not_exist";
+
+/// What [`check`] found.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Report {
+    /// How many tools were tested.
+    pub tested: usize,
+    /// What is wrong, one sentence each, starting with the tool's name.
+    pub faults: Vec<String>,
+}
+
+/// Tests every tool in the registry, also those that are off by default.
+pub async fn check(registry: &Registry) -> Report {
+    let records = Records::default();
+    let audit = || AuditLog::new(records.clone(), Timestamp::now);
+    let safe = registry.stand_ins();
+    let tiny = Limits {
+        characters: 0,
+        ..Limits::default()
+    };
+    let (normal, tiny, off) = match (
+        safe.clone().offer(Limits::default(), Some(audit())),
+        safe.clone().offer(tiny, Some(audit())),
+        safe.clone().offer(Limits::default(), None),
+    ) {
+        (Ok(normal), Ok(tiny), Ok(off)) => (normal, tiny, off),
+        (Err(error), ..) | (_, Err(error), _) | (.., Err(error)) => {
+            return Report {
+                tested: 0,
+                faults: vec![error.to_string()],
+            };
+        },
+    };
+    let mut report = Report::default();
+    for (tool, writes, sample) in safe.samples() {
+        let mut faults = shown(tool);
+        faults.extend(unknown_argument(&normal, tool, &sample).await);
+        records.clear();
+        match call(&normal, tool, &sample).await {
+            Ok(result) if result.is_error == Some(true) => {
+                faults.push(format!("its sample arguments fail: {}", text(&result)));
+            },
+            Ok(result) if text(&result).is_empty() => {
+                faults.push("its sample arguments give an empty result".to_owned());
+            },
+            Ok(_) => {},
+            Err(message) => faults.push(message),
+        }
+        let recorded = records.count();
+        if writes {
+            if recorded != 2 {
+                faults.push(format!("a change made {recorded} audit records and not 2"));
+            }
+            if call(&off, tool, &sample).await.is_ok() {
+                faults.push("it can be called while tools that write are off".to_owned());
+            }
+        } else if !call(&tiny, tool, &sample)
+            .await
+            .is_ok_and(|result| is_error(&result))
+        {
+            faults.push("a result over the size limit is not refused".to_owned());
+        }
+        report.tested += 1;
+        report.faults.extend(
+            faults
+                .into_iter()
+                .map(|fault| format!("{}: {fault}", tool.name)),
+        );
+    }
+    report
+}
+
+/// What a client sees before it calls the tool.
+fn shown(tool: &Tool) -> Vec<String> {
+    let mut faults = Vec::new();
+    let hints = tool.annotations.as_ref();
+    let complete = hints.is_some_and(|hints| {
+        hints.read_only_hint.is_some()
+            && hints.destructive_hint.is_some()
+            && hints.idempotent_hint.is_some()
+            && hints.open_world_hint.is_some()
+    });
+    if !complete {
+        faults.push("it does not have all four annotations".to_owned());
+    }
+    let arguments = tool
+        .input_schema
+        .get("properties")
+        .and_then(Value::as_object);
+    for (name, about) in arguments.into_iter().flatten() {
+        if about.get("description").is_none() {
+            faults.push(format!("its argument '{name}' has no description"));
+        }
+    }
+    faults
+}
+
+async fn unknown_argument(tools: &Tools, tool: &Tool, sample: &Value) -> Option<String> {
+    let mut arguments = sample.clone();
+    arguments
+        .as_object_mut()?
+        .insert(UNKNOWN.to_owned(), Value::Null);
+    let refused = call(tools, tool, &arguments)
+        .await
+        .is_ok_and(|result| is_error(&result) && text(&result).contains(UNKNOWN));
+    (!refused).then(|| "an unknown argument is not refused by name".to_owned())
+}
+
+async fn call(tools: &Tools, tool: &Tool, arguments: &Value) -> Result<CallToolResult, String> {
+    let mut request = CallToolRequestParams::new(tool.name.clone());
+    request.arguments = arguments.as_object().cloned();
+    let context = CallContext::detached(1, Caller::claimed("testkit"));
+    match tools.call(request, context).await {
+        Ok(CallToolResponse::Complete(result)) => Ok(result),
+        Ok(_) => Err("its sample arguments do not give a complete result".to_owned()),
+        Err(error) => Err(format!("its sample call was refused: {}", error.message)),
+    }
+}
+
+fn is_error(result: &CallToolResult) -> bool {
+    result.is_error == Some(true)
+}
+
+fn text(result: &CallToolResult) -> String {
+    let texts = result.content.iter().filter_map(|block| block.as_text());
+    texts.map(|text| text.text.as_str()).collect()
+}
+
+/// Counts the audit records.
+#[derive(Clone, Default)]
+struct Records(Arc<AtomicUsize>);
+
+impl Records {
+    fn clear(&self) {
+        self.0.store(0, Ordering::SeqCst);
+    }
+
+    fn count(&self) -> usize {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+
+impl Sink for Records {
+    fn append(&mut self, _: &[u8]) -> io::Result<()> {
+        self.0.fetch_add(1, Ordering::SeqCst);
+        Ok(())
+    }
+}

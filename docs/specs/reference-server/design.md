@@ -16,9 +16,9 @@ crate, because it uses ordinary tools and resources.
 
 | Crate | Cargo feature | Needs | Holds | Phase |
 |---|---|---|---|---|
-| `mcpref-core` | always on | | Provider traits, server builder, request dispatch, errors, tool result limits, pagination, caching hints, progress, cancellation, log events, audit log | 1 |
+| `mcpref-core` | always on | | Provider traits, server builder, request dispatch, errors, pagination of lists, caching hints, progress, cancellation, log events, audit log | 1 |
 | `mcpref-server` | the program | | Command line, settings, start-up | 1 |
-| `mcpref-tools` | `tools` | | Tool registry, argument checks, structured output | 1 |
+| `mcpref-tools` | `tools` | | Tool registry, argument checks, structured output, limits on time, size, and calls at once, pages of a result | 1 |
 | `mcpref-stdio` | `stdio` | | Standard input/output | 1 |
 | `mcpref-custom` | `tools` | | The project's own tools, built on `mcpref-tools`. Kept whenever `tools` is chosen, even without the samples, and empty in the template | 1 |
 | `mcpref-testkit` | tests only | | The safety tests that every tool goes through | 1 |
@@ -72,7 +72,7 @@ The core does the safety work, so that the author of a tool writes only what the
 | The author writes | The server supplies |
 |---|---|
 | One Rust type for the input | The JSON Schema, and refusal of unknown or invalid arguments (3.9, 10.3) |
-| A description, and `ReadOnly` or `Writes` | The four annotations, and a build error if either is missing. A tool that writes is marked destructive, and not repeatable, and every tool is marked open to the outside, unless its author says otherwise (10.4) |
+| A description, and one of two traits: `ReadTool` or `WriteTool` | The four annotations, and a build error if either is missing. A tool that writes is marked destructive, and not repeatable, and every tool is marked open to the outside, unless its author says otherwise (10.4) |
 | A lifetime, for a tool that can return a task | A build error if it is missing, and the end of the task on time (6.11) |
 | The audit target, for a tool that writes | The audit records, and a switch that starts off (9.3, 10.5) |
 | A sample input for a read-only tool, or a stand-in for what a writing tool changes | The safety tests (10.7) |

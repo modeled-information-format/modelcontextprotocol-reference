@@ -1,0 +1,148 @@
+//! Why the program stopped, for a person and for another program.
+
+use std::fmt;
+use std::io;
+use std::path::PathBuf;
+
+use mcpref_core::{BuildError, IdentityError, LogError};
+use mcpref_stdio::StdioError;
+use mcpref_tools::RegistryError;
+use serde::Serialize;
+use serde_json::Value;
+
+/// Why the server did not start, or stopped.
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum StartError {
+    /// The log or audit file cannot be used.
+    #[error("cannot open '{}': {source}", path.display())]
+    File {
+        /// The file.
+        path: PathBuf,
+        /// The cause.
+        source: io::Error,
+    },
+    /// Tools that write are on, with no place for the audit log.
+    #[error("--allow-writes needs --audit-file, so that every change is recorded")]
+    NoAuditFile,
+    /// The connection to the client failed.
+    #[error(transparent)]
+    Stdio(#[from] StdioError),
+    /// The name, version, or description of this server is not valid.
+    #[error(transparent)]
+    Identity(#[from] IdentityError),
+    /// The tools do not fit together.
+    #[error(transparent)]
+    Tools(#[from] RegistryError),
+    /// The features do not fit together.
+    #[error(transparent)]
+    Features(#[from] BuildError),
+    /// Logging could not start.
+    #[error(transparent)]
+    Log(#[from] LogError),
+    /// The operating system refused to give the program what it needs.
+    #[error("cannot start the runtime: {source}")]
+    Runtime {
+        /// The cause.
+        source: io::Error,
+    },
+}
+
+/// The same, as RFC 9457 problem details.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
+pub struct Problem {
+    /// The address of the page about this type of problem.
+    #[serde(rename = "type")]
+    pub kind: String,
+    /// The same for every problem of this type.
+    pub title: &'static str,
+    /// The closest HTTP status.
+    pub status: u16,
+    /// What happened this time.
+    pub detail: String,
+    /// The exit code of the program.
+    pub exit_code: u8,
+    /// How many seconds to wait before trying again, or `None` when that will not help.
+    pub retry_after: Option<u64>,
+    /// What to do.
+    pub suggested_fix: Fix,
+    /// Edits that a tool could apply. There are none.
+    pub code_actions: Vec<Value>,
+}
+
+/// What to do about a problem.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
+pub struct Fix {
+    /// The advice.
+    pub description: &'static str,
+    /// How sure the advice is.
+    pub applicability: &'static str,
+}
+
+impl From<&StartError> for Problem {
+    fn from(error: &StartError) -> Self {
+        let (slug, title, status, exit_code, fix) = match error {
+            StartError::File { .. } => (
+                "file-unusable",
+                "A file cannot be used",
+                400,
+                4,
+                "check that the folder exists and that this user may write to the file",
+            ),
+            StartError::NoAuditFile => (
+                "audit-file-missing",
+                "No place for the audit log",
+                400,
+                2,
+                "add --audit-file PATH, or leave out --allow-writes",
+            ),
+            StartError::Stdio(_) => (
+                "connection-failed",
+                "The connection failed",
+                502,
+                5,
+                "check that the client speaks MCP 2026-07-28 over standard input and output",
+            ),
+            StartError::Identity(_) | StartError::Tools(_) | StartError::Features(_) => (
+                "parts-invalid",
+                "The parts of this server do not fit together",
+                500,
+                70,
+                "correct the source code of the server; `just check` finds this before a release",
+            ),
+            StartError::Log(_) | StartError::Runtime { .. } => (
+                "start-failed",
+                "The program could not start",
+                500,
+                70,
+                "try again, and report it if it happens each time",
+            ),
+        };
+        let repository = env!("CARGO_PKG_REPOSITORY");
+        Self {
+            kind: format!("{repository}/blob/main/docs/reference/errors.md#{slug}"),
+            title,
+            status,
+            detail: error.to_string(),
+            exit_code,
+            retry_after: None,
+            suggested_fix: Fix {
+                description: fix,
+                applicability: "maybe_incorrect",
+            },
+            code_actions: Vec::new(),
+        }
+    }
+}
+
+impl fmt::Display for Problem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "Error: {}\n  Fix: {}",
+            self.detail, self.suggested_fix.description
+        )
+    }
+}
