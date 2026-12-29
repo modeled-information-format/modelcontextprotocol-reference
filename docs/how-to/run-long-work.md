@@ -62,7 +62,8 @@ let reply = task
 - **Tasks are in memory.** A restart loses them, and so does the end of the input over standard input and output.
   Another copy of the server does not know them, so run one copy, or send the requests for a task to the copy that
   made it. Over HTTP, the header `Mcp-Name` of those requests holds the ID of the task.
-- The result can be read for ten minutes after the task ends.
+- The result can be read for ten minutes after the task ends. The server keeps at most 1,000 tasks, with those
+  that have ended, and refuses more until it can drop one.
 - `task.say` is for the client, and a model may read it. Put nothing private in it.
 - If the tool changes something, the second record in the audit log is written when the work ends, not when the
   call is answered.

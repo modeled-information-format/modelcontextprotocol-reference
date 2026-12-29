@@ -159,7 +159,7 @@ async fn hand_over(job: Job, context: &CallContext) -> (Outcome, Result<Reply, T
             (Outcome::Task, Ok(Reply::Give(task)))
         },
         Ok(None) => {
-            let busy = "the server runs too many tasks; try again in a moment";
+            let busy = "the server has too many tasks; try again later";
             (Outcome::Refused, Err(ToolError::new(busy)))
         },
         Err(error) => (Outcome::Refused, Ok(Reply::Refuse(error))),
@@ -310,8 +310,12 @@ impl Running {
             self.guard,
             self.stopped,
             move |result, guard| {
-                if let Ok((Ended::Later(_), change)) = result {
-                    *change = guard.change.take();
+                let is_late = guard.stopped.get().is_some();
+                match result {
+                    // Nobody waits for the call any more, so its task never starts.
+                    Ok((Ended::Later(_), _)) if is_late => return,
+                    Ok((Ended::Later(_), change)) => *change = guard.change.take(),
+                    _ => {},
                 }
                 guard.ended = Some(match result {
                     Ok(_) => Outcome::Ok,

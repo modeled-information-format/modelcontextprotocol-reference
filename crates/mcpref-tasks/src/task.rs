@@ -145,7 +145,9 @@ impl TaskContext {
                 return Err(fault.into());
             }
             let waiting = asked.waiting();
-            if result.is_ok() || waiting.is_empty() {
+            // An error of another kind is certain already, so no answer is needed.
+            let is_waiting = matches!(&result, Err(error) if error.is_waiting());
+            if !is_waiting || waiting.is_empty() {
                 return result;
             }
             // All at once, and not one after the other, so that the user sees them together.

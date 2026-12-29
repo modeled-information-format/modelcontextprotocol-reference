@@ -37,7 +37,7 @@ write to the file but not read it. Leave them out when you read the file.
 | `content_skipped` | The server started without some of the content. `count` says how many problems it passed over |
 | `request_finished` | A request was answered |
 | `request_refused` | An older client sent `initialize` or `ping`, which this version of the protocol does not have |
-| `tool_finished` | A tool call was answered. `refused` means that the tool did not run, or that the client cannot show its question. `input_required` means that it asked the user first, and `task` that the work goes on as a task |
+| `tool_finished` | A tool call was answered. `refused` means that the tool did not run, that the client cannot show its question, or that the tool ran and its task was not started. `input_required` means that it asked the user first, and `task` that the work goes on as a task |
 | `task_finished` | The work of a task ended, or the server stopped it. `request` is the number of the call that started it |
 | `calls_unfinished` | Calls still ran when the time to finish was over: ten minutes after the input ended, or 25 seconds after a server on the network was told to stop. The server stops them within a few seconds |
 | `audit_failed` | The second record of a change could not be written |

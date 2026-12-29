@@ -26,7 +26,8 @@ impl ToolError {
         }
     }
 
-    pub(crate) const fn is_waiting(&self) -> bool {
+    /// Whether the tool stopped at a question to the user, and goes on when there is an answer.
+    pub const fn is_waiting(&self) -> bool {
         self.is_waiting
     }
 }

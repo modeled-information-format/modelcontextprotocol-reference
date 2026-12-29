@@ -69,6 +69,13 @@ mod tasks {
                 task.say("half way");
                 std::future::pending::<()>().await;
             },
+            "sure" => {
+                let work = task.ask(|context| {
+                    let _ = number(context, "a");
+                    Err::<(), _>(ToolError::new("it cannot work"))
+                });
+                work.await?;
+            },
             "clash" => {
                 let both = task.ask(|context| {
                     let (a, b) = (number(context, "a"), again(context, "a"));
@@ -125,6 +132,7 @@ mod tasks {
     impl WriteTool for Writes {
         const NAME: &'static str = "test_write";
         const DESCRIPTION: &'static str = "Writes.";
+        const TIME_LIMIT: Duration = SHORT;
         type Input = Order;
         type Output = MaybeTask<Text>;
 
@@ -141,6 +149,9 @@ mod tasks {
             order: Order,
             context: CallContext,
         ) -> Result<MaybeTask<Text>, ToolError> {
+            if order.how == "late" {
+                std::thread::sleep(SHORT * 2);
+            }
             if order.how == "careless" || context.background.is_offered() {
                 let time = lifetime(&order.how);
                 let work = |task| obey(order.how, task);
@@ -464,6 +475,22 @@ mod tasks {
             let other = host.tasks.writes(&id, &Caller::verified("ben")).await;
             assert_eq!(other.unwrap_err().code.0, -32602);
         }
+    }
+
+    #[tokio::test]
+    async fn an_error_that_no_answer_can_change_ends_the_task() {
+        let host = Host::new(Limits::default());
+        let id = host.start("test_read", "sure").await;
+        let task = host.once(&id, "completed").await;
+        assert_eq!(task["result"]["content"][0]["text"], "it cannot work");
+    }
+
+    #[tokio::test]
+    async fn a_task_that_comes_too_late_is_not_started() {
+        let host = Host::new(Limits::default());
+        let answer = host.call("test_write", "late", json!({})).await.unwrap();
+        assert_eq!(answer["isError"], true, "{answer}");
+        assert_eq!(host.records.outcome().await, "timed_out");
     }
 
     #[tokio::test]
