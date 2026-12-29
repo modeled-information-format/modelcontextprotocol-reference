@@ -1,0 +1,139 @@
+---
+# A pushed version tag is the release: build, attest, verify, then publish.
+# What is released is the source of the template, because projects are generated from it.
+# Running it by hand is a dry run: it publishes nothing.
+# Each job is skipped while the repository is private, and Actions is off in its settings too.
+name: release
+
+"on":
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # stable and 1.95 are set below
+        with:
+          toolchain: "1.95"
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # stable and 1.95 are set below
+        with:
+          toolchain: stable
+          components: clippy, rustfmt, llvm-tools-preview
+      - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
+        with:
+          tool: just@1.59.0,cargo-llvm-cov,cargo-deny,actionlint,shellcheck
+      # A tag may point at a commit that never passed CI.
+      - run: just gate
+      - name: Check the version and the changelog
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="$(scripts/manifest-version.sh)"
+          if [ "$version" != "${TAG#v}" ]; then
+            echo "::error::the tag is $TAG but the manifest says $version" >&2
+            exit 1
+          fi
+          scripts/release-notes.sh "$version"
+      - uses: taiki-e/install-action@8ec25d6ca4de8cb6c8261af8377a9b9bab4fa112 # v2.91.5
+        with:
+          tool: cargo-cyclonedx
+      - name: Pack the source and describe its dependencies
+        run: scripts/pack-source.sh dist
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  attest:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # keyless signing
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      # With no SBOM this action attests SLSA build provenance.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*
+          sbom-path: dist/sbom.cdx.json
+
+  verify:
+    needs: attest
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: Verify every file, and that none is missing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED: "3" # the source, its SBOM, and checksums.txt
+        run: |
+          set -euo pipefail
+          count=0
+          for file in dist/*; do
+            for kind in https://slsa.dev/provenance/v1 https://cyclonedx.org/bom; do
+              gh attestation verify "$file" --repo "$GITHUB_REPOSITORY" --predicate-type "$kind"
+            done
+            count=$((count + 1))
+          done
+          [ "$count" -eq "$EXPECTED" ]
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # creates the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - name: Draft, upload, publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          scripts/release-notes.sh "${TAG#v}" >notes.md
+          if draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
+            if [ "$draft" != "true" ]; then
+              echo "::error::$TAG is already published" >&2
+              exit 1
+            fi
+            gh release delete "$TAG" --yes
+          fi
+          flags=()
+          case "$TAG" in *-*) flags+=(--prerelease) ;; esac
+          gh release create "$TAG" --draft --verify-tag --title "$TAG" \
+            --notes-file notes.md ${flags[@]+"${flags[@]}"}
+          gh release upload "$TAG" dist/*
+          gh release edit "$TAG" --draft=false

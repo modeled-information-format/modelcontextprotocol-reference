@@ -1,2 +1,45 @@
+<p align="center">
+  <img src=".github/social-preview.png" width="860"
+       alt="modelcontextprotocol-reference, a Rust template for MCP servers. The chevron-M mark and the
+            name on a dark field, the line One crate for each feature. Keep only what you need, and four
+            parts: core, transports, extensions, and mounted content.">
+</p>
+
 # modelcontextprotocol-reference
-A Rust template for MCP servers: the full 2026-07-28 specification, one crate per feature
+
+[![Rust 1.95+](https://img.shields.io/badge/rust-1.95%2B-dea584?logo=rust&logoColor=white)](https://www.rust-lang.org/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+A template for [Model Context Protocol](https://modelcontextprotocol.io) (MCP) servers in Rust. Each
+feature is a crate, so your server contains only the ones you choose.
+
+**It covers revision 2026-07-28 of the specification only, without the deprecated features.** Many
+clients do not support that revision yet, and they cannot use a server built from this template.
+
+## Status
+
+This is early work. **There is no server to run yet.** The
+[tasks](docs/specs/reference-server/tasks.md) show what is planned and what is done.
+
+| Part | State |
+|---|---|
+| Workspace, checks, and decision records | Built |
+| Tools over standard input/output, in a `scratch` container | Next |
+| Prompts, resources, network, authorization, and extensions | Planned |
+
+## Development
+
+```bash
+just check   # before every commit
+just         # list every command
+```
+
+[CONTRIBUTING.md](CONTRIBUTING.md) lists the tools you need.
+
+## Documentation
+
+Start at [docs/README.md](docs/README.md).
+
+## License
+
+[MIT](LICENSE)
