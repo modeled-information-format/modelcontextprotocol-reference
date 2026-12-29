@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Builds the image for x86-64 and ARM64, and runs each one with a read-only file system, no Linux
-# capabilities, no network, and no root user. A server that serves files also gets the content image,
-# mounted, and has to serve what is in it. Needs Docker, which has to run programs for both.
+# capabilities, no network, and no root user. Needs Docker, which has to run programs for both.
 #
 # usage: scripts/container.sh [FEATURES]      FEATURES is a list for Cargo, such as stdio,tools
 # exit:  0 ok, 1 a check failed, 4 Docker is not running
@@ -44,9 +43,10 @@ files_of() {
     docker export "$name" | tar -tf - | grep -vE '^(\.dockerenv|dev/.*|proc/|sys/|etc/.*)$|/$' | sort >"$work/files" || true
 }
 
+# only: content
 # With a content folder, the server has to serve each file in it.
 content=()
-if [ -f content.Dockerfile ] && docker run --rm --platform linux/amd64 "$image:amd64" stdio --help | grep -q -- '--content '; then
+if docker run --rm --platform linux/amd64 "$image:amd64" stdio --help | grep -q -- '--content '; then
     docker buildx build --quiet --load --file content.Dockerfile --tag "$image:content" content >/dev/null
     files_of "$image:content" none
     docker rm "$name" >/dev/null
@@ -54,6 +54,7 @@ if [ -f content.Dockerfile ] && docker run --rm --platform linux/amd64 "$image:a
         fail "the content image does not hold the files of the folder content, and only those"
     content=(--mount "type=image,source=$image:content,destination=/content")
 fi
+# end: content
 
 for arch in amd64 arm64; do
     run=(docker run --rm --interactive --platform "linux/$arch" "${limits[@]}" "$image:$arch")
@@ -73,6 +74,7 @@ for arch in amd64 arm64; do
         fail "$arch: the program failed: $(cat "$work/log")"
     case "$answer" in *'"supportedVersions":["2026-07-28"]'*) ;; *) fail "$arch: unexpected answer: $answer" ;; esac
 
+    # only: content
     # A file that cannot be served would stop the server, and one that is lost would change the number.
     if [ ${#content[@]} -gt 0 ] && [ -d content/resources ]; then
         want="$(find content/resources -type f ! -path content/resources/resources.toml | wc -l | xargs)"
@@ -83,6 +85,7 @@ for arch in amd64 arm64; do
         [ "$got" = "$want" ] || fail "$arch: $want files are mounted, and $got are served: $answer"
         echo "ok: $arch serves $got files from the mounted content image"
     fi
+    # end: content
 
     # As process 1, it has to stop by itself when the platform asks.
     docker run --detach --interactive --name "$name" --platform "linux/$arch" "${limits[@]}" "$image:$arch" >/dev/null
