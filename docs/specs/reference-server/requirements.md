@@ -124,9 +124,30 @@ that I can sign, approve, and roll back each one.*
 - 8.6 A traceability page SHALL map each server "MUST" in the specification and the included
   extensions to a test, or say why it does not apply.
 
+## 9. Logs and telemetry
+
+*As an operator, I want to see what the server is doing, so that I can run it safely without
+exposing private data.*
+
+- 9.1 THE server SHALL write logs as one JSON event per line, to standard error or to the file
+  named by `--log-file`, at the level set by `--log-level`, which is `info` by default.
+- 9.2 THE server SHALL NOT put arguments, content, credentials, or personal data in a log, trace,
+  or metric at any level.
+- 9.3 WHERE tools that write are on, THE server SHALL add one audit record for each call to one,
+  with the time, client, action, target, and outcome.
+- 9.4 IF the log or audit file cannot be opened, THEN THE server SHALL refuse to start.
+- 9.5 THE HTTP transport SHALL answer `/livez` and `/readyz` without a token and without giving
+  reasons.
+- 9.6 WHERE the `telemetry` feature is built in, THE server SHALL export nothing and open no
+  metrics endpoint until the settings turn each one on.
+- 9.7 WHEN a request carries valid trace context, THE server SHALL link its trace to it, and SHALL
+  NOT use those values for any other decision.
+- 9.8 THE metrics endpoint SHALL listen on `127.0.0.1` unless told otherwise.
+
 ## Out of scope
 
 - Roots, Sampling, Logging, and protocol versions before 2026-07-28 (owner's decision).
 - Experimental extensions, including DPoP and Workload Identity Federation.
+- Sending alerts, or choosing who receives them. The server only emits signals.
 - An MCP client, and an OAuth authorization server.
 - Downloading content from a registry inside the server. The container platform mounts it.

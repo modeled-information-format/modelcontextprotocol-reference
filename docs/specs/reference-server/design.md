@@ -16,7 +16,7 @@ crate, because it uses ordinary tools and resources.
 
 | Crate | Cargo feature | Holds | Phase |
 |---|---|---|---|
-| `mcpref-core` | always on | Provider traits, server builder, request dispatch, errors, answer limits, pagination, caching hints | 1 |
+| `mcpref-core` | always on | Provider traits, server builder, request dispatch, errors, answer limits, pagination, caching hints, log events, audit log | 1 |
 | `mcpref-server` | the program | Command line, settings, start-up | 1 |
 | `mcpref-tools` | `tools` | Tool registry, argument checks, structured output | 1 |
 | `mcpref-stdio` | `stdio` | Standard input/output | 1 |
@@ -27,7 +27,8 @@ crate, because it uses ordinary tools and resources.
 | `mcpref-completion` | `completion` | Completion for prompt arguments and templates | 2 |
 | `mcpref-input` | `input` | Multi round-trip requests, elicitation, sealed `requestState` | 2 |
 | `mcpref-subscriptions` | `subscriptions` | `subscriptions/listen` | 2 |
-| `mcpref-http` | `http` | Streamable HTTP, `Origin` and `Host` checks | 3 |
+| `mcpref-http` | `http` | Streamable HTTP, `Origin` and `Host` checks, health checks | 3 |
+| `mcpref-telemetry` | `telemetry` | OpenTelemetry export and the metrics endpoint | 3 |
 | `mcpref-auth` | `auth` | Protected Resource Metadata, token and scope checks | 3 |
 | `mcpref-skills` | `skills` | The Skills extension | 4 |
 | `mcpref-tasks` | `tasks` | The Tasks extension | 4 |
@@ -110,6 +111,34 @@ webhooks are on. (3.4, 6.3)
   cannot change in between. Redirects are not followed. (6.5)
 - Tools are read-only by default. The sample that writes sits behind a switch that starts off.
 
+## Logs and telemetry
+
+The server emits signals. Whoever runs the platform decides who hears about them.
+
+**Logs** use `tracing`. Each event has a name and a fixed set of fields: `at`, `level`, `event`,
+`request_id`, `method`, `outcome`, and `duration_ms`. There is no free-text field, because that is
+where private text leaks. Events from libraries are dropped, since some log whole requests. (9.1, 9.2)
+
+**The audit log** is separate from the ordinary log and does not depend on its level. Each tool
+that writes names its target through a function that the author supplies, so that no argument is
+copied by default. The record goes to `--audit-file`, or to standard error when none is given. (9.3)
+
+**Health checks** give only a status code. `/readyz` succeeds once the content has loaded. The
+reasons for a failure go to the log. (9.5)
+
+**Telemetry** is not in the default build, because OpenTelemetry brings many dependencies.
+Export and the metrics endpoint have separate switches, both off. Metric names look like
+`<server>_requests_total`, and no label holds a user, tenant, or document. (9.6, 9.8)
+
+`rmcp` reads `traceparent` and `tracestate` from a request's `_meta`. Both come from the client, so
+a value that is not valid W3C Trace Context is ignored, and `baggage` is never recorded. (9.7)
+
+One test proves 9.2: it puts a unique string in an argument, a document, and a token, runs at the
+most detailed level with telemetry on, and looks for that string in every output.
+
+If a signal fails while the server runs, the server drops it and keeps serving. The audit log is
+the exception: a call that writes is refused when its record cannot be written.
+
 ## Known gaps in the conformance suite
 
 Of the 37 server scenarios required for 2026-07-28, three ask the server to request Sampling or
@@ -180,3 +209,5 @@ result. The status says that it came from a local run.
 | D11 | The server stops when content is bad | Derived from 5.4 |
 | D12 | The local result is posted as a commit status | Derived from D5 and the merge tool's rule |
 | D13 | MIT license | Derived from the owner's standards |
+| D14 | JSON logs, an audit log, health checks, and optional telemetry that is off by default | Owner, 2026-12-28 |
+| D15 | A call that writes is refused when its audit record cannot be written | Derived from 9.3 |

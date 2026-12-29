@@ -14,7 +14,7 @@ If a gate fails, stop and report. Do not start the next phase.
 ## Phase 1: A small server that works (v0.1.0)
 
 - [ ] 1.1 Workspace, root files, `just check`, workflows, and decision records for D1 to D5 (1.4, 8.1, 8.5)
-- [ ] 1.2 `mcpref-core`: traits, builder, dispatch, `server/discover`, refusal of older versions (2.2, 3.1 to 3.4)
+- [ ] 1.2 `mcpref-core`: traits, builder, dispatch, `server/discover`, refusal of older versions, logs, and the audit log (2.2, 3.1 to 3.4, 9.1 to 9.4)
 - [ ] 1.3 `mcpref-tools`, `mcpref-stdio`, `mcpref-server`, and `mcpref-example` (3.8 to 3.10, 4.1, 4.2)
 - [ ] 1.4 Feature switches and `just features` (2.1 to 2.5)
 - [ ] 1.5 `scratch` container and `just container` (7.1, 7.2)
@@ -36,10 +36,11 @@ stops the server with the file named.
 
 ## Phase 3: Network and authorization (v0.3.0)
 
-- [ ] 3.1 `mcpref-http` (4.1, 4.3, 4.4)
+- [ ] 3.1 `mcpref-http` with health checks (4.1, 4.3, 4.4, 9.5)
 - [ ] 3.2 `mcpref-conformance` and the conformance check (8.2, 8.3)
 - [ ] 3.3 `mcpref-auth`: container build first, then metadata, tokens, and scopes (4.5 to 4.7)
 - [ ] 3.4 Tests and guides for the two authorization extensions (4.8)
+- [ ] 3.5 `mcpref-telemetry`, with the privacy test run over every signal (9.2, 9.6 to 9.8)
 
 **Gate:** 34 of the 37 required server scenarios pass, and the other three are the known gaps.
 
