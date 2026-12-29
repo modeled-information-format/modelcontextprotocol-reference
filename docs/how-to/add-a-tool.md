@@ -39,4 +39,8 @@ The tool stays off until the server is started with `--allow-writes` and `--audi
 ## If the tool can return a lot
 
 A result of more than 25,000 characters is refused, not shortened. Add a `cursor` to `Input`, and use
-`page_items` or `page_text` from `mcpref-tools`. `mcpref_list_notes` in `crates/mcpref-example` shows how.
+`page_items` or `page_text` from `mcpref-tools`.
+
+<!-- only: example -->
+`mcpref_list_notes` in `crates/mcpref-example` shows how.
+<!-- end: example -->

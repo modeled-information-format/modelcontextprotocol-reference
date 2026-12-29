@@ -1,0 +1,43 @@
+# mcpref
+
+DESCRIPTION
+
+A [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server in Rust. It covers revision
+2026-07-28 of the specification only, so older clients cannot use it.
+
+## Run it
+
+```bash
+cargo run -- stdio
+```
+
+This serves one client on standard input and output. See the
+[command line](docs/reference/command-line.md), and [how to run it in a container](docs/how-to/run-in-a-container.md).
+
+## Develop
+
+```bash
+just check                # before every commit
+just new feature NAME     # add an extension
+just                      # list every command
+```
+
+<!-- only: tools -->
+To give the server something new to do, [add a tool](docs/how-to/add-a-tool.md).
+<!-- end: tools -->
+
+[CONTRIBUTING.md](CONTRIBUTING.md) lists the tools you need. [docs/README.md](docs/README.md) lists every page.
+
+## First steps
+
+- Set `repository` in `Cargo.toml`, so that error messages link to your own pages.
+- Put a contact in `SECURITY.md`.
+- Check `LICENSE`. This project was made from a template under the MIT license, and its notice has to stay.
+
+This project was made with `cargo generate` from
+[modelcontextprotocol-reference](https://github.com/modeled-information-format/modelcontextprotocol-reference).
+That tool cannot bring later fixes from the template into this project, so watch its changelog.
+
+## License
+
+[MIT](LICENSE)

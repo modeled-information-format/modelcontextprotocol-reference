@@ -1,4 +1,4 @@
-# Task runner. `just check` runs before every commit; `just gate` at the end of a phase.
+# Task runner. `just check` runs before every commit. `just gate` adds the slow checks.
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
 # List recipes
@@ -14,7 +14,10 @@ check: fmt-check rust-checks coverage msrv deny scripts-lint docs-lint
 rust-checks: lint doc-test doc-build
 
 # Everything, with the slow checks that are not in `check`
-gate: check features check-new container
+gate: check features container
+    # only: template
+    just check-new template
+    # end: template
 
 # Build and test with no feature, each one, and all of them
 features:
@@ -28,9 +31,15 @@ new KIND NAME:
 container FEATURES="":
     scripts/container.sh {{quote(FEATURES)}}
 
+# only: template
 # Add a tool and a feature to a copy of this project, and check the copy
 check-new:
     scripts/check-new.sh
+
+# Generate three projects, and run each one's own checks
+template:
+    scripts/check-template.sh
+# end: template
 
 test:
     cargo test --workspace --all-features
@@ -72,10 +81,13 @@ scripts-lint:
     scripts/check-pins.sh
     git ls-files -z --cached --others --exclude-standard '*.sh' '.githooks/*' | xargs -0 shellcheck
 
-# Markdown, and that every requirement has a task
+# The form of every Markdown page
 docs-lint:
     npx --yes markdownlint-cli2@0.25.0 '**/*.md' '#target' '#node_modules'
+    # only: template
+    # Every requirement has a task
     node scripts/check-requirements.mjs
+    # end: template
 
 # Run the gates from Git: once per clone
 hooks:

@@ -224,8 +224,10 @@ to add that to `rmcp` or to leave the gap.
 
 `cargo-generate` normally fills in `{{ placeholders }}`, but those would stop the template itself from
 compiling, and would damage prompts and workflows that use the same marks. So `cargo-generate.toml`
-excludes every file from filling in, and a hook script does the work instead: it checks the answers,
-renames the crates, writes the description and namespace, and removes what was not chosen. The template
+excludes every file from filling in, and a script does the work instead: it checks the answers,
+renames the crates, writes the description and namespace, and removes what was not chosen. A hook cannot
+read a file, so it only writes the answers to files and runs the script, which the developer has to
+allow. No answer is ever part of a command, because `cargo-generate` passes commands to a shell. The template
 stays a normal project that `just check` can test. (1.1 to 1.4)
 
 A generated project does not get `mcpref-conformance`. That suite tests the template, and needs features
@@ -309,3 +311,4 @@ result. The status says that it came from a local run.
 | D19 | The plan holds rules; the pull request that builds a part settles its detailed behavior, with tests | Owner, 2026-12-28 |
 | D20 | A proxy supplies HTTPS, not the server | Derived: platforms usually do this already, and the server then has no certificate or private key of its own to manage |
 | D21 | The two authorization extensions share `mcpref-auth`, each with a setting | Derived from 4.8: the server's token checks are the same, and separate crates would be nearly empty |
+| D22 | The `cargo-generate` hook runs one script and passes answers in files (ADR-008) | Derived from 1.2 and 1.4 while building 1.6: a hook cannot read a file |

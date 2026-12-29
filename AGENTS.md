@@ -15,6 +15,7 @@ server from it and keep only the features they need. Read `README.md`, then `doc
 | `docs/specs/reference-server/` | The accepted requirements, design, and tasks |
 | `docs/adr/` | Decision records |
 | `scripts/` | Checks that the task runner and the workflows share |
+| `template/` | What `cargo generate` runs, and the files that only a generated project has |
 
 ## Rules
 

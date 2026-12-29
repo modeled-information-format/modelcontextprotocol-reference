@@ -1,0 +1,29 @@
+# Asks the questions for a new project. `template/hook.rhai` passes the answers on, and
+# `template/setup.mjs` does the work. cargo-generate itself fills in nothing: its marks would stop the
+# template from compiling, and workflows use the same ones.
+
+[template]
+cargo_generate_version = ">=0.26.0"
+exclude = ["**/*"]
+# The project is a workspace of its own, and the script formats it.
+no_workspace = true
+fmt = false
+
+[hooks]
+pre = ["template/hook.rhai"]
+
+[placeholders.description]
+type = "string"
+prompt = "What does the server do? (1 to 100 characters)"
+regex = "^.{1,100}$"
+
+[placeholders.namespace]
+type = "string"
+prompt = "A domain that you control, in reverse, such as com.example"
+regex = "^[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+
+[placeholders.features]
+type = "array"
+prompt = "Which features?"
+choices = ["stdio", "tools", "example"]
+default = ["stdio", "tools", "example"]

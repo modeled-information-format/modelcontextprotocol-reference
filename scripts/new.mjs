@@ -46,6 +46,7 @@ function tool(prefix, snake) {
   const name = `${prefix.replaceAll('-', '_')}_${snake}`;
   if (name.length > 128) throw new Stop(2, `the tool's name would have ${name.length} characters`, 'use at most 128');
   const list = `crates/${prefix}-custom/src/lib.rs`;
+  if (!existsSync(list)) throw new Stop(4, 'this project was generated without tools', 'generate it again with the feature tools');
   create(`crates/${prefix}-custom/src/${snake}.rs`, `
 //! The tool \`${name}\`.
 

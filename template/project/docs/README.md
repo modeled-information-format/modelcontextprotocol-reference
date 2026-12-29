@@ -1,0 +1,21 @@
+---
+diataxis_type: reference
+title: Documentation index
+description: Where to find each page about this server.
+---
+
+# Documentation
+
+## How to
+
+- [Add a feature](how-to/add-a-feature.md): a crate that can be turned on and off, such as an extension
+- [Run the server in a container](how-to/run-in-a-container.md): build a minimal image, and connect a client
+<!-- only: tools -->
+- [Add a tool](how-to/add-a-tool.md): give the server something new to do
+<!-- end: tools -->
+
+## Reference
+
+- [Command line](reference/command-line.md): options, defaults, and exit codes
+- [Errors](reference/errors.md): each problem that stops the program, and what to do
+- [Logs](reference/logs.md): the fields of each log

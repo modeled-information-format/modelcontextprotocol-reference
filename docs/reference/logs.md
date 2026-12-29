@@ -4,7 +4,7 @@ diataxis_type: reference
 
 # Logs
 
-The server writes two logs. Neither holds arguments, results, or credentials.
+The logs hold no arguments, results, or credentials.
 
 ## The log
 
@@ -33,6 +33,7 @@ libraries are left out, because some hold whole requests.
 | `audit_failed` | The second record of a change could not be written |
 | `panic` | Code failed. The fields `file` and `line` say where. Its message is left out |
 
+<!-- only: tools -->
 ## The audit log
 
 Every call to a tool that writes has two records in the file that `--audit-file` names. The first is on
@@ -51,5 +52,6 @@ disk before the change is made. If it cannot be written, the call is refused.
 
 An `ended` record comes when the work really ends. A tool that cannot be stopped can answer
 `timed_out` first and get its record later. If the program is killed, a change can have no `ended`
-record: treat its outcome as unknown. If the disk fails, a record can appear twice, or a line can hold half
-a record: ignore both.
+record: treat its outcome as unknown. If the disk fails, a record can appear twice, or a line can hold
+half a record. Ignore the copy and the half line.
+<!-- end: tools -->

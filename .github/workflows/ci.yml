@@ -57,6 +57,7 @@ jobs:
       actions: read
     uses: modeled-information-format/.github/.github/workflows/reusable-sca-osv.yml@9011068f67e68245e402fbe75464bd3251512d76 # main, 2026-12-28
 
+  # only: template
   style:
     if: ${{ !github.event.repository.private && github.event_name == 'pull_request' }}
     permissions:
@@ -76,3 +77,4 @@ jobs:
           path: docs/adr
           pattern: "ADR-*.md"
           strict: "true"
+  # end: template

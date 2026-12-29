@@ -14,6 +14,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - Tools: an author writes one type for the arguments and one function, and the server derives the schema,
   checks the arguments, and limits the time, the size, and how many calls run at once.
 - Tools that change something are off until `--allow-writes` and `--audit-file` are given.
+- `cargo generate` makes a project that holds only the chosen features, and passes its own checks.
 - One Cargo feature for each optional crate, and `just features` to test every one of them.
 - `just new tool NAME` and `just new feature NAME` add a working sample with a test.
 - An image that holds only the program, for x86-64 and ARM64, and `just container` to check it.

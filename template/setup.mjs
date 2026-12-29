@@ -1,0 +1,230 @@
+// Turns a copy of the template into a project: checks the answers, removes what was not chosen, renames
+// the crates, and formats the result. `cargo generate` runs it through `hook.rhai`, in a temporary copy.
+//
+// exit: 0 ok, 2 an answer cannot be used, 4 a file is not as expected, 5 Cargo failed
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
+
+const PREFIX = 'mcpref';
+const TRANSPORTS = ['stdio', 'http'];
+// These belong to the template and not to a project made from it.
+const TEMPLATE_ONLY = [
+  'cargo-generate.toml', 'template', 'docs/specs', 'docs/adr', 'docs/how-to/create-a-project.md', '.github/social-preview.png', '.github/social-preview.svg',
+  '.github/workflows/release.yml', 'scripts/check-new.sh', 'scripts/check-requirements.mjs', 'scripts/check-template.sh',
+  'scripts/manifest-version.sh', 'scripts/pack-source.sh', 'scripts/release-notes.sh',
+];
+
+class Stop extends Error {
+  constructor(code, message, fix) {
+    super(message);
+    this.code = code;
+    this.fix = fix;
+  }
+}
+
+const read = (path) => readFileSync(path, 'utf8');
+const remove = (path) => rmSync(path, { recursive: true, force: true });
+function edit(path, change) {
+  const old = read(path);
+  const next = change(old);
+  if (next !== old) writeFileSync(path, next);
+}
+const section = (toml, name) => new RegExp(`^\\[${name.replace('.', '\\.')}\\]\\n((?:[^\\[\\n][^\\n]*\\n)*)`, 'm').exec(toml)?.[1] ?? '';
+const keys = (body) => [...body.matchAll(/^([\w-]+)\s*[.=]/gm)].map((m) => m[1]);
+
+function readAnswers() {
+  const answer = (name) => read(`template/answer-${name}`);
+  const lines = (text) => text.split('\n').filter(Boolean);
+  return { name: answer('name'), description: answer('description').trim(), namespace: answer('namespace'), features: lines(answer('features')) };
+}
+
+function checkAnswers({ name, description, namespace, features }, known) {
+  if (!/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(name) || name.length > 40) {
+    throw new Stop(2, `the project name '${name}' cannot be used for Rust crates`, 'use at most 40 lower-case letters, digits, and single hyphens, and start with a letter');
+  }
+  if (['build', 'deps', 'examples', 'incremental'].includes(name)) {
+    throw new Stop(2, `Cargo uses the name '${name}' for its own folders`, 'choose another name');
+  }
+  const label = '[a-z0-9]([a-z0-9-]*[a-z0-9])?';
+  if (!new RegExp(`^${label}(\\.${label})+$`).test(namespace) || namespace.length > 100) {
+    throw new Stop(2, `'${namespace}' is not a domain in reverse`, 'use a form such as com.example, with at most 100 characters');
+  }
+  const length = [...description].length;
+  if (length < 1 || length > 100) {
+    throw new Stop(2, `the description has ${length} characters`, 'use 1 to 100');
+  }
+  // Rust refuses invisible characters that change the direction of text, and a line break would end the string.
+  if (/[\p{C}\p{Zl}\p{Zp}]/u.test(description)) {
+    throw new Stop(2, 'the description has a line break or an invisible character', 'type it again as plain text');
+  }
+  for (const feature of features) {
+    if (!known.has(feature)) throw new Stop(2, `there is no feature '${feature}'`, `choose from: ${[...known.keys()].join(', ')}`);
+  }
+  if (!features.some((feature) => TRANSPORTS.includes(feature))) {
+    throw new Stop(2, 'no transport was chosen, so no client could connect', 'add the feature stdio');
+  }
+  const lock = new Set([...read('Cargo.lock').matchAll(/^name = "([^"]+)"/gm)].map((m) => m[1].replaceAll('_', '-')));
+  for (const folder of readdirSync('crates')) {
+    const crate = folder.replace(PREFIX, name);
+    if (name !== PREFIX && lock.has(crate)) throw new Stop(2, `the crate ${crate} would have the name of a library that the server uses`, 'choose another project name');
+  }
+}
+
+// Every feature that the chosen ones turn on, with the crates they need.
+function closure(chosen, known) {
+  const on = new Set();
+  const add = (name) => {
+    if (on.has(name)) return;
+    on.add(name);
+    (known.get(name) ?? []).forEach(add);
+  };
+  chosen.forEach(add);
+  return on;
+}
+
+function readCrates() {
+  const crates = new Map();
+  for (const folder of readdirSync('crates')) {
+    const toml = read(`crates/${folder}/Cargo.toml`);
+    crates.set(folder, { needs: keys(section(toml, 'dependencies')), tests: keys(section(toml, 'dev-dependencies')) });
+  }
+  return crates;
+}
+
+// In `features.rs`: the comment, the `cfg` line, and the item or list entry that follows it.
+function dropFeature(source, feature) {
+  const lines = source.split('\n');
+  for (let at = lines.length - 1; at >= 0; at -= 1) {
+    if (lines[at].trim() !== `#[cfg(feature = "${feature}")]`) continue;
+    let from = at;
+    while (from > 0 && lines[from - 1].trim().startsWith('///')) from -= 1;
+    let to = at + 1;
+    if (/[[({]$/.test(lines[to])) {
+      const indent = /^ */.exec(lines[to])[0];
+      do to += 1; while (!(lines[to].startsWith(indent) && /^[\])}]/.test(lines[to].slice(indent.length))));
+    }
+    lines.splice(from, to - from + 1);
+  }
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/\n+$/, '\n');
+}
+
+// Lines between `only: NAME` and `end: NAME`, in a comment of any kind, stay only with that feature.
+function dropMarked(source, on) {
+  let skip = null;
+  return source.split('\n').filter((line) => {
+    const mark = /^\s*(?:#|\/\/|<!--) (only|end): ([\w-]+)(?: -->)?$/.exec(line);
+    if (mark?.[1] === 'only' && skip === null && !on.has(mark[2])) skip = mark[2];
+    else if (mark?.[1] === 'end' && skip === mark[2]) skip = null;
+    else if (!mark) return skip === null;
+    return false;
+  }).join('\n').replace(/\n{3,}/g, '\n\n').replace(/\n+$/, '\n');
+}
+
+function removeFeatures(chosen, known) {
+  const on = closure(chosen, known);
+  const off = [...known.keys()].filter((feature) => !on.has(feature));
+  const crates = readCrates();
+  const server = `crates/${PREFIX}-server`;
+  const optional = [...known.values()].flat().filter((need) => need.startsWith('dep:'));
+  const gone = new Set(optional.filter((need) => !on.has(need)).map((need) => need.slice(4)));
+  for (let before = -1; before !== gone.size;) {
+    before = gone.size;
+    for (const [crate, { needs }] of crates) if (crate !== basename(server) && needs.some((need) => gone.has(need))) gone.add(crate);
+  }
+  for (const crate of gone) remove(`crates/${crate}`);
+  for (const [crate, { tests }] of crates) {
+    if (gone.has(crate) || crate === basename(server)) continue;
+    const lost = tests.find((need) => gone.has(need));
+    if (lost) throw new Stop(4, `the tests of ${crate} need ${lost}, which was not chosen`, 'report this fault in the template');
+  }
+
+  const withoutCrates = (toml) => toml.split('\n').filter((line) => !gone.has(/^([\w-]+)\s*[.=]/.exec(line)?.[1])).join('\n');
+  edit(`${server}/Cargo.toml`, (toml) => withoutCrates(toml)
+    .replace(/^\[\[test\]\]\nname = "(\w+)"\nrequired-features = \[([^\]]*)\]\n\n/gm, (block, test, needs) => {
+      if (!off.some((feature) => needs.includes(`"${feature}"`))) return block;
+      remove(`${server}/tests/${test}.rs`);
+      return '';
+    })
+    .replace(/^\[features\]\n(?:[^\n]+\n)+/m, (block) => block.split('\n')
+      .filter((line) => !off.includes(/^([\w-]+) =/.exec(line)?.[1]))
+      .map((line) => (line.startsWith('default =') ? `default = [${[...known.keys()].filter((f) => on.has(f)).map((f) => `"${f}"`).join(', ')}]` : line))
+      .join('\n'))
+    .replace(/\n\[dev-dependencies\]\n(?=\n|$)/, ''));
+  edit(`${server}/src/features.rs`, (source) => off.reduce(dropFeature, source));
+  for (const feature of off) remove(`${server}/src/features/${feature.replaceAll('-', '_')}.rs`);
+
+  // Cargo warns about a shared dependency that no crate uses.
+  const used = new Set(readdirSync('crates').flatMap((folder) => {
+    const toml = read(`crates/${folder}/Cargo.toml`);
+    return [...keys(section(toml, 'dependencies')), ...keys(section(toml, 'dev-dependencies'))];
+  }));
+  edit('Cargo.toml', (toml) => toml
+    .replace(/^ {4}"crates\/([\w-]+)",\n/gm, (line, crate) => (gone.has(crate) ? '' : line))
+    .replace(/^\[workspace\.dependencies\.([\w-]+)\]\n(?:[^\n]+\n)+\n/gm, (block, crate) => (used.has(crate) ? block : ''))
+    .replace(/^\[workspace\.dependencies\]\n(?:[^\n]+\n)+/m, (block) => block.split('\n').filter((line) => {
+      const name = /^([\w-]+) =/.exec(line)?.[1];
+      return !name || used.has(name);
+    }).join('\n')));
+  return on;
+}
+
+function files(folder = '.') {
+  return readdirSync(folder, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(folder, entry.name);
+    if (entry.isDirectory()) return ['.git', 'target', 'template'].includes(entry.name) ? [] : files(path);
+    return entry.isFile() && !path.endsWith('.png') ? [path] : [];
+  });
+}
+
+function cargo(...args) {
+  const run = spawnSync('cargo', args, { encoding: 'utf8' });
+  return { ok: run.status === 0, why: run.stderr || String(run.error) };
+}
+
+function setUp() {
+  const toml = read(`crates/${PREFIX}-server/Cargo.toml`);
+  const features = section(toml, 'features').matchAll(/^([\w-]+) = \[([^\]]*)\]/gm);
+  const known = new Map([...features].map(([, name, needs]) => [name, [...needs.matchAll(/"([^"]+)"/g)].map((m) => m[1])]));
+  known.delete('default');
+  const answers = readAnswers();
+  checkAnswers(answers, known);
+
+  const on = removeFeatures(answers.features, known);
+  for (const file of files('template/project')) {
+    const path = file.slice('template/project/'.length);
+    writeFileSync(path, read(file));
+  }
+  TEMPLATE_ONLY.forEach(remove);
+  if (!on.has('tools')) remove('docs/how-to/add-a-tool.md');
+
+  const snake = answers.name.replaceAll('-', '_');
+  const rename = (text) => text.replace(new RegExp(`${PREFIX}(_?)`, 'g'), (_, under) => (under ? `${snake}_` : answers.name));
+  for (const file of files()) edit(file, (text) => rename(dropMarked(text, on)));
+  for (const folder of readdirSync('crates')) renameSync(`crates/${folder}`, `crates/${rename(folder)}`);
+
+  // Last, so that nothing above changes the developer's own words.
+  const rust = (text) => text.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
+  edit(`crates/${answers.name}-server/src/about.rs`, (source) => source
+    .replace(/(NAMESPACE: &str = )"[^"]*"/, (_, start) => `${start}"${answers.namespace}"`)
+    .replace(/(DESCRIPTION: &str = )"[^"]*"/, (_, start) => `${start}"${rust(answers.description)}"`));
+  edit('README.md', (text) => text.replace('DESCRIPTION', () => answers.description.replace(/[\\`*_<>[\]#|~&!]/g, '\\$&')));
+  // The address of a project that does not exist yet is not known.
+  edit('Cargo.toml', (text) => text.replace(/^repository = "[^"]*"/m, 'repository = ""'));
+
+  // The names in the lock file changed. The versions stay as they were tested.
+  let lock = cargo('update', '--workspace', '--offline');
+  if (!lock.ok) lock = cargo('update', '--workspace');
+  if (!lock.ok) throw new Stop(5, `Cargo could not read the new project: ${lock.why}`, 'install a current stable Rust and try again');
+  const format = cargo('fmt', '--all');
+  if (!format.ok) throw new Stop(5, `Cargo could not format the new project: ${format.why}`, 'install rustfmt and try again');
+}
+
+try {
+  if (!existsSync('template/answer-name')) throw new Stop(4, 'there are no answers', 'use cargo generate, which runs this script');
+  setUp();
+} catch (error) {
+  if (!(error instanceof Stop)) throw error;
+  console.error(`Error: ${error.message}\n  Fix: ${error.fix}\n  First delete the empty folder of the new project, which cargo-generate leaves behind.`);
+  process.exitCode = error.code;
+}
