@@ -18,7 +18,7 @@ If a gate fails, stop and report. Do not start the next phase.
 - [ ] 1.3 `mcpref-tools`, `mcpref-stdio`, `mcpref-server`, and `mcpref-example` (3.8 to 3.10, 4.1, 4.2)
 - [ ] 1.4 Feature switches and `just features` (2.1 to 2.5)
 - [ ] 1.5 `scratch` container and `just container` (7.1, 7.2)
-- [ ] 1.6 `cargo-generate` hook and `just template` (1.1 to 1.5)
+- [ ] 1.6 `cargo-generate` hook and `just template` (1.1 to 1.4, and 1.5 for the sample tool)
 
 **Gate:** a project generated with only `tools` and `stdio` answers a tool call from a `scratch`
 container.
@@ -26,8 +26,8 @@ container.
 ## Phase 2: The rest of the core, with mounted content (v0.2.0)
 
 - [ ] 2.1 `mcpref-content` and the sample content image (5.1 to 5.6)
-- [ ] 2.2 `mcpref-resources` (3.5)
-- [ ] 2.3 `mcpref-prompts` and `mcpref-completion` (3.5)
+- [ ] 2.2 `mcpref-resources` (1.5, 3.5)
+- [ ] 2.3 `mcpref-prompts` and `mcpref-completion` (1.5, 3.5)
 - [ ] 2.4 `mcpref-input` (3.6, 3.7)
 - [ ] 2.5 `mcpref-subscriptions`, progress, and cancellation (3.5)
 
@@ -46,7 +46,7 @@ stops the server with the file named.
 
 ## Phase 4: Skills, Tasks, and Apps (v0.4.0)
 
-- [ ] 4.1 `mcpref-skills`, from a mounted image (5.1 to 5.4, 6.1)
+- [ ] 4.1 `mcpref-skills`, from a mounted image (1.5, 5.1 to 5.4, 6.1)
 - [ ] 4.2 `mcpref-tasks` (6.1 to 6.3)
 - [ ] 4.3 `mcpref-apps` (6.1)
 

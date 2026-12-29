@@ -48,8 +48,8 @@ special cases.*
   `subscriptions/listen`, pagination, caching hints, progress, and cancellation.
 - 3.6 WHEN the server needs more input, THE server SHALL return an `InputRequiredResult`, and
   only for a kind of input that the client declared.
-- 3.7 IF `requestState` was changed, has expired, or belongs to another caller or request, THEN
-  THE server SHALL refuse it.
+- 3.7 IF `requestState` was changed, has expired, or belongs to another request, THEN THE server
+  SHALL refuse it. WHERE authorization is on, the same applies when it belongs to another caller.
 - 3.8 THE server SHALL list items in the same order each time.
 - 3.9 IF a tool call has an argument the tool does not define, THEN THE server SHALL refuse the
   call and name the argument.
@@ -118,13 +118,14 @@ that I can sign, approve, and roll back each one.*
 
 ## 8. Quality
 
-- 8.1 `just check` SHALL run every check that needs no GitHub service, and SHALL fail below 90%
-  line coverage.
+- 8.1 `just check` SHALL run the quick checks and SHALL fail below 90% line coverage. `just gate` SHALL
+  add the slow ones. Together they SHALL cover every check that needs no GitHub service.
 - 8.2 THE server SHALL pass every server scenario that the official conformance suite requires for
   2026-07-28, except the four in the list of known gaps in `design.md`.
 - 8.3 THE conformance check SHALL fail when a scenario outside that list fails, and when one on
-  the list passes.
-- 8.4 THE server SHALL pass the suite's Tasks and Skills server scenarios.
+  the list passes. It SHALL also fail when a scenario is skipped, unless the skip is listed.
+- 8.4 THE server SHALL pass the suite's Tasks and Skills server scenarios. The suite always skips
+  `tasks-status-notifications`, so a test of the project's own SHALL cover it.
 - 8.5 THE repository SHALL contain CI and release workflows. They SHALL NOT run while the
   repository is private.
 - 8.6 A traceability page SHALL map each server "MUST" in the specification and the included
