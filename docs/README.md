@@ -14,6 +14,13 @@ description: Where to find the plan and the decisions of the MCP server template
 | [Design](specs/reference-server/design.md) | How it is built, and every decision with its source |
 | [Tasks](specs/reference-server/tasks.md) | Six phases, each with a gate |
 
+## How to
+
+| Page | Helps you to |
+|---|---|
+| [Add a tool](how-to/add-a-tool.md) | Give the server something new to do |
+| [Add a feature](how-to/add-a-feature.md) | Add a crate that can be turned on and off, such as an extension |
+
 ## Reference
 
 | Page | Holds |

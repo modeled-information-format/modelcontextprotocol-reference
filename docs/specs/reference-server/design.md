@@ -63,7 +63,8 @@ Extensions that `rmcp` does not know use an `ExtensionProvider` trait: an identi
 settings, and a handler for its methods. `rmcp` passes unknown methods through
 `on_custom_request`, which is where they arrive.
 
-Only `mcpref-server` uses `#[cfg(feature)]`, in one file. That file is the list of what is on.
+Only `mcpref-server` uses `#[cfg(feature)]`, in one file. That file is the list of what is on. Each
+feature also has a small file of its own there, which adds its options to the command line.
 
 ## Adding your own features
 
@@ -238,6 +239,7 @@ that a small project does not have.
 - The official conformance suite, at a pinned version, in the template's own `just check`. It needs
   Node.
 - `just features` builds and tests no features, each alone, and all.
+- `just check-new` adds a tool and a feature to a copy of the project, and runs the copy's checks.
 - `just template` generates three projects (smallest, default, everything), each with a hyphen in its
   name, and runs each one's own checks.
 - `just container` builds the `scratch` image and runs it with content mounted, with a read-only
@@ -245,7 +247,7 @@ that a small project does not have.
 
 `just check` runs the first two on each part of a stack; conformance joins it in Phase 3, because
 the suite needs HTTP. `just gate` runs all of them at the end
-of a phase, because the last three are slow.
+of a phase, because the others are slow.
 
 ## Settled when built
 

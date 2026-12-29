@@ -8,6 +8,22 @@ When the program stops because of a problem, it writes one problem to standard e
 that is a sentence and a fix. Anywhere else it is one line of JSON, as RFC 9457 describes, with the
 address of a section on this page as its `type`.
 
+## usage-invalid
+
+**The command line has a mistake.** An option is unknown, has a wrong value, or needs another option.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 400 | 2 | correct the option; `--help` after the command lists them all |
+
+## files-shared
+
+**Two logs share a file.** The log and the audit log lead to the same file, which would mix them.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 400 | 2 | give --log-file and --audit-file different files |
+
 ## file-unusable
 
 **A file cannot be used.** The file for the log or the audit log cannot be opened.
@@ -24,13 +40,30 @@ address of a section on this page as its `type`.
 |---|---|---|
 | 400 | 2 | add --audit-file PATH, or leave out --allow-writes |
 
-## connection-failed
+## no-transport
 
-**The connection failed.** The first message was not a request, or the connection broke.
+**No transport is built in.** The program was built without any Cargo feature that lets a client connect.
 
 | Status | Exit code | What to do |
 |---|---|---|
-| 502 | 5 | check that the client speaks MCP 2026-07-28 over standard input and output |
+| 500 | 70 | build the program with a transport, such as the Cargo feature `stdio` |
+
+## connection-failed
+
+**The connection failed.** The first message was an answer or a request that is not MCP, or the
+connection broke.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 502 | 5 | check that the client speaks MCP 2026-07-28 over this transport |
+
+## server-fault
+
+**The server has a fault.** It stopped while it served a client, because of a mistake in the program.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 500 | 70 | start the server again, and report it with the last lines of the log |
 
 ## parts-invalid
 

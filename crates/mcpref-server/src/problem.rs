@@ -1,12 +1,11 @@
 //! Why the program stopped, for a person and for another program.
 
+use std::error::Error;
 use std::fmt;
 use std::io;
 use std::path::PathBuf;
 
-use mcpref_core::{BuildError, IdentityError, LogError};
-use mcpref_stdio::StdioError;
-use mcpref_tools::RegistryError;
+use mcpref_core::LogError;
 use serde::Serialize;
 use serde_json::Value;
 
@@ -14,6 +13,18 @@ use serde_json::Value;
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
 pub enum StartError {
+    /// The command line has a mistake.
+    #[error("{message}")]
+    Usage {
+        /// What is wrong with it.
+        message: String,
+    },
+    /// The log and the audit log would be mixed in one file.
+    #[error("--log-file and --audit-file both lead to '{}'", path.display())]
+    SameFile {
+        /// The file.
+        path: PathBuf,
+    },
     /// The log or audit file cannot be used.
     #[error("cannot open '{}': {source}", path.display())]
     File {
@@ -25,18 +36,27 @@ pub enum StartError {
     /// Tools that write are on, with no place for the audit log.
     #[error("--allow-writes needs --audit-file, so that every change is recorded")]
     NoAuditFile,
+    /// The program was built with no transport.
+    #[error("this program was built with no transport, so no client can connect")]
+    NoTransport,
     /// The connection to the client failed.
-    #[error(transparent)]
-    Stdio(#[from] StdioError),
-    /// The name, version, or description of this server is not valid.
-    #[error(transparent)]
-    Identity(#[from] IdentityError),
-    /// The tools do not fit together.
-    #[error(transparent)]
-    Tools(#[from] RegistryError),
-    /// The features do not fit together.
-    #[error(transparent)]
-    Features(#[from] BuildError),
+    #[error("{source}")]
+    Connection {
+        /// The cause, from the transport.
+        source: Box<dyn Error + Send + Sync>,
+    },
+    /// The server stopped because of a mistake in the program.
+    #[error("{source}")]
+    Fault {
+        /// The cause, from the transport.
+        source: Box<dyn Error + Send + Sync>,
+    },
+    /// The features do not fit together, or one of them is not valid.
+    #[error("{source}")]
+    Parts {
+        /// The cause, from the feature.
+        source: Box<dyn Error + Send + Sync>,
+    },
     /// Logging could not start.
     #[error(transparent)]
     Log(#[from] LogError),
@@ -46,6 +66,40 @@ pub enum StartError {
         /// The cause.
         source: io::Error,
     },
+}
+
+impl StartError {
+    /// The command line has a mistake. The advice that `clap` adds is left out, because a problem has its
+    /// own.
+    pub fn usage(error: &clap::Error) -> Self {
+        let text = error.render().to_string();
+        let text = text.split("\n\nUsage:").next().unwrap_or_default();
+        let text = text.strip_prefix("error:").unwrap_or(text);
+        Self::Usage {
+            message: text.split_whitespace().collect::<Vec<_>>().join(" "),
+        }
+    }
+
+    /// The connection to the client failed.
+    pub fn connection(source: impl Error + Send + Sync + 'static) -> Self {
+        Self::Connection {
+            source: Box::new(source),
+        }
+    }
+
+    /// The server stopped because of a mistake in the program.
+    pub fn fault(source: impl Error + Send + Sync + 'static) -> Self {
+        Self::Fault {
+            source: Box::new(source),
+        }
+    }
+
+    /// The features do not fit together, or one of them is not valid.
+    pub fn parts(source: impl Error + Send + Sync + 'static) -> Self {
+        Self::Parts {
+            source: Box::new(source),
+        }
+    }
 }
 
 /// The same, as RFC 9457 problem details.
@@ -84,6 +138,20 @@ pub struct Fix {
 impl From<&StartError> for Problem {
     fn from(error: &StartError) -> Self {
         let (slug, title, status, exit_code, fix) = match error {
+            StartError::Usage { .. } => (
+                "usage-invalid",
+                "The command line has a mistake",
+                400,
+                2,
+                "correct the option; `--help` after the command lists them all",
+            ),
+            StartError::SameFile { .. } => (
+                "files-shared",
+                "Two logs share a file",
+                400,
+                2,
+                "give --log-file and --audit-file different files",
+            ),
             StartError::File { .. } => (
                 "file-unusable",
                 "A file cannot be used",
@@ -98,14 +166,28 @@ impl From<&StartError> for Problem {
                 2,
                 "add --audit-file PATH, or leave out --allow-writes",
             ),
-            StartError::Stdio(_) => (
+            StartError::NoTransport => (
+                "no-transport",
+                "No transport is built in",
+                500,
+                70,
+                "build the program with a transport, such as the Cargo feature `stdio`",
+            ),
+            StartError::Connection { .. } => (
                 "connection-failed",
                 "The connection failed",
                 502,
                 5,
-                "check that the client speaks MCP 2026-07-28 over standard input and output",
+                "check that the client speaks MCP 2026-07-28 over this transport",
             ),
-            StartError::Identity(_) | StartError::Tools(_) | StartError::Features(_) => (
+            StartError::Fault { .. } => (
+                "server-fault",
+                "The server has a fault",
+                500,
+                70,
+                "start the server again, and report it with the last lines of the log",
+            ),
+            StartError::Parts { .. } => (
                 "parts-invalid",
                 "The parts of this server do not fit together",
                 500,

@@ -1,11 +1,31 @@
-//! The list of what is built in.
+//! What is built in. Only this file asks which Cargo features are on.
+//!
+//! A feature is two lines for its module and two lines in one of the lists below. Its own file, in
+//! `features/`, joins its crate to the server.
 
-use mcpref_tools::Registry;
+use crate::{Feature, Transport};
 
-/// Every tool that is built in, on or off.
-pub fn registry() -> Registry {
-    let mut registry = Registry::new();
-    mcpref_example::register(&mut registry);
-    mcpref_custom::register(&mut registry);
-    registry
-}
+#[cfg(feature = "stdio")]
+mod stdio;
+#[cfg(feature = "tools")]
+pub mod tools;
+
+/// The ways that clients can connect.
+pub(crate) const TRANSPORTS: &[&dyn Transport] = &[
+    #[cfg(feature = "stdio")]
+    &stdio::Stdio,
+];
+
+/// What the server offers.
+pub(crate) const FEATURES: &[&dyn Feature] = &[
+    #[cfg(feature = "tools")]
+    &tools::Tools,
+];
+
+/// The crates that hold tools.
+#[cfg(feature = "tools")]
+const TOOLS: &[fn(&mut mcpref_tools::Registry)] = &[
+    mcpref_custom::register,
+    #[cfg(feature = "example")]
+    mcpref_example::register,
+];

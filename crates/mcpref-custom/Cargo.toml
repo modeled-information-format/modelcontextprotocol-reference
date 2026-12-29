@@ -15,7 +15,10 @@ publish = false
 workspace = true
 
 [dependencies]
+mcpref-core.workspace = true
 mcpref-tools.workspace = true
+schemars.workspace = true
+serde.workspace = true
 
 [dev-dependencies]
 mcpref-testkit.workspace = true

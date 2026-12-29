@@ -1,0 +1,34 @@
+---
+diataxis_type: how-to
+---
+
+# Add a feature
+
+A feature is a crate that you can turn on and off, such as an extension with methods of its own. For a
+tool, see [Add a tool](add-a-tool.md) instead.
+
+1. Create the feature:
+
+   ```bash
+   just new feature odd-jobs
+   ```
+
+   This makes the crate `crates/mcpref-odd-jobs`, with one sample method and a test. It also adds the
+   Cargo feature `odd-jobs`, which is off by default, and joins it to the program in
+   `crates/mcpref-server/src/features.rs`.
+2. Edit `crates/mcpref-odd-jobs/src/lib.rs`. Do not change `mcpref-core` or another feature's crate.
+3. If the feature has options for the command line, add them in
+   `crates/mcpref-server/src/features/odd_jobs.rs`. `tools.rs` in the same folder shows how.
+4. If it needs another feature, name that one in `crates/mcpref-server/Cargo.toml`, as `example` does.
+5. Check it with every other feature, and then by itself:
+
+   ```bash
+   just check
+   just features
+   ```
+
+To run the program with it:
+
+```bash
+cargo run --features odd-jobs -- stdio
+```

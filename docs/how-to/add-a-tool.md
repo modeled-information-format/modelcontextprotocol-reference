@@ -1,0 +1,42 @@
+---
+diataxis_type: how-to
+---
+
+# Add a tool
+
+You need the tools that [CONTRIBUTING.md](../../CONTRIBUTING.md) lists.
+
+1. Create the tool. This makes one file and adds one line to the list in
+   `crates/mcpref-custom/src/lib.rs`:
+
+   ```bash
+   just new tool get_forecast
+   ```
+
+2. Open `crates/mcpref-custom/src/get_forecast.rs`. Change:
+   - `DESCRIPTION`, to say when to use the tool and what it returns. A model reads it to choose the tool.
+   - `Input`, to the arguments. The comment of each field becomes its description.
+   - `sample`, to arguments that give a result. The safety tests use them.
+   - `run`, to the work itself. In an error, say what was wrong and what to do next.
+   - `OPEN_WORLD`, to `true` if the tool reaches other systems.
+3. Correct the tests at the end of the file.
+4. Run the checks. The safety tests find the new tool by themselves:
+
+   ```bash
+   just check
+   ```
+
+## If the tool changes something
+
+Implement `WriteTool` instead of `ReadTool`, and add it with `registry.write`. You also give:
+
+- `target`: what a call changes, for the audit log, such as `event 42`. Never put private text in it.
+- `stand_in`: the same tool with a harmless replacement for what it changes. The safety tests use only
+  this, so that they never make a real change.
+
+The tool stays off until the server is started with `--allow-writes` and `--audit-file PATH`.
+
+## If the tool can return a lot
+
+A result of more than 25,000 characters is refused, not shortened. Add a `cursor` to `Input`, and use
+`page_items` or `page_text` from `mcpref-tools`. `mcpref_list_notes` in `crates/mcpref-example` shows how.
