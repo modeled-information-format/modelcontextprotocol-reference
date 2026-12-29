@@ -18,8 +18,8 @@ clients do not support that revision yet, and they cannot use a server built fro
 
 ## Status
 
-This is early work. **You can generate a server with tools over standard input and output. The rest of the
-protocol is not there yet.** The
+This is early work. **You can generate a server with tools and resources over standard input and output.
+The rest of the protocol is not there yet.** The
 [tasks](docs/specs/reference-server/tasks.md) show what is planned and what is done.
 
 | Part | State |
@@ -30,7 +30,8 @@ protocol is not there yet.** The
 | Feature switches, and `just new` for a tool or a feature | Built |
 | A `scratch` container for x86-64 and ARM64 | Built |
 | Generating a project with only the features you choose | Built |
-| Prompts and resources, with mounted content | Next |
+| Resources from a mounted content image | Built |
+| Prompts, completion, user input, and subscriptions | Next |
 | Network, authorization, and extensions | Planned |
 
 ## Create a server
@@ -49,7 +50,8 @@ cargo run -- stdio
 ```
 
 This serves two sample tools to an MCP client on standard input and output. The one that writes stays
-off until you add `--allow-writes --audit-file PATH`. See the
+off until you add `--allow-writes --audit-file PATH`. To serve the sample files too, add
+`--content content`. See the
 [command line](docs/reference/command-line.md).
 
 ## Development

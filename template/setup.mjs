@@ -8,6 +8,8 @@ import { basename, join } from 'node:path';
 
 const PREFIX = 'mcpref';
 const TRANSPORTS = ['stdio', 'http'];
+// The kinds of content, each with a folder of its own in `content` and a feature of the same name.
+const KINDS = ['resources'];
 // These belong to the template and not to a project made from it.
 const TEMPLATE_ONLY = [
   'cargo-generate.toml', 'template', 'docs/specs', 'docs/adr', 'docs/how-to/create-a-project.md', '.github/social-preview.png', '.github/social-preview.svg',
@@ -197,6 +199,8 @@ function setUp() {
   }
   TEMPLATE_ONLY.forEach(remove);
   if (!on.has('tools')) remove('docs/how-to/add-a-tool.md');
+  if (!on.has('content')) ['content', 'content.Dockerfile', 'docs/how-to/mount-content.md'].forEach(remove);
+  KINDS.filter((kind) => !on.has(kind)).forEach((kind) => remove(`content/${kind}`));
 
   const snake = answers.name.replaceAll('-', '_');
   const rename = (text) => text.replace(new RegExp(`${PREFIX}(_?)`, 'g'), (_, under) => (under ? `${snake}_` : answers.name));

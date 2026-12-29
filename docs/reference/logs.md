@@ -21,14 +21,16 @@ write to the file but not read it. Leave them out when you read the file.
 | `event` | What happened. See the next table |
 | `request` | The server's own number for the request |
 | `method` | The method or transport |
-| `subject` | The tool |
+| `subject` | The tool, or the kind of content |
 | `outcome` | `ok`, `error`, `refused`, `panicked`, `timed_out`, `cancelled`, or `aborted` |
 | `duration_ms` | How long it took |
+| `count` | How many |
 | `file`, `line` | Where the code failed |
 
 | Event | When |
 |---|---|
 | `server_started`, `server_stopped` | The program starts to serve, and stops. If a problem stopped it, even before it served, the level and the `outcome` are `error`. The [problem](errors.md) itself is on standard error |
+| `content_skipped` | The server started without some of the content. `count` says how many files were left out |
 | `request_finished` | A request was answered |
 | `request_refused` | An older client sent `initialize` or `ping`, which this version of the protocol does not have |
 | `tool_finished` | A tool call was answered. `refused` means that the tool did not run |

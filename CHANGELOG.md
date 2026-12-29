@@ -21,3 +21,6 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - The `mcpref stdio` program, two sample tools, and safety tests that run on every tool.
 - `mcpref-content` reads a mounted folder without following links, and gives a reason for each file that it
   refuses.
+- Resources: each file in the folder that `--content` names, with titles, types, and templates from an
+  optional `resources.toml`. The server stops when a file cannot be served, and names every one.
+- A sample content image that holds only files, and a guide to mount it in Docker and Kubernetes.

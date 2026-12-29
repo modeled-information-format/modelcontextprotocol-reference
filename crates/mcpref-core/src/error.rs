@@ -7,6 +7,18 @@ pub enum BuildError {
     /// Two providers were given for the tools.
     #[error("the tools were given twice; join them into one provider")]
     ToolsTwice,
+    /// Two providers own the same resource, or one lists it twice.
+    #[error("the resource '{uri}' is offered twice; change one of the two")]
+    ResourceTwice {
+        /// The URI.
+        uri: String,
+    },
+    /// A provider lists a resource that it would not read.
+    #[error("the resource '{uri}' is listed by a provider that does not own it")]
+    ResourceNotOwned {
+        /// The URI.
+        uri: String,
+    },
     /// Two extensions have the same identifier.
     #[error("the extension '{identifier}' was added twice; remove one")]
     ExtensionTwice {

@@ -3,7 +3,10 @@
 use std::pin::Pin;
 
 use rmcp::ErrorData;
-use rmcp::model::{CallToolRequestParams, CallToolResponse, JsonObject, Tool};
+use rmcp::model::{
+    CallToolRequestParams, CallToolResponse, JsonObject, ReadResourceRequestParams,
+    ReadResourceResponse, Resource, ResourceTemplate, Tool,
+};
 use serde_json::Value;
 
 use crate::CallContext;
@@ -22,6 +25,28 @@ pub trait ToolProvider: Send + Sync {
         request: CallToolRequestParams,
         context: CallContext,
     ) -> Answer<'_, CallToolResponse>;
+}
+
+/// Offers resources: `resources/list`, `resources/templates/list`, and `resources/read`. A server can
+/// have several of these, and each owns its own URIs.
+pub trait ResourceProvider: Send + Sync {
+    /// Every resource that a client can find in the list. The server sorts them by URI.
+    fn resources(&self) -> Vec<Resource>;
+
+    /// Every template. The server sorts them too.
+    fn templates(&self) -> Vec<ResourceTemplate> {
+        Vec::new()
+    }
+
+    /// Whether this provider answers for a URI, listed or not.
+    fn owns(&self, uri: &str) -> bool;
+
+    /// Reads a resource. The server asks only for a URI that this provider owns.
+    fn read(
+        &self,
+        request: ReadResourceRequestParams,
+        context: CallContext,
+    ) -> Answer<'_, ReadResourceResponse>;
 }
 
 /// Offers an extension that `rmcp` does not know.

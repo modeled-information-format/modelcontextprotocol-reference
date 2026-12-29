@@ -55,6 +55,10 @@ docker run --rm --interactive --read-only --cap-drop ALL \
 For real use, mount a folder that belongs to user 65532, with `--volume /path/to/folder:/audit`.
 <!-- end: tools -->
 
+<!-- only: content -->
+To give the server files to serve, [mount a content image](mount-content.md).
+<!-- end: content -->
+
 ## Check the image
 
 This builds the image for x86-64 and ARM64, and checks that each one holds only the program, runs with

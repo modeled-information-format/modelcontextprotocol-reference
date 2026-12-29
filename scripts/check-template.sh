@@ -37,8 +37,8 @@ refuse() {
     if [ -d "$work/$1" ]; then rmdir "$work/$1" || fail "it left files behind for: $*"; fi
 }
 
-# Every feature is offered, and nothing else is.
-known="$(sed -n '/^\[features\]/,/^$/s/^\([a-z-]*\) = .*/\1/p' crates/mcpref-server/Cargo.toml | grep -vx default | sort | xargs)"
+# Every feature is offered, and nothing else is. `content` comes with the features that need it.
+known="$(sed -n '/^\[features\]/,/^$/s/^\([a-z-]*\) = .*/\1/p' crates/mcpref-server/Cargo.toml | grep -vxE 'default|content' | sort | xargs)"
 offered="$(sed -n 's/^choices = \[\(.*\)\]/\1/p' cargo-generate.toml | tr -d '" ' | tr ',' '\n' | sort | xargs)"
 [ "$known" = "$offered" ] || fail "cargo-generate.toml offers '$offered', and the features are '$known'"
 
@@ -61,7 +61,7 @@ check() {
     git add -A
     if git grep -nIi mcpref; then fail "$name still has the name of the template"; fi
     if git grep -nI 'modelcontextprotocol-reference' -- ':!README.md'; then fail "$name still points to the template"; fi
-    if git grep -nIE '(only|end): (template|stdio|tools|example)'; then fail "$name still has a mark"; fi
+    if git grep -nIE "(only|end): (template|content|${known// /|})"; then fail "$name still has a mark"; fi
     for gone in "$@"; do
         if git grep -nIE "$gone" -- ':!scripts/features.mjs' ':!scripts/new.mjs'; then fail "$name still refers to $gone"; fi
     done
@@ -72,10 +72,11 @@ check() {
 }
 
 generate my-smallest "A server" com.example stdio || fail "$(cat "$work/log")"
-check my-smallest 'my[-_]smallest[-_](tools|custom|example|testkit)' 'feature = "(tools|example)"'
+check my-smallest 'my[-_]smallest[-_](tools|custom|example|testkit|content|resources)' \
+    'feature = "(tools|example|content|resources)"' 'mount-content|content\.Dockerfile'
 
 generate my-small "A server" org.example.tools-team stdio,tools || fail "$(cat "$work/log")"
-check my-small 'my[-_]small[-_]example' 'feature = "example"'
+check my-small 'my[-_]small[-_](example|content|resources)' 'feature = "(example|content|resources)"'
 (
     cd "$work/my-small"
     just new tool say_hello

@@ -9,6 +9,15 @@ use mcpref_core::LogError;
 use serde::Serialize;
 use serde_json::Value;
 
+/// A file that cannot be served.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BadFile {
+    /// Where it is in the content folder.
+    pub path: String,
+    /// What is wrong with it.
+    pub reason: String,
+}
+
 /// Why the server did not start, or stopped.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
@@ -32,6 +41,14 @@ pub enum StartError {
         path: PathBuf,
         /// The cause.
         source: io::Error,
+    },
+    /// Some of the content cannot be served.
+    #[error("cannot serve all of the content in '{}':{}", folder.display(), list(files))]
+    Content {
+        /// The content folder.
+        folder: PathBuf,
+        /// Every bad file.
+        files: Vec<BadFile>,
     },
     /// Tools that write are on, with no place for the audit log.
     #[error("--allow-writes needs --audit-file, so that every change is recorded")]
@@ -159,6 +176,13 @@ impl From<&StartError> for Problem {
                 4,
                 "check that the folder exists and that this user may write to the file",
             ),
+            StartError::Content { .. } => (
+                "content-invalid",
+                "Some of the content cannot be served",
+                400,
+                4,
+                "correct each file, or add --skip-bad-content to start without them",
+            ),
             StartError::NoAuditFile => (
                 "audit-file-missing",
                 "No place for the audit log",
@@ -216,6 +240,12 @@ impl From<&StartError> for Problem {
             code_actions: Vec::new(),
         }
     }
+}
+
+/// One line for each file.
+fn list(files: &[BadFile]) -> String {
+    let line = |file: &BadFile| format!("\n  {}: {}", file.path, file.reason);
+    files.iter().map(line).collect()
 }
 
 impl fmt::Display for Problem {

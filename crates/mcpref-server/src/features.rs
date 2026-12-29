@@ -5,6 +5,10 @@
 
 use crate::{Feature, Transport};
 
+#[cfg(feature = "content")]
+pub mod content;
+#[cfg(feature = "resources")]
+mod resources;
 #[cfg(feature = "stdio")]
 mod stdio;
 #[cfg(feature = "tools")]
@@ -18,8 +22,19 @@ pub(crate) const TRANSPORTS: &[&dyn Transport] = &[
 
 /// What the server offers.
 pub(crate) const FEATURES: &[&dyn Feature] = &[
+    #[cfg(feature = "content")]
+    &content::Content,
     #[cfg(feature = "tools")]
     &tools::Tools,
+    #[cfg(feature = "resources")]
+    &resources::Resources,
+];
+
+/// The folders that the content folder may have, one for each kind of content.
+#[cfg(feature = "content")]
+const KINDS: &[&str] = &[
+    #[cfg(feature = "resources")]
+    "resources",
 ];
 
 /// The crates that hold tools.

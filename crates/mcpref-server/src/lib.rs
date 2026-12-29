@@ -9,5 +9,5 @@ mod start;
 
 pub use cli::command;
 pub use feature::{Feature, Serving, Transport};
-pub use problem::{Fix, Problem, StartError};
+pub use problem::{BadFile, Fix, Problem, StartError};
 pub use start::run;

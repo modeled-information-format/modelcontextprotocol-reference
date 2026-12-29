@@ -25,6 +25,9 @@ just                      # list every command
 <!-- only: tools -->
 To give the server something new to do, [add a tool](docs/how-to/add-a-tool.md).
 <!-- end: tools -->
+<!-- only: content -->
+To serve files, [put them in the folder `content`](docs/how-to/mount-content.md).
+<!-- end: content -->
 
 [CONTRIBUTING.md](CONTRIBUTING.md) lists the tools you need. [docs/README.md](docs/README.md) lists every page.
 

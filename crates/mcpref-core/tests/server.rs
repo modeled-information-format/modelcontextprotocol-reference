@@ -6,12 +6,14 @@ mod server {
     use std::time::Duration;
 
     use mcpref_core::{
-        Answer, BuildError, CallContext, ExtensionProvider, Identity, Server, ServerBuilder,
-        ToolProvider,
+        Answer, BuildError, CallContext, ExtensionProvider, Identity, ResourceProvider, Server,
+        ServerBuilder, ToolProvider,
     };
     use rmcp::ErrorData;
     use rmcp::model::{
-        CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, JsonObject, Tool,
+        CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, JsonObject,
+        ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult, Resource,
+        ResourceContents, ResourceTemplate, Tool,
     };
     use serde_json::{Value, json};
     use tokio::io::{
@@ -47,6 +49,32 @@ mod server {
                 let text = format!("{} for {}", request.name, context.caller.name());
                 Ok(CallToolResult::success(vec![ContentBlock::text(text)]).into())
             })
+        }
+    }
+
+    /// Lists these resources, and owns every URI with this start.
+    struct Shelf(&'static str, &'static [&'static str]);
+
+    impl ResourceProvider for Shelf {
+        fn resources(&self) -> Vec<Resource> {
+            self.1.iter().map(|uri| Resource::new(*uri, *uri)).collect()
+        }
+
+        fn templates(&self) -> Vec<ResourceTemplate> {
+            vec![ResourceTemplate::new(format!("{}{{name}}", self.0), "all")]
+        }
+
+        fn owns(&self, uri: &str) -> bool {
+            uri.starts_with(self.0)
+        }
+
+        fn read(
+            &self,
+            request: ReadResourceRequestParams,
+            _: CallContext,
+        ) -> Answer<'_, ReadResourceResponse> {
+            let text = ResourceContents::text(self.0, request.uri);
+            Box::pin(async move { Ok(ReadResourceResult::new(vec![text]).into()) })
         }
     }
 
@@ -343,5 +371,62 @@ mod server {
         }
         let near = Extension("a/a", &["pings/list"]);
         assert!(builder().extension(Arc::new(near)).build().is_ok());
+    }
+
+    #[tokio::test]
+    async fn each_resource_is_read_by_the_provider_that_owns_it() {
+        let server = builder()
+            .resources(Arc::new(Shelf("b:", &["b:2", "b:1"])))
+            .resources(Arc::new(Shelf("a:", &["a:1"])))
+            .build()
+            .unwrap();
+        let mut client = Client::connect(server);
+        let discover = client.ask("server/discover", json!({})).await;
+        assert_eq!(discover["result"]["capabilities"], json!({"resources": {}}));
+
+        let list = client.ask("resources/list", json!({})).await;
+        let uris: Vec<_> = list["result"]["resources"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|one| &one["uri"])
+            .collect();
+        assert_eq!(uris, ["a:1", "b:1", "b:2"]);
+        assert_eq!(list["result"]["cacheScope"], "private");
+        let templates = client.ask("resources/templates/list", json!({})).await;
+        let first = &templates["result"]["resourceTemplates"][0];
+        assert_eq!(first["uriTemplate"], "a:{name}");
+
+        let read = client.ask("resources/read", json!({"uri": "b:9"})).await;
+        assert_eq!(read["result"]["contents"][0]["text"], "b:");
+        assert_eq!(read["result"]["ttlMs"], 0);
+        assert_eq!(read["result"]["cacheScope"], "private");
+        let error = client.ask("resources/read", json!({"uri": "c:1"})).await;
+        assert_eq!(error["error"]["code"], -32602);
+        assert_eq!(error["error"]["data"]["uri"], "c:1");
+    }
+
+    #[test]
+    fn a_resource_with_two_owners_or_none_stops_the_server() {
+        let build = |shelves: Vec<Shelf>| {
+            let all = shelves.into_iter().map(Arc::new);
+            all.fold(builder(), |builder, shelf| builder.resources(shelf))
+                .build()
+                .err()
+        };
+        let uri = || "a:1".to_owned();
+        assert_eq!(
+            build(vec![Shelf("a:", &["a:1"]), Shelf("a:", &[])]),
+            Some(BuildError::ResourceTwice { uri: uri() })
+        );
+        assert_eq!(
+            build(vec![Shelf("a:", &["a:1", "a:1"])]),
+            Some(BuildError::ResourceTwice { uri: uri() })
+        );
+        assert_eq!(
+            build(vec![Shelf("b:", &["a:1"])]),
+            Some(BuildError::ResourceNotOwned { uri: uri() })
+        );
+        assert_eq!(build(vec![Shelf("a:", &["a:1"]), Shelf("b:", &[])]), None);
     }
 }

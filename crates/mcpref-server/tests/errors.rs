@@ -6,18 +6,25 @@ mod errors {
     use std::io;
 
     use mcpref_core::LogError;
-    use mcpref_server::{Problem, StartError};
+    use mcpref_server::{BadFile, Problem, StartError};
 
     const PAGE: &str = include_str!("../../../docs/reference/errors.md");
 
     fn every_problem() -> Vec<Problem> {
         let source = || io::Error::other("no");
-        let errors: [StartError; 10] = [
+        let errors: [StartError; 11] = [
             StartError::usage(&usage_error()),
             StartError::SameFile { path: "x".into() },
             StartError::File {
                 path: "x".into(),
                 source: source(),
+            },
+            StartError::Content {
+                folder: "x".into(),
+                files: vec![BadFile {
+                    path: "y".to_owned(),
+                    reason: "no".to_owned(),
+                }],
             },
             StartError::NoAuditFile,
             StartError::NoTransport,
