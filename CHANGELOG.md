@@ -32,5 +32,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - Streamable HTTP, off by default. The server listens only on this computer, checks the `Host` and `Origin` of each
   request, answers `/livez` and `/readyz`, and finishes running requests before it stops. It refuses to
   start where others could reach it without authorization or HTTPS, unless an option accepts that by name.
+- Authorization over HTTP, off by default: the server publishes where to get a token, and accepts only an
+  unexpired one that a configured issuer signed for this server. Tools that change something need a scope of their own.
 - The official conformance suite runs in `just check`. A result that is not the listed one fails it.
 - A sample content image that holds only files, and a guide to mount it in Docker and Kubernetes.

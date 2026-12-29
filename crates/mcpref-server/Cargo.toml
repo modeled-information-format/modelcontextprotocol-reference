@@ -17,6 +17,10 @@ path = "src/main.rs"
 
 # Leaves out a test when a feature that it needs is off.
 [[test]]
+name = "auth"
+required-features = ["auth"]
+
+[[test]]
 name = "content"
 required-features = ["resources", "stdio"]
 
@@ -65,6 +69,7 @@ required-features = ["stdio"]
 default = ["stdio", "tools", "resources", "prompts", "example"]
 stdio = ["dep:mcpref-stdio"]
 http = ["dep:mcpref-http"]
+auth = ["http", "dep:mcpref-auth"]
 tools = ["dep:mcpref-custom", "dep:mcpref-tools"]
 resources = ["content", "dep:mcpref-resources"]
 prompts = ["content", "dep:mcpref-prompts"]
@@ -83,6 +88,7 @@ workspace = true
 [dependencies]
 clap.workspace = true
 jiff.workspace = true
+mcpref-auth = { workspace = true, optional = true }
 mcpref-completion = { workspace = true, optional = true }
 mcpref-content = { workspace = true, optional = true }
 mcpref-core.workspace = true

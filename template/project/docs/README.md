@@ -13,6 +13,9 @@ description: Where to find each page about this server.
 <!-- only: http -->
 - [Serve clients over HTTP](how-to/serve-over-http.md): let many clients use one server, safely
 <!-- end: http -->
+<!-- only: auth -->
+- [Check who calls](how-to/check-callers.md): accept only callers with a token for this server
+<!-- end: auth -->
 <!-- only: tools -->
 - [Add a tool](how-to/add-a-tool.md): give the server something new to do
 <!-- end: tools -->

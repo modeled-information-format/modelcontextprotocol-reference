@@ -69,6 +69,10 @@ impl Transport for OverHttp {
     }
 
     fn options(&self, command: Command) -> Command {
+        // only: auth
+        #[cfg(feature = "auth")]
+        let command = super::auth::options(command);
+        // end: auth
         HttpOptions::augment_args(command)
     }
 
@@ -83,8 +87,13 @@ impl Transport for OverHttp {
         stop: CancellationToken,
     ) -> Serving<'a> {
         Box::pin(async {
-            let options = HttpOptions::from_arg_matches(options).map_err(StartError::parts)?;
-            let http = Http::listen(options.into()).await.map_err(problem)?;
+            let chosen = HttpOptions::from_arg_matches(options).map_err(StartError::parts)?;
+            let settings = Settings::from(chosen);
+            // only: auth
+            #[cfg(feature = "auth")]
+            let settings = super::auth::guarded(settings, options)?;
+            // end: auth
+            let http = Http::listen(settings).await.map_err(problem)?;
             http.serve(server, stop).await;
             Ok(())
         })

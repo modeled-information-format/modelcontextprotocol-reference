@@ -5,10 +5,12 @@
 //! slow.
 
 mod address;
+mod guard;
 mod routes;
 mod serve;
 mod settings;
 
 pub use address::{AddressError, Host, Origin, PublicUrl};
+pub use guard::{Checked, Guard, Refusal};
 pub use serve::Http;
 pub use settings::{HttpError, Settings};

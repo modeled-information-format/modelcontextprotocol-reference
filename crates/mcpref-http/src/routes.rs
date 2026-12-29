@@ -5,23 +5,28 @@ use std::time::Duration;
 
 use axum::Router;
 use axum::extract::{Request, State};
-use axum::http::header::{ORIGIN, WWW_AUTHENTICATE};
-use axum::http::{HeaderValue, Method, StatusCode};
+use axum::http::header::{CONTENT_TYPE, ORIGIN, WWW_AUTHENTICATE};
+use axum::http::request::Parts;
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode};
 use axum::middleware::{Next, from_fn, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use mcpref_core::Server;
 use mcpref_core::log::Event;
+use mcpref_core::{Caller, Server};
+use rmcp::ServerHandler;
 use rmcp::transport::streamable_http_server::session::never::NeverSessionManager;
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
 use tokio_util::sync::CancellationToken;
 use tower_http::cors::{AllowHeaders, AllowOrigin, CorsLayer};
 use tower_http::timeout::RequestBodyTimeoutLayer;
 
-use crate::{Origin, Settings};
+use crate::{Guard, Origin, Settings};
 
 /// The path of the protocol.
 const ENDPOINT: &str = "/mcp";
+
+/// The path of the Protected Resource Metadata. A client may add the path of the public address to it.
+pub const METADATA: &str = "/.well-known/oauth-protected-resource";
 
 /// How long a client may take to send the next part of a request.
 const LONGEST_PAUSE: Duration = Duration::from_secs(30);
@@ -40,15 +45,28 @@ pub fn routes(
         .with_json_response(true)
         .with_allowed_hosts(settings.allowed_hosts())
         .with_cancellation_token(ended);
+    let door = Door {
+        guard: settings.guard.clone(),
+        server: server.clone(),
+    };
+    let server = server.with_callers(|request| {
+        let parts = request.get::<Parts>()?;
+        parts.extensions.get::<Caller>().cloned()
+    });
     let service = StreamableHttpService::new(
         move || Ok(server.connection()),
         Arc::new(NeverSessionManager::default()),
         config,
     );
     let ready = move || std::future::ready(readiness(&stopping));
-    Router::new()
+    let protocol = Router::new()
         .route_service(ENDPOINT, service)
         .layer(from_fn(refuse_old_clients))
+        .layer(from_fn_with_state(door, check_caller));
+    let metadata = settings.guard.as_deref().map(Guard::metadata);
+    let metadata = metadata.map_or_else(Router::new, public);
+    protocol
+        .merge(metadata)
         .layer(RequestBodyTimeoutLayer::new(LONGEST_PAUSE))
         .layer(web_pages(Arc::clone(&origins)))
         // Whoever runs the server calls these by its address, so they do not check the host.
@@ -66,6 +84,54 @@ fn readiness(stopping: &CancellationToken) -> StatusCode {
     }
 }
 
+/// The paths of a document that anyone may read.
+fn public(document: String) -> Router {
+    let document: Arc<str> = document.into();
+    let answer = get(move || {
+        let text = document.to_string();
+        std::future::ready(([(CONTENT_TYPE, "application/json")], text))
+    });
+    Router::new()
+        .route(METADATA, answer.clone())
+        .route(&format!("{METADATA}/{{*path}}"), answer)
+}
+
+/// Where a request for the protocol comes in.
+#[derive(Clone)]
+struct Door {
+    guard: Option<Arc<dyn Guard>>,
+    server: Server,
+}
+
+impl Door {
+    /// Whether a request may change something. The headers say what it asks for, and `rmcp` refuses a request
+    /// whose body says something else. A tool that is not known to only read counts as one that writes.
+    fn writes(&self, headers: &HeaderMap) -> bool {
+        let text = |name| headers.get(name).and_then(|value| value.to_str().ok());
+        let tool = text("mcp-name").and_then(|name| self.server.get_tool(name));
+        let hints = tool.and_then(|tool| tool.annotations);
+        let only_reads = hints.and_then(|hints| hints.read_only_hint) == Some(true);
+        text("mcp-method") == Some("tools/call") && !only_reads
+    }
+}
+
+/// Lets a request in once the guard knows who sent it. No feature gets the token, because
+/// [`mcpref_core::CallContext`] holds no headers.
+async fn check_caller(State(door): State<Door>, mut request: Request, next: Next) -> Response {
+    if let Some(guard) = &door.guard {
+        let writes = door.writes(request.headers());
+        match guard.check(request.headers(), writes).await {
+            Ok(caller) => request.extensions_mut().insert(caller),
+            Err(refusal) => {
+                let challenge = refusal.challenge.map(|value| (WWW_AUTHENTICATE, value));
+                let headers = HeaderMap::from_iter(challenge);
+                return (refusal.status, headers).into_response();
+            },
+        };
+    }
+    next.run(request).await
+}
+
 fn is_allowed(origins: &[Origin], header: &HeaderValue) -> bool {
     let origin = header.to_str().ok().and_then(|text| text.parse().ok());
     origin.is_some_and(|origin| origins.contains(&origin))
@@ -77,7 +143,7 @@ fn web_pages(origins: Arc<[Origin]>) -> CorsLayer {
         .allow_origin(AllowOrigin::predicate(move |header, _| {
             is_allowed(&origins, header)
         }))
-        .allow_methods([Method::POST])
+        .allow_methods([Method::GET, Method::POST])
         // The protocol lets a tool name headers of its own.
         .allow_headers(AllowHeaders::mirror_request())
         .expose_headers([WWW_AUTHENTICATE])

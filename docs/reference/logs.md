@@ -21,7 +21,7 @@ write to the file but not read it. Leave them out when you read the file.
 | `event` | What happened. See the next table |
 | `request` | The server's own number for the request |
 | `method` | The method or transport |
-| `subject` | The tool, or the kind of content |
+| `subject` | The tool, the kind of content, or the reason |
 | `outcome` | `ok`, `error`, `refused`, `panicked`, `timed_out`, `cancelled`, `input_required`, or `aborted` |
 | `duration_ms` | How long it took |
 | `count` | How many |
@@ -41,6 +41,16 @@ write to the file but not read it. Leave them out when you read the file.
 | `calls_unfinished` | Calls still ran when the time to finish was over: ten minutes after the input ended, or 25 seconds after a server on the network was told to stop. The server stops them within a few seconds |
 | `audit_failed` | The second record of a change could not be written |
 | `panic` | Code failed. The fields `file` and `line` say where. Its message is left out |
+
+<!-- only: auth -->
+With authorization on, there are also these:
+
+| Event | When |
+|---|---|
+| `token_refused` | A caller's token does not count. `subject` says why: `form`, `issuer`, `audience`, `signature`, `time`, `caller`, `scope`, or `unreachable` |
+| `keys_loaded` | The server read the keys of an issuer. `count` says how many it can use |
+| `keys_unavailable` | The keys of an issuer cannot be read. The last ones count for a day |
+<!-- end: auth -->
 
 <!-- only: tools -->
 ## The audit log

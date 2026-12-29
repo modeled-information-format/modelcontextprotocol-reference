@@ -3,7 +3,7 @@
 use std::error::Error;
 use std::fmt;
 use std::io;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use mcpref_core::LogError;
 use serde::Serialize;
@@ -45,6 +45,14 @@ pub enum StartError {
     /// The key that signs the state of a question cannot be used.
     #[error("the key in '{}' cannot be used: {reason}", path.display())]
     Key {
+        /// The file.
+        path: PathBuf,
+        /// What is wrong with it.
+        reason: String,
+    },
+    /// The file adds no certificates.
+    #[error("cannot use the certificates in '{}': {reason}", path.display())]
+    Certificates {
         /// The file.
         path: PathBuf,
         /// What is wrong with it.
@@ -129,7 +137,7 @@ impl NetworkFault {
                 "The server would be open to anyone",
                 400,
                 2,
-                "use only addresses of this computer, or add --allow-no-authorization to accept the risk",
+                "use only addresses of this computer, turn authorization on, or add --allow-no-authorization to accept the risk",
             ),
             Self::NoHttps => (
                 "https-missing",
@@ -158,6 +166,14 @@ impl StartError {
         let text = text.strip_prefix("error:").unwrap_or(text);
         Self::Usage {
             message: text.split_whitespace().collect::<Vec<_>>().join(" "),
+        }
+    }
+
+    /// The file adds no certificates.
+    pub fn certificates(path: &Path, reason: &dyn Error) -> Self {
+        Self::Certificates {
+            path: path.to_owned(),
+            reason: reason.to_string(),
         }
     }
 
@@ -216,95 +232,108 @@ pub struct Fix {
     pub applicability: &'static str,
 }
 
-impl From<&StartError> for Problem {
-    fn from(error: &StartError) -> Self {
-        let (slug, title, status, exit_code, fix) = match error {
-            StartError::Usage { .. } => (
+impl StartError {
+    const fn about(&self) -> About {
+        match self {
+            Self::Usage { .. } => (
                 "usage-invalid",
                 "The command line has a mistake",
                 400,
                 2,
                 "correct the option; `--help` after the command lists them all",
             ),
-            StartError::SameFile { .. } => (
+            Self::SameFile { .. } => (
                 "files-shared",
                 "Two logs share a file",
                 400,
                 2,
                 "give --log-file and --audit-file different files",
             ),
-            StartError::File { .. } => (
+            Self::File { .. } => (
                 "file-unusable",
                 "A file cannot be used",
                 400,
                 4,
                 "check that the folder exists and that this user may write to the file",
             ),
-            StartError::Key { .. } => (
+            Self::Key { .. } => (
                 "key-invalid",
                 "The key cannot be used",
                 400,
                 4,
                 "make a new one, for example with `openssl rand -hex 32`",
             ),
-            StartError::Content { .. } => (
+            Self::Certificates { .. } => (
+                "certificates-invalid",
+                "The certificates cannot be used",
+                400,
+                4,
+                "give a PEM file that this user may read, with certificates and nothing else",
+            ),
+            Self::Content { .. } => (
                 "content-invalid",
                 "Some of the content cannot be served",
                 400,
                 4,
                 "correct each file, or add --skip-bad-content to start without them",
             ),
-            StartError::NoAuditFile => (
+            Self::NoAuditFile => (
                 "audit-file-missing",
                 "No place for the audit log",
                 400,
                 2,
                 "add --audit-file PATH, or leave out --allow-writes",
             ),
-            StartError::NoStateKey => (
+            Self::NoStateKey => (
                 "state-key-missing",
                 "No key for the state of a question",
                 400,
                 2,
                 "make a key with `openssl rand -hex 32`, and name its file with --state-key-file",
             ),
-            StartError::Network { kind, .. } => kind.about(),
-            StartError::NoTransport => (
+            Self::Network { kind, .. } => kind.about(),
+            Self::NoTransport => (
                 "no-transport",
                 "No transport is built in",
                 500,
                 70,
                 "build the program with a transport, such as the Cargo feature `stdio` or `http`",
             ),
-            StartError::Connection { .. } => (
+            Self::Connection { .. } => (
                 "connection-failed",
                 "The connection failed",
                 502,
                 5,
                 "check that the client speaks MCP 2026-07-28 over this transport",
             ),
-            StartError::Fault { .. } => (
+            Self::Fault { .. } => (
                 "server-fault",
                 "The server has a fault",
                 500,
                 70,
                 "start the server again, and report it with the last lines of the log",
             ),
-            StartError::Parts { .. } => (
+            Self::Parts { .. } => (
                 "parts-invalid",
                 "The parts of this server do not fit together",
                 500,
                 70,
                 "correct the source code of the server; `just check` finds this before a release",
             ),
-            StartError::Log(_) | StartError::Runtime { .. } => (
+            Self::Log(_) | Self::Runtime { .. } => (
                 "start-failed",
                 "The program could not start",
                 500,
                 70,
                 "try again, and report it if it happens each time",
             ),
-        };
+        }
+    }
+}
+
+impl From<&StartError> for Problem {
+    fn from(error: &StartError) -> Self {
+        let (slug, title, status, exit_code, fix) = error.about();
         Self {
             kind: page(env!("CARGO_PKG_REPOSITORY"), slug),
             title,

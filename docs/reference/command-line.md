@@ -42,6 +42,20 @@ The last two are needed only when other computers can reach the server: it liste
 local, or accepts a host that is not.
 <!-- end: http -->
 
+<!-- only: auth -->
+These options are for `http` too. [Check who calls](../how-to/check-callers.md) explains them:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--issuer URL` | None | Let in only callers with a token from this authorization server. It has to be `https`, except on this computer. Needs `--public-url`. Repeat it for more |
+| `--audience TEXT` | The public address | The name of this server in tokens |
+| `--scope SCOPE` | None | The scope that every request needs |
+| `--write-scope SCOPE` | `mcp:write` | The scope that a tool needs unless it is marked as only reading. It includes the other one |
+| `--ca-file PATH` | None | Also trust the certificate authorities in this PEM file |
+
+Each of the others needs `--issuer`. With it, `--allow-no-authorization` is not needed, and has no effect.
+<!-- end: auth -->
+
 <!-- only: tools -->
 These options are for the tools:
 

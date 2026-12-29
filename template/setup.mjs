@@ -202,6 +202,7 @@ function setUp() {
   }
   TEMPLATE_ONLY.forEach(remove);
   if (!on.has('http')) remove('docs/how-to/serve-over-http.md');
+  if (!on.has('auth')) ['docs/how-to/check-callers.md', 'scripts/test-issuer.mjs'].forEach(remove);
   if (!on.has('tools')) remove('docs/how-to/add-a-tool.md');
   if (!on.has('input')) remove('docs/how-to/ask-the-user.md');
   if (!on.has('subscriptions')) remove('docs/how-to/report-changes.md');
