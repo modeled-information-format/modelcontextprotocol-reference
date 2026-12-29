@@ -19,7 +19,10 @@ mcpref-core.workspace = true
 mcpref-tools.workspace = true
 schemars.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
+jiff.workspace = true
 mcpref-testkit.workspace = true
+rmcp.workspace = true
 tokio = { workspace = true, features = ["macros"] }

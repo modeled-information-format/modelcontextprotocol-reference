@@ -313,11 +313,14 @@ dependencies = [
 name = "mcpref-example"
 version = "0.1.0"
 dependencies = [
+ "jiff",
  "mcpref-core",
  "mcpref-testkit",
  "mcpref-tools",
+ "rmcp",
  "schemars",
  "serde",
+ "serde_json",
  "tokio",
 ]
 

@@ -9,8 +9,13 @@ use mcpref_core::CallContext;
 use mcpref_tools::{ReadTool, Registry, Structured, Text, ToolError, WriteTool, page_items};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 const NOTES_ON_A_PAGE: usize = 20;
+
+/// The longest note, in the characters that it takes in the result. A full page of them stays below the
+/// default limit of 25,000 characters. Otherwise that page could never be read.
+const LONGEST_NOTE: usize = 1_000;
 
 /// Adds the samples.
 pub fn register(registry: &mut Registry) {
@@ -96,7 +101,7 @@ struct SaveNote(Notes);
 
 #[derive(Serialize, Deserialize, JsonSchema)]
 struct SaveInput {
-    /// The text of the note.
+    /// The text of the note, up to 1,000 characters. A quote or a line break counts as two.
     text: String,
 }
 
@@ -125,6 +130,12 @@ impl WriteTool for SaveNote {
     async fn run(&self, input: SaveInput, _: CallContext) -> Result<Text, ToolError> {
         if input.text.trim().is_empty() {
             return Err(ToolError::new("the note is empty; give it some text"));
+        }
+        let length = Value::from(input.text.as_str()).to_string().chars().count();
+        if length > LONGEST_NOTE {
+            return Err(ToolError::new(format!(
+                "the note takes {length} characters where the limit is {LONGEST_NOTE}; split it"
+            )));
         }
         Ok(Text(format!("saved; notes: {}", self.0.add(input.text))))
     }
