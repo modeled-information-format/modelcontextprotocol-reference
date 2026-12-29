@@ -51,7 +51,7 @@ disk before the change is made. If it cannot be written, the call is refused.
 | `outcome` | `ended` | As in the log |
 
 An `ended` record comes when the work really ends. A tool that cannot be stopped can answer
-`timed_out` first and get its record later. If the program is killed, a change can have no `ended`
-record: treat its outcome as unknown. If the disk fails, a record can appear twice, or a line can hold
-half a record. Ignore the copy and the half line.
+`timed_out` first and get its record later. If the program is killed or the disk fails, a
+`started` record can have no `ended` record: treat the outcome as unknown. After a disk failure, a record
+can also appear twice, or a line can hold half a record. Ignore the copy and the half line.
 <!-- end: tools -->
