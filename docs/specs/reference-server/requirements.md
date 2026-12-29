@@ -54,7 +54,8 @@ special cases.*
 - 3.9 IF a tool call has an argument the tool does not define, THEN THE server SHALL refuse the
   call and name the argument.
 - 3.10 THE server SHALL limit the size of a read-only tool's result, to 25,000 characters by default.
-  IF a result is larger, THEN THE server SHALL answer with an error that says how to ask for less. It
+  IF a result is larger, THEN THE server SHALL answer with an error that says how to ask for less,
+  unless the tool asked the user for input during the call, when it SHALL return it whole. It
   SHALL never shorten a result, a resource, a prompt, or a skill file.
 - 3.11 WHERE a tool returns its result in pages, all pages joined SHALL equal the whole result.
 
