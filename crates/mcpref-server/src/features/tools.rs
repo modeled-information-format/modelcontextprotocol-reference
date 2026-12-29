@@ -1,6 +1,7 @@
 //! Joins the tools to the program.
 
-use std::path::PathBuf;
+use std::fs::OpenOptions;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use clap::builder::RangedU64ValueParser;
@@ -11,6 +12,7 @@ use mcpref_core::audit::AuditLog;
 use mcpref_tools::{Limits, Registry};
 
 use super::TOOLS;
+use crate::cli::LogOptions;
 use crate::start::append;
 use crate::{Feature, StartError};
 
@@ -48,11 +50,19 @@ impl Feature for Tools {
         options: &ArgMatches,
         builder: ServerBuilder,
     ) -> Result<ServerBuilder, StartError> {
+        let logs = LogOptions::from_arg_matches(options).map_err(StartError::parts)?;
         let options = ToolOptions::from_arg_matches(options).map_err(StartError::parts)?;
         let audit = match (options.allow_writes, &options.audit_file) {
             (false, _) => None,
             (true, None) => return Err(StartError::NoAuditFile),
-            (true, Some(path)) => Some(AuditLog::new(append(path)?, Timestamp::now)),
+            (true, Some(path)) => {
+                let file = append(path, private())?;
+                // The log may be read by more people, and may be deleted sooner.
+                if logs.log_file.is_some_and(|log| is_same_file(&log, path)) {
+                    return Err(StartError::SameFile { path: path.clone() });
+                }
+                Some(AuditLog::new(file, Timestamp::now))
+            },
         };
         let limits = Limits {
             characters: options.max_result_characters,
@@ -61,6 +71,26 @@ impl Feature for Tools {
         let tools = registry().offer(limits, audit).map_err(StartError::parts)?;
         Ok(builder.tools(Arc::new(tools)))
     }
+}
+
+/// Makes a file that only the user who runs the program can read.
+#[cfg(unix)]
+fn private() -> OpenOptions {
+    let mut options = OpenOptions::new();
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options
+}
+
+/// On Windows, the folder decides who can read a file.
+#[cfg(not(unix))]
+fn private() -> OpenOptions {
+    OpenOptions::new()
+}
+
+/// Whether two paths lead to one file. Both have to exist.
+fn is_same_file(one: &Path, other: &Path) -> bool {
+    let place = |path: &Path| path.canonicalize().ok().filter(|path| path.is_file());
+    place(one).is_some_and(|one| place(other) == Some(one))
 }
 
 /// Every tool that is built in, on or off.

@@ -12,7 +12,9 @@ mod errors {
 
     fn every_problem() -> Vec<Problem> {
         let source = || io::Error::other("no");
-        let errors: [StartError; 8] = [
+        let errors: [StartError; 10] = [
+            StartError::usage(&usage_error()),
+            StartError::SameFile { path: "x".into() },
             StartError::File {
                 path: "x".into(),
                 source: source(),
@@ -28,7 +30,20 @@ mod errors {
         errors.iter().map(Problem::from).collect()
     }
 
+    fn usage_error() -> clap::Error {
+        let wrong = mcpref_server::command().try_get_matches_from(["x", "--wrong"]);
+        wrong.unwrap_err()
+    }
+
+    /// Starting a log also replaces the panic hook, and then a test that fails would not say why.
     fn log_error() -> LogError {
+        let hook = std::panic::take_hook();
+        let error = second_log();
+        std::panic::set_hook(hook);
+        error
+    }
+
+    fn second_log() -> LogError {
         let start = || {
             let level = tracing::level_filters::LevelFilter::OFF;
             mcpref_core::log::start(level, io::sink(), jiff::Timestamp::now)
@@ -51,14 +66,15 @@ mod errors {
             .collect();
         assert_eq!(known, shown);
         for problem in problems {
-            assert!(PAGE.contains(problem.title), "{}", problem.title);
-            assert!(
-                PAGE.contains(problem.suggested_fix.description),
-                "{}",
-                problem.kind
-            );
-            let codes = format!("| {} | {} |", problem.status, problem.exit_code);
-            assert!(PAGE.contains(&codes), "{}: {codes}", problem.kind);
+            let slug = problem.kind.split_once('#').unwrap().1;
+            let mut sections = PAGE.split("\n## ");
+            let section = sections
+                .find(|section| section.lines().next() == Some(slug))
+                .unwrap();
+            let fix = problem.suggested_fix.description;
+            let row = format!("| {} | {} | {fix} |", problem.status, problem.exit_code);
+            assert!(section.contains(problem.title), "{slug}");
+            assert!(section.contains(&row), "{slug}: {row}");
             let text = problem.to_string();
             assert!(
                 text.starts_with("Error: ") && text.contains("\n  Fix: "),

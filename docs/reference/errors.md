@@ -8,6 +8,22 @@ When the program stops because of a problem, it writes one problem to standard e
 that is a sentence and a fix. Anywhere else it is one line of JSON, as RFC 9457 describes, with the
 address of a section on this page as its `type`.
 
+## usage-invalid
+
+**The command line has a mistake.** An option is unknown, has a wrong value, or needs another option.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 400 | 2 | correct the option; `--help` after the command lists them all |
+
+## files-shared
+
+**Two logs share a file.** The log and the audit log lead to the same file, which would mix them.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 400 | 2 | give --log-file and --audit-file different files |
+
 ## file-unusable
 
 **A file cannot be used.** The file for the log or the audit log cannot be opened.
@@ -34,7 +50,8 @@ address of a section on this page as its `type`.
 
 ## connection-failed
 
-**The connection failed.** The first message was not a request, or the connection broke.
+**The connection failed.** The first message was an answer or a request that is not MCP, or the
+connection broke.
 
 | Status | Exit code | What to do |
 |---|---|---|

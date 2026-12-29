@@ -138,4 +138,51 @@ mod samples {
             assert_ne!(problem["suggested_fix"]["description"], "");
         }
     }
+
+    #[test]
+    fn the_two_logs_cannot_share_a_file() {
+        let path = file("shared.jsonl");
+        let path = path.to_str().unwrap();
+        let options = [
+            "stdio",
+            "--allow-writes",
+            "--audit-file",
+            path,
+            "--log-file",
+            path,
+        ];
+        let output = run(&options, &[]);
+        assert_eq!(output.status.code(), Some(2));
+        let problem = lines(&output.stderr).pop().unwrap();
+        let kind = problem["type"].as_str().unwrap();
+        assert!(kind.ends_with("#files-shared"), "{kind}");
+    }
+
+    #[test]
+    fn the_log_says_when_the_server_stopped_because_of_a_problem() {
+        let log = file("problem.jsonl");
+        let options = [
+            "stdio",
+            "--allow-writes",
+            "--log-file",
+            log.to_str().unwrap(),
+        ];
+        assert_eq!(run(&options, &[]).status.code(), Some(2));
+        let last = lines(&std::fs::read(log).unwrap()).pop().unwrap();
+        assert_eq!(
+            (&last["event"], &last["level"], &last["outcome"]),
+            (&json!("server_stopped"), &json!("error"), &json!("error"))
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn only_the_owner_can_read_a_new_audit_file() {
+        use std::os::unix::fs::PermissionsExt;
+        let audit = file("private.jsonl");
+        let path = audit.to_str().unwrap();
+        run(&["stdio", "--allow-writes", "--audit-file", path], &[]);
+        let mode = std::fs::metadata(audit).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
 }

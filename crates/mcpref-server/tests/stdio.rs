@@ -139,11 +139,27 @@ mod stdio {
     }
 
     #[test]
-    fn a_first_message_that_is_not_a_request_is_a_connection_problem() {
-        let odd = json!({"jsonrpc": "2.0", "method": "notifications/unknown"});
-        let output = run(&["stdio"], &[odd]);
-        let code = output.status.code();
-        assert!(matches!(code, Some(0 | 5)), "{code:?}");
+    fn an_answer_as_the_first_message_is_a_connection_problem() {
+        let answer = json!({"jsonrpc": "2.0", "id": 1, "result": {}});
+        assert_eq!(run(&["stdio"], &[answer]).status.code(), Some(5));
+        // A notification expects nothing, so the server waits for the next message.
+        let notice = json!({"jsonrpc": "2.0", "method": "notifications/unknown"});
+        assert_eq!(run(&["stdio"], &[notice]).status.code(), Some(0));
+    }
+
+    #[test]
+    fn a_wrong_option_is_a_problem_like_any_other() {
+        let output = run(&["stdio", "--log-level", "loud"], &[]);
+        assert_eq!(output.status.code(), Some(2));
+        let problems = lines(&output.stderr);
+        assert_eq!(problems.len(), 1);
+        let kind = problems[0]["type"].as_str().unwrap();
+        assert!(kind.ends_with("#usage-invalid"), "{kind}");
+        let detail = problems[0]["detail"].as_str().unwrap();
+        assert!(
+            detail.starts_with("invalid value 'loud'") && !detail.contains("Usage"),
+            "{detail}"
+        );
     }
 
     #[cfg(unix)]

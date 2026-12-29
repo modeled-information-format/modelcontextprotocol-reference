@@ -7,14 +7,14 @@ use std::time::Duration;
 
 use clap::{ArgMatches, FromArgMatches};
 use jiff::Timestamp;
-use mcpref_core::log::{self, Event};
+use mcpref_core::log::{self, Event, Outcome};
 use mcpref_core::{Identity, Server, ServerBuilder};
 use tokio::runtime::Builder;
 use tokio_util::sync::CancellationToken;
 
 use crate::cli::LogOptions;
 use crate::features::{FEATURES, TRANSPORTS};
-use crate::{StartError, about};
+use crate::{StartError, Transport, about};
 
 /// How long calls that are still running may take to stop.
 const LAST_MOMENT: Duration = Duration::from_secs(1);
@@ -28,14 +28,25 @@ pub fn run(matches: &ArgMatches) -> Result<(), StartError> {
         .ok_or(StartError::NoTransport)?;
     let options = LogOptions::from_arg_matches(matches).map_err(StartError::parts)?;
     match &options.log_file {
-        Some(path) => log::start(options.log_level, append(path)?, Timestamp::now)?,
+        Some(path) => log::start(
+            options.log_level,
+            append(path, OpenOptions::new())?,
+            Timestamp::now,
+        )?,
         None => log::start(options.log_level, io::stderr(), Timestamp::now)?,
     }
+    let result = serve(matches, *transport);
+    let stopped = Event::new("server_stopped");
+    match &result {
+        Ok(()) => stopped.info(),
+        Err(_) => stopped.outcome(Outcome::Error).error(),
+    }
+    result
+}
+
+fn serve(matches: &ArgMatches, transport: &dyn Transport) -> Result<(), StartError> {
     let server = server(matches)?;
-    // Two threads at least, so that one tool that blocks cannot stop the clock of the others.
-    let threads = std::thread::available_parallelism().map_or(2, |count| count.get().max(2));
     let runtime = Builder::new_multi_thread()
-        .worker_threads(threads)
         .enable_all()
         .build()
         .map_err(|source| StartError::Runtime { source })?;
@@ -55,7 +66,6 @@ pub fn run(matches: &ArgMatches) -> Result<(), StartError> {
     });
     // Standard input cannot be interrupted, so do not wait for it for ever.
     runtime.shutdown_timeout(LAST_MOMENT);
-    Event::new("server_stopped").info();
     result
 }
 
@@ -70,9 +80,8 @@ fn server(matches: &ArgMatches) -> Result<Server, StartError> {
     builder.build().map_err(StartError::parts)
 }
 
-/// Opens a file to add whole lines to it.
-pub fn append(path: &Path) -> Result<File, StartError> {
-    let mut options = OpenOptions::new();
+/// Opens a file to add whole lines to it. `options` says how to make it if it is new.
+pub fn append(path: &Path, mut options: OpenOptions) -> Result<File, StartError> {
     options.create(true).append(true);
     // Reading is only for the check of the last line, so a file that allows only writing will do.
     let readable = options.clone().read(true).open(path);
