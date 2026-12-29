@@ -20,14 +20,18 @@ pub struct Part<T> {
 }
 
 /// Cuts one page of at most `size` items out of a list.
+///
+/// Give the items in the same order each time. The order of the keys in a map does not matter, but a
+/// set has to be a `BTreeSet`: the order of a `HashSet` changes, and that looks like a change.
 pub fn page_items<T: Serialize>(
     whole: Vec<T>,
     cursor: Option<&str>,
     size: usize,
 ) -> Result<Part<Vec<T>>, ToolError> {
-    let json = serde_json::to_string(&whole)
+    let mut json = serde_json::to_value(&whole)
         .map_err(|_| ToolError::new("the result cannot be written as JSON"))?;
-    let place = Place::find(&json, whole.len(), cursor, size)?;
+    json.sort_all_objects();
+    let place = Place::find(&json.to_string(), whole.len(), cursor, size)?;
     let content = whole
         .into_iter()
         .skip(place.start)

@@ -1,6 +1,7 @@
 //! Runs a call, and keeps one that goes wrong from hurting the others.
 
 use std::collections::BTreeMap;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::pin::Pin;
 use std::sync::{Arc, OnceLock};
 use std::time::Instant;
@@ -18,6 +19,8 @@ use tokio::task::JoinHandle;
 use crate::ToolError;
 use crate::input::names;
 use crate::registry::Entry;
+
+const FAULT: &str = "the tool failed; this is a fault in the server";
 
 /// A tool at work.
 pub type Work = Pin<Box<dyn Future<Output = Result<CallToolResult, ToolError>> + Send>>;
@@ -70,21 +73,28 @@ impl Tools {
         let cancelled = context.cancelled.clone();
         let mut task = match self.admit(entry, arguments, &context) {
             Ok(running) => running.start(context),
-            Err(error) => return (Outcome::Refused, Err(error)),
+            Err((outcome, error)) => return (outcome, Err(error)),
         };
+        // In this order, so that work which has ended is never reported as stopped.
         let (outcome, message) = tokio::select! {
+            biased;
             ended = &mut task.handle => match ended {
                 Ok(Ok(result)) => return self.measure(entry, result),
                 Ok(Err(error)) => return (Outcome::Error, Err(error)),
-                Err(_) => (Outcome::Panicked, "the tool failed; this is a fault in the server"),
+                Err(_) => (Outcome::Panicked, FAULT),
             },
-            () = tokio::time::sleep(entry.time_limit) => {
-                (Outcome::TimedOut, "the tool took too long and was stopped; ask for less")
-            }
             () = cancelled.cancelled() => (Outcome::Cancelled, "the call was cancelled"),
+            () = tokio::time::sleep(entry.time_limit) => (Outcome::TimedOut, "the tool took too long"),
         };
         task.stop(outcome);
-        (outcome, Err(ToolError::new(message)))
+        let next = if entry.writes {
+            "; the change may have been made, so check before you try again"
+        } else if outcome == Outcome::TimedOut {
+            "; ask for less"
+        } else {
+            ""
+        };
+        (outcome, Err(ToolError::new(format!("{message}{next}"))))
     }
 
     /// Everything that has to be true before the work starts.
@@ -93,18 +103,22 @@ impl Tools {
         entry: &Entry,
         arguments: JsonObject,
         context: &CallContext,
-    ) -> Result<Running, ToolError> {
+    ) -> Result<Running, (Outcome, ToolError)> {
+        let refused = |message: String| (Outcome::Refused, ToolError::new(message));
         let place = Arc::clone(&self.places)
             .try_acquire_owned()
-            .map_err(|_| ToolError::new("the server is busy; try again in a moment"))?;
-        let ready = (entry.start)(arguments)?;
+            .map_err(|_| refused("the server is busy; try again in a moment".to_owned()))?;
+        // The tool's author wrote a part of this too, and a panic here would leave no answer.
+        let ready = catch_unwind(AssertUnwindSafe(|| (entry.start)(arguments)))
+            .map_err(|_| (Outcome::Panicked, ToolError::new(FAULT)))?
+            .map_err(|error| (Outcome::Refused, error))?;
         let change = match (&self.audit, &ready.target) {
             (_, None) => None,
-            (None, Some(_)) => return Err(ToolError::new("this tool is off")),
+            (None, Some(_)) => return Err(refused("this tool is off".to_owned())),
             (Some(audit), Some(target)) => Some(
                 audit
                     .begin(context.number, &context.caller, entry.name, target)
-                    .map_err(|error| ToolError::new(error.to_string()))?,
+                    .map_err(|error| refused(error.to_string()))?,
             ),
         };
         let stopped = Arc::new(OnceLock::new());
@@ -129,7 +143,10 @@ impl Tools {
         result: CallToolResult,
     ) -> (Outcome, Result<CallToolResult, ToolError>) {
         let limit = self.limits.characters;
-        let length: usize = result.content.iter().map(length).sum();
+        let shown: usize = result.content.iter().map(length).sum();
+        // The text is often a copy of the structured part, so the longer one counts.
+        let data = result.structured_content.as_ref();
+        let length = shown.max(data.map_or(0, |data| data.to_string().chars().count()));
         if entry.writes || length <= limit {
             return (Outcome::Ok, Ok(result));
         }

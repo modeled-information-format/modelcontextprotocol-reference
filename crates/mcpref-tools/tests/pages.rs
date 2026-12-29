@@ -2,6 +2,8 @@
 
 #[cfg(test)]
 mod pages {
+    use std::collections::HashMap;
+
     use mcpref_tools::{page_items, page_text};
 
     #[test]
@@ -61,6 +63,18 @@ mod pages {
                 .unwrap_err()
                 .to_string();
             assert!(error.contains("unknown cursor"), "{cursor}: {error}");
+        }
+    }
+
+    #[test]
+    fn the_order_of_the_keys_in_a_map_does_not_look_like_a_change() {
+        let whole = || {
+            let map: HashMap<u8, u8> = (0..20).map(|number| (number, number)).collect();
+            vec![map; 3]
+        };
+        let first = page_items(whole(), None, 1).unwrap();
+        for _ in 0..5 {
+            assert!(page_items(whole(), first.next.as_deref(), 1).is_ok());
         }
     }
 }

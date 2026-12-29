@@ -34,7 +34,13 @@ mod calls {
         /// A number.
         #[serde(default)]
         size: usize,
+        /// Even more detail.
+        #[serde(default)]
+        inner: Option<Inner>,
     }
+
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    struct Inner {}
 
     async fn obey(order: Order) -> Result<Text, ToolError> {
         match order.how.as_str() {
@@ -42,6 +48,7 @@ mod calls {
             "panic" => drop("private words".parse::<u8>().expect("private words")),
             "wait" => std::future::pending::<()>().await,
             "block" => std::thread::sleep(Duration::from_millis(400)),
+            "late" => std::thread::sleep(Duration::from_millis(110)),
             _ => {},
         }
         Ok(Text("é".repeat(order.detail.size.max(1))))
@@ -77,7 +84,8 @@ mod calls {
         type Input = Order;
         type Output = Text;
 
-        fn target(_: &Order) -> String {
+        fn target(order: &Order) -> String {
+            assert_ne!(order.how, "bad target", "private words");
             "thing 1".to_owned()
         }
 
@@ -202,6 +210,10 @@ mod calls {
                 json!({"how": "work", "detail": {"siez": 1}}),
                 "unknown argument 'detail.siez'; this tool takes how, detail",
             ),
+            (
+                json!({"how": "work", "detail": {"inner": {"siez": 1}}}),
+                "unknown argument 'detail.inner.siez'; this tool takes how, detail",
+            ),
             (json!({}), "invalid arguments: missing field `how`"),
         ] {
             assert_eq!(
@@ -307,6 +319,40 @@ mod calls {
                 .is_err()
         );
         assert_eq!(records.outcomes(12).await[5], "aborted");
+    }
+
+    #[tokio::test]
+    async fn work_that_ended_is_not_reported_as_stopped() {
+        let (tools, records) = tools(Limits::default());
+        for _ in 0..10 {
+            let (failed, text) = call(&tools, "test_write", json!({"how": "late"})).await;
+            assert!(!failed, "{text}");
+        }
+        assert_eq!(records.outcomes(20).await, ["ok"; 10]);
+    }
+
+    #[tokio::test]
+    async fn a_change_that_was_stopped_may_have_been_made() {
+        let (tools, _) = tools(Limits::default());
+        for how in ["wait", "panic"] {
+            let (failed, text) = call(&tools, "test_write", json!({"how": how})).await;
+            assert!(failed && text.contains("may have been made"), "{text}");
+            let (_, text) = call(&tools, "test_read", json!({"how": how})).await;
+            assert!(!text.contains("change"), "{text}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_panic_before_the_work_starts_is_answered() {
+        let (tools, records) = tools(Limits::default());
+        let (failed, text) = call(&tools, "test_write", json!({"how": "bad target"})).await;
+        assert!(failed && text.contains("a fault in the server"), "{text}");
+        assert!(
+            !text.contains("private") && !text.contains("change"),
+            "{text}"
+        );
+        records.outcomes(0).await;
+        assert!(!call(&tools, "test_write", json!({"how": "work"})).await.0);
     }
 
     #[tokio::test]
@@ -434,6 +480,101 @@ mod calls {
             .unwrap();
         assert_eq!(result.structured_content, Some(json!({"count": 3})));
         assert_eq!(result.content[0].as_text().unwrap().text, r#"{"count":3}"#);
+    }
+
+    /// A result with only the structured part, or one that cannot be made.
+    struct Bare(Option<Value>);
+
+    impl mcpref_tools::Output for Bare {
+        fn into_result(self) -> Result<CallToolResult, ToolError> {
+            let data = self.0.ok_or_else(|| ToolError::new("no JSON"))?;
+            let mut result = CallToolResult::structured(data);
+            result.content.clear();
+            Ok(result)
+        }
+    }
+
+    impl Default for Bare {
+        fn default() -> Self {
+            Self(Some(json!({"count": 3})))
+        }
+    }
+
+    struct Unshown;
+
+    impl WriteTool for Unshown {
+        const NAME: &'static str = "test_unshown";
+        const DESCRIPTION: &'static str = "Writes.";
+        type Input = Nothing;
+        type Output = Bare;
+
+        fn target(_: &Nothing) -> String {
+            "thing 1".to_owned()
+        }
+
+        fn stand_in() -> (Self, Nothing) {
+            (Self, Nothing {})
+        }
+
+        async fn run(&self, _: Nothing, _: CallContext) -> Result<Bare, ToolError> {
+            Ok(Bare(None))
+        }
+    }
+
+    #[tokio::test]
+    async fn a_change_whose_result_cannot_be_shown_was_still_made() {
+        let records = Records::default();
+        let audit = AuditLog::new(records.clone(), Timestamp::now);
+        let mut registry = Registry::new();
+        registry.write(Unshown);
+        let tools = registry.offer(Limits::default(), Some(audit)).unwrap();
+        let (_, text) = call(&tools, "test_unshown", json!({})).await;
+        assert!(text.starts_with("the change was made"), "{text}");
+        assert_eq!(records.outcomes(2).await, ["ok"]);
+    }
+
+    #[tokio::test]
+    async fn structured_data_counts_towards_the_limit() {
+        let mut registry = Registry::new();
+        registry.read(Odd::<Nothing, Bare>(std::marker::PhantomData));
+        let limits = Limits {
+            characters: 10,
+            calls: 1,
+        };
+        let tools = registry.offer(limits, None).unwrap();
+        let (failed, text) = call(&tools, "test_odd", json!({})).await;
+        assert!(failed && text.contains("has 11 characters"), "{text}");
+    }
+
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    #[serde(tag = "kind")]
+    enum Shape {
+        Round { size: u8 },
+        Flat { width: u8 },
+    }
+
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    struct Flattened {
+        #[serde(flatten)]
+        shape: Shape,
+    }
+
+    impl Default for Flattened {
+        fn default() -> Self {
+            let shape = Shape::Round { size: 1 };
+            Self { shape }
+        }
+    }
+
+    #[test]
+    fn an_input_that_is_a_choice_between_forms_is_refused() {
+        let mut registry = Registry::new();
+        registry.read(Odd::<Flattened, Counted>(std::marker::PhantomData));
+        let error = registry.offer(Limits::default(), None).err().unwrap();
+        assert!(
+            error.to_string().contains("put the enum in a field"),
+            "{error}"
+        );
     }
 
     #[test]

@@ -25,7 +25,7 @@ pub enum RegistryError {
         /// The name.
         name: &'static str,
     },
-    /// The input type is not a struct with named fields.
+    /// The input type is not a struct with named fields, or it flattens an enum.
     #[error("the input of the tool '{name}' cannot be used: {reason}")]
     Input {
         /// The tool.

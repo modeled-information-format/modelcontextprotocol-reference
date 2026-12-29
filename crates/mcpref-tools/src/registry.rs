@@ -6,7 +6,7 @@ use std::time::Duration;
 use mcpref_core::CallContext;
 use mcpref_core::audit::AuditLog;
 use rmcp::handler::server::common::schema_for_input;
-use rmcp::model::{JsonObject, Tool, ToolAnnotations};
+use rmcp::model::{CallToolResult, ContentBlock, JsonObject, Tool, ToolAnnotations};
 use serde_json::Value;
 
 use crate::input::{close, parse};
@@ -120,7 +120,11 @@ impl Registry {
         match schema_for_input::<I>() {
             Ok(schema) => {
                 let mut schema = JsonObject::clone(&schema);
-                close(&mut schema);
+                if let Err(reason) = close(&mut schema) {
+                    self.error
+                        .get_or_insert(RegistryError::Input { name, reason });
+                    return self;
+                }
                 let schema = Arc::new(schema);
                 let mut shown =
                     Tool::new(name, description, Arc::clone(&schema)).with_annotations(hints);
@@ -189,6 +193,15 @@ fn read_work<T: ReadTool>(tool: Arc<T>, input: T::Input, context: CallContext) -
     Box::pin(async move { tool.run(input, context).await?.into_result() })
 }
 
+/// The change is made once `run` succeeds, so a result that cannot be shown must not look like a
+/// change that failed.
 fn write_work<T: WriteTool>(tool: Arc<T>, input: T::Input, context: CallContext) -> Work {
-    Box::pin(async move { tool.run(input, context).await?.into_result() })
+    Box::pin(async move {
+        let output = tool.run(input, context).await?;
+        Ok(output.into_result().unwrap_or_else(|_| {
+            CallToolResult::error(vec![ContentBlock::text(
+                "the change was made, but its result cannot be shown; do not try again",
+            )])
+        }))
+    })
 }
