@@ -12,7 +12,8 @@ feature is a crate that can be left out.
 working code with only the features I need.*
 
 - 1.1 WHEN a developer runs `cargo generate` on the repository, THE template SHALL ask for the
-  project name, the description, and the features to include.
+  project name, the description, a reverse-domain namespace such as `com.example`, and the features
+  to include.
 - 1.2 WHEN a feature is not chosen, THE generated project SHALL contain neither its crate nor
   any reference to it.
 - 1.3 WHEN a project is generated, THE project SHALL pass its own `just check` with no edits.
@@ -100,7 +101,8 @@ that I can sign, approve, and roll back each one.*
 - 6.4 THE Events crate SHALL support poll, push, and webhook delivery.
 - 6.5 IF a webhook address is not `https`, or leads to a private or local network, THEN THE server
   SHALL refuse it, both when subscribing and on each delivery.
-- 6.6 THE server card SHALL be built from the same values as `server/discover`.
+- 6.6 THE server card SHALL be built from the same values as `server/discover`, and SHALL be valid
+  against the published schema. IF it would not be, THEN THE server SHALL refuse to start.
 - 6.7 THE server SHALL NOT deliver events to a webhook address until that address has confirmed that
   it wants them.
 - 6.8 THE server SHALL sign each webhook delivery, and SHALL refuse a signing secret that does not

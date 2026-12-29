@@ -155,6 +155,12 @@ most detailed level with telemetry on, and looks for that string in every output
 If a signal fails while the server runs, the server drops it and keeps serving. The audit log is
 the exception: a call that writes is refused when its record cannot be written.
 
+## Server card
+
+The card's schema is stricter than `server/discover`. Its `name` is `<namespace>/<project name>`, such
+as `com.example/weather`, and its description is required and has at most 100 characters. The same
+name and description are used in `server/discover`, so the two always agree. (6.6)
+
 ## Known gaps in the conformance suite
 
 Of the 37 server scenarios required for 2026-07-28, four pass only if the server requests Sampling
