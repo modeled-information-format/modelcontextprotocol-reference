@@ -85,8 +85,9 @@ need to know where it came from, so local development uses plain folders. (5.1, 
 
 - Use an OCI **image** built `FROM scratch`, not a generic artifact, because an image keeps its
   folder structure on the platforms we checked.
-- Skills use `rmcp`'s `SkillCatalog`. It skips a bad skill with only a warning, so
-  `mcpref-skills` compares the folders with what loaded and stops the server on a difference. (5.4)
+- Skills use `rmcp`'s `SkillCatalog`, which skips a bad skill and gives the reason only as a log
+  warning. So `mcpref-skills` first checks each skill itself and names the file and the reason. It
+  then compares the folders with what the catalog loaded, and stops on any difference left. (5.4)
 - A prompt is Markdown with `{{argument}}` placeholders. Values are inserted once and never read
   again as a template, so a value cannot add a placeholder.
 - Content is read once, at start-up. To change it, replace the container.
