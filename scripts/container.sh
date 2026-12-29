@@ -13,7 +13,7 @@ name="local-check-$$"
 work="$(mktemp -d)"
 clean() {
     docker rm -f "$name" >/dev/null 2>&1 || true
-    docker image rm -f "$image:amd64" "$image:arm64" >/dev/null 2>&1 || true
+    docker image rm -f "$image:amd64" "$image:arm64" "$image:content" >/dev/null 2>&1 || true
     rm -rf "$work"
 }
 trap clean EXIT
@@ -37,12 +37,30 @@ other=$!
 build arm64 || fail "arm64: the build failed"
 wait "$other" || fail "amd64: the build failed"
 
+# The files of an exported image, without the empty places that Docker itself adds.
+files_of() {
+    docker create --name "$name" "$@" >/dev/null
+    docker export "$name" | tar -tf - | grep -vE '^(\.dockerenv|dev/.*|proc/|sys/|etc/.*)$|/$' | sort >"$work/files" || true
+}
+
+# only: content
+# With a content folder, the server has to serve each file in it.
+content=()
+if docker run --rm --platform linux/amd64 "$image:amd64" stdio --help | grep -q -- '--content '; then
+    docker buildx build --quiet --load --file content.Dockerfile --tag "$image:content" content >/dev/null
+    files_of "$image:content" none
+    docker rm "$name" >/dev/null
+    (cd content && find . -type f | sed 's|^\./||' | sort) | diff - "$work/files" ||
+        fail "the content image does not hold the files of the folder content, and only those"
+    content=(--mount "type=image,source=$image:content,destination=/content")
+fi
+# end: content
+
 for arch in amd64 arm64; do
     run=(docker run --rm --interactive --platform "linux/$arch" "${limits[@]}" "$image:$arch")
 
-    # The image holds the program, and the empty places that Docker itself adds.
-    docker create --name "$name" --platform "linux/$arch" "$image:$arch" >/dev/null
-    docker export "$name" | tar -tf - | grep -vE '^(\.dockerenv|dev/.*|proc/|sys/|etc/.*)$' >"$work/files" || true
+    # The image holds the program and nothing else.
+    files_of --platform "linux/$arch" "$image:$arch"
     docker cp -q "$name:/server" "$work/server"
     docker rm "$name" >/dev/null
     [ "$(cat "$work/files")" = server ] || fail "$arch: the image holds more than the program: $(cat "$work/files")"
@@ -55,6 +73,19 @@ for arch in amd64 arm64; do
     answer="$(printf '{"jsonrpc":"2.0","id":1,"method":"server/discover","params":{%s}}\n' "$meta" | "${run[@]}" 2>"$work/log")" ||
         fail "$arch: the program failed: $(cat "$work/log")"
     case "$answer" in *'"supportedVersions":["2026-07-28"]'*) ;; *) fail "$arch: unexpected answer: $answer" ;; esac
+
+    # only: content
+    # A file that cannot be served would stop the server, and one that is lost would change the number.
+    if [ ${#content[@]} -gt 0 ] && [ -d content/resources ]; then
+        want="$(find content/resources -type f ! -path content/resources/resources.toml | wc -l | xargs)"
+        answer="$(printf '{"jsonrpc":"2.0","id":1,"method":"resources/list","params":{%s}}\n' "$meta" |
+            docker run --rm --interactive --platform "linux/$arch" "${limits[@]}" "${content[@]}" "$image:$arch" \
+                stdio --content /content 2>"$work/log")" || fail "$arch: with content, the program failed: $(cat "$work/log")"
+        got="$(grep -o '"uri":' <<<"$answer" | wc -l | xargs)"
+        [ "$got" = "$want" ] || fail "$arch: $want files are mounted, and $got are served: $answer"
+        echo "ok: $arch serves $got files from the mounted content image"
+    fi
+    # end: content
 
     # As process 1, it has to stop by itself when the platform asks.
     docker run --detach --interactive --name "$name" --platform "linux/$arch" "${limits[@]}" "$image:$arch" >/dev/null

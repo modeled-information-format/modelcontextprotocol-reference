@@ -1,0 +1,121 @@
+---
+diataxis_type: how-to
+---
+
+# Mount content
+
+The server can serve files that are not built into it. They live in an image of their own, which holds
+only files, so you can sign, approve, and roll back the content apart from the program.
+
+## Prepare the folder
+
+The folder `content` has one folder for each kind of content, and nothing else.
+
+<!-- only: resources -->
+**Resources.** Every file in `resources` becomes a resource, with an address such as
+`content:///guides/start.md`. To give a file a title, a description, or another type, name it in
+`resources/resources.toml`:
+
+```toml
+[files."guides/start.md"]
+title = "Start"
+description = "The first steps"
+type = "text/markdown"
+
+# One entry for several files. {topic} stands for one part of a path.
+[templates."guides/{topic}.md"]
+title = "Guides"
+```
+<!-- end: resources -->
+
+The folder `content` in this repository holds samples. Replace them with your own. `just check` fails
+when a file there cannot be served.
+
+Try it without an image:
+
+```bash
+cargo run -- stdio --content content
+```
+
+## Build the image
+
+1. Build it. It holds the files and nothing else:
+
+   ```bash
+   docker build --file content.Dockerfile --tag registry.example.com/team/content:1.0.0 content
+   ```
+
+2. Push it, and note the digest that Docker shows, which starts with `sha256:`:
+
+   ```bash
+   docker push registry.example.com/team/content:1.0.0
+   ```
+
+A tag can be moved to other content. A digest cannot, so use the digest wherever you mount the image.
+
+## Mount it in Docker
+
+You need Docker's containerd image store, which new installations of Docker Engine 29 use. Docker does not
+download an image to mount it, so pull it first:
+
+```bash
+IMAGE=registry.example.com/team/content@sha256:<digest>
+docker pull "$IMAGE"
+docker run --rm --interactive --read-only --cap-drop ALL \
+  --security-opt no-new-privileges --network none \
+  --mount "type=image,source=$IMAGE,destination=/content" \
+  mcpref stdio --content /content
+```
+
+## Mount it in Kubernetes
+
+Image volumes are stable since Kubernetes 1.36. In versions 1.31 to 1.35, check that your cluster has them
+turned on. The mount is always read-only.
+
+```yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: mcpref
+spec:
+  containers:
+    - name: server
+      image: registry.example.com/team/mcpref@sha256:<digest>
+      args: ["stdio", "--content", "/content"]
+      stdin: true
+      securityContext:
+        readOnlyRootFilesystem: true
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: ["ALL"]
+      volumeMounts:
+        - name: content
+          mountPath: /content
+  volumes:
+    - name: content
+      image:
+        reference: registry.example.com/team/content@sha256:<digest>
+        pullPolicy: IfNotPresent
+```
+
+A ConfigMap does not work, because Kubernetes mounts its files as symbolic links.
+
+To ship each kind of content separately, mount an image for each one, such as one at
+`/content/resources`.
+
+## When a file cannot be served
+
+The server reads everything when it starts. If a file cannot be served, it stops and names each one with
+the reason. It refuses:
+
+- a symbolic link, a special file such as a pipe, and a file or folder whose name starts with a dot;
+- anything at the top of the folder that it has no use for, such as a folder with a misspelled name, or
+  one for a feature that is not built in;
+<!-- only: resources -->
+- a mistake in `resources.toml`, such as a file that does not exist.
+<!-- end: resources -->
+
+To start anyway, add `--skip-bad-content`. A file that cannot be served is left out, and what
+`resources.toml` says wrongly is not used. The log then says how many problems of each kind there were.
+
+The server holds all of the content in memory. To change it, start a new container.

@@ -1,7 +1,7 @@
 //! Joins the providers into one server and passes each request to the right one.
 
 use std::borrow::Cow;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
@@ -24,7 +24,8 @@ use serde_json::Value;
 
 use crate::log::{Event, Outcome};
 use crate::{
-    BuildError, CallContext, ExtensionProvider, Identity, PROTOCOL_VERSION, ToolProvider, page,
+    BuildError, CallContext, ExtensionProvider, Identity, PROTOCOL_VERSION, Page, ResourceProvider,
+    ToolProvider, page,
 };
 
 /// How many items one page of a list holds.
@@ -54,10 +55,12 @@ const TAKEN: [&str; 15] = [
 ];
 
 /// Collects the parts of a server.
+#[derive(Clone)]
 pub struct ServerBuilder {
     identity: Identity,
     instructions: Option<String>,
     tools: Option<Arc<dyn ToolProvider>>,
+    resources: Vec<Arc<dyn ResourceProvider>>,
     extensions: Vec<Arc<dyn ExtensionProvider>>,
     error: Option<BuildError>,
 }
@@ -70,6 +73,7 @@ impl ServerBuilder {
             identity,
             instructions: None,
             tools: None,
+            resources: Vec::new(),
             extensions: Vec::new(),
             error: None,
         }
@@ -91,6 +95,13 @@ impl ServerBuilder {
         self
     }
 
+    /// Adds resources. There can be several providers.
+    #[must_use]
+    pub fn resources(mut self, provider: Arc<dyn ResourceProvider>) -> Self {
+        self.resources.push(provider);
+        self
+    }
+
     /// Adds an extension.
     #[must_use]
     pub fn extension(mut self, provider: Arc<dyn ExtensionProvider>) -> Self {
@@ -103,6 +114,7 @@ impl ServerBuilder {
         if let Some(error) = self.error {
             return Err(error);
         }
+        check_owners(&self.resources)?;
         let mut declared = BTreeMap::new();
         let mut methods = BTreeMap::new();
         for provider in self.extensions {
@@ -119,6 +131,9 @@ impl ServerBuilder {
         if self.tools.is_some() {
             capabilities.tools = Some(rmcp::model::ToolsCapability::default());
         }
+        if !self.resources.is_empty() {
+            capabilities.resources = Some(rmcp::model::ResourcesCapability::default());
+        }
         if !declared.is_empty() {
             capabilities.extensions = Some(declared.into_iter().collect());
         }
@@ -131,10 +146,32 @@ impl ServerBuilder {
         Ok(Server(Arc::new(Parts {
             config,
             tools: self.tools,
+            resources: self.resources,
             methods,
             count: AtomicU64::new(0),
         })))
     }
+}
+
+/// Each listed resource has one owner, which is the provider that lists it.
+fn check_owners(providers: &[Arc<dyn ResourceProvider>]) -> Result<(), BuildError> {
+    let mut seen = BTreeSet::new();
+    for provider in providers {
+        for uri in provider
+            .resources()
+            .into_iter()
+            .map(|resource| resource.uri)
+        {
+            if !provider.owns(&uri) {
+                return Err(BuildError::ResourceNotOwned { uri });
+            }
+            let owners = providers.iter().filter(|other| other.owns(&uri)).count();
+            if owners > 1 || !seen.insert(uri.clone()) {
+                return Err(BuildError::ResourceTwice { uri });
+            }
+        }
+    }
+    Ok(())
 }
 
 type Methods = BTreeMap<&'static str, Arc<dyn ExtensionProvider>>;
@@ -158,6 +195,7 @@ fn claim(methods: &mut Methods, provider: &Arc<dyn ExtensionProvider>) -> Result
 struct Parts {
     config: ServerConfig,
     tools: Option<Arc<dyn ToolProvider>>,
+    resources: Vec<Arc<dyn ResourceProvider>>,
     methods: Methods,
     count: AtomicU64,
 }
@@ -204,6 +242,15 @@ impl Server {
         })
         .await
     }
+}
+
+/// The page of a list that a request asks for.
+fn requested<T>(
+    items: Vec<T>,
+    request: Option<PaginatedRequestParams>,
+) -> Result<Page<T>, ErrorData> {
+    let cursor = request.and_then(|request| request.cursor);
+    page(items, cursor.as_deref(), PAGE_SIZE)
 }
 
 impl ServerHandler for Server {
@@ -255,8 +302,7 @@ impl ServerHandler for Server {
         self.answer(ListToolsRequestMethod::VALUE, context, |_| async {
             let mut tools = provider.tools();
             tools.sort_by(|a, b| a.name.cmp(&b.name));
-            let cursor = request.and_then(|request| request.cursor);
-            let page = page(tools, cursor.as_deref(), PAGE_SIZE)?;
+            let page = requested(tools, request)?;
             let mut result = ListToolsResult::with_all_items(page.items);
             result.next_cursor = page.next;
             result.ttl_ms = Some(FRESH_FOR_MS);
@@ -332,26 +378,72 @@ impl ServerHandler for Server {
 
     async fn list_resources(
         &self,
-        _request: Option<PaginatedRequestParams>,
+        request: Option<PaginatedRequestParams>,
         context: RequestContext<RoleServer>,
     ) -> Result<ListResourcesResult, ErrorData> {
-        self.missing::<ListResourcesRequestMethod, _>(context).await
+        let providers = &self.0.resources;
+        if providers.is_empty() {
+            return self.missing::<ListResourcesRequestMethod, _>(context).await;
+        }
+        self.answer(ListResourcesRequestMethod::VALUE, context, |_| async {
+            let mut all: Vec<_> = providers.iter().flat_map(|one| one.resources()).collect();
+            all.sort_by(|a, b| a.uri.cmp(&b.uri));
+            let page = requested(all, request)?;
+            let mut result = ListResourcesResult::with_all_items(page.items);
+            result.next_cursor = page.next;
+            Ok(result
+                .with_ttl_ms(FRESH_FOR_MS)
+                .with_cache_scope(CacheScope::Private))
+        })
+        .await
     }
 
     async fn list_resource_templates(
         &self,
-        _request: Option<PaginatedRequestParams>,
+        request: Option<PaginatedRequestParams>,
         context: RequestContext<RoleServer>,
     ) -> Result<ListResourceTemplatesResult, ErrorData> {
-        self.missing::<ListResourceTemplatesRequestMethod, _>(context)
-            .await
+        type Method = ListResourceTemplatesRequestMethod;
+        let providers = &self.0.resources;
+        if providers.is_empty() {
+            return self.missing::<Method, _>(context).await;
+        }
+        self.answer(Method::VALUE, context, |_| async {
+            let mut all: Vec<_> = providers.iter().flat_map(|one| one.templates()).collect();
+            all.sort_by(|a, b| a.uri_template.cmp(&b.uri_template));
+            let page = requested(all, request)?;
+            let mut result = ListResourceTemplatesResult::with_all_items(page.items);
+            result.next_cursor = page.next;
+            Ok(result
+                .with_ttl_ms(FRESH_FOR_MS)
+                .with_cache_scope(CacheScope::Private))
+        })
+        .await
     }
 
     async fn read_resource(
         &self,
-        _request: ReadResourceRequestParams,
+        request: ReadResourceRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<ReadResourceResponse, ErrorData> {
-        self.missing::<ReadResourceRequestMethod, _>(context).await
+        let providers = &self.0.resources;
+        if providers.is_empty() {
+            return self.missing::<ReadResourceRequestMethod, _>(context).await;
+        }
+        self.answer(ReadResourceRequestMethod::VALUE, context, |call| async {
+            let owner = providers.iter().find(|one| one.owns(&request.uri));
+            let Some(provider) = owner else {
+                let data = serde_json::json!({"uri": request.uri});
+                return Err(ErrorData::invalid_params("Resource not found", Some(data)));
+            };
+            let mut response = provider.read(request, call).await?;
+            // The specification requires both hints. Without them, a result is stale at once.
+            if let ReadResourceResponse::Complete(result) = &mut response {
+                result.ttl_ms.get_or_insert(0);
+                result.cache_scope.get_or_insert(CacheScope::Private);
+            }
+            Ok(response)
+        })
+        .await
     }
 }

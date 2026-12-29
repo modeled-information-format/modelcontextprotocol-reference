@@ -2,7 +2,7 @@
 
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use clap::{ArgMatches, FromArgMatches};
@@ -14,7 +14,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::cli::LogOptions;
 use crate::features::{FEATURES, TRANSPORTS};
-use crate::{StartError, Transport, about};
+use crate::{BadFile, StartError, Transport, about};
 
 /// How long calls that are still running may take to stop.
 const LAST_MOMENT: Duration = Duration::from_secs(1);
@@ -73,10 +73,27 @@ fn server(matches: &ArgMatches) -> Result<Server, StartError> {
     let version = env!("CARGO_PKG_VERSION");
     let identity = Identity::new(about::NAMESPACE, about::NAME, version, about::DESCRIPTION)
         .map_err(StartError::parts)?;
-    let start = ServerBuilder::new(identity);
-    let builder = FEATURES
-        .iter()
-        .try_fold(start, |builder, part| part.add(matches, builder))?;
+    let mut builder = ServerBuilder::new(identity);
+    let mut bad: Option<(PathBuf, Vec<BadFile>)> = None;
+    let mut other = None;
+    for part in FEATURES {
+        match part.add(matches, builder.clone()) {
+            Ok(next) => builder = next,
+            // Go on, so that one start names the bad files of every feature.
+            Err(StartError::Content { folder, files }) => {
+                bad.get_or_insert((folder, Vec::new())).1.extend(files);
+            },
+            Err(error) => {
+                other.get_or_insert(error);
+            },
+        }
+    }
+    if let Some((folder, files)) = bad {
+        return Err(StartError::Content { folder, files });
+    }
+    if let Some(error) = other {
+        return Err(error);
+    }
     builder.build().map_err(StartError::parts)
 }
 

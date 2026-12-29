@@ -28,6 +28,15 @@ These options are for the tools:
 | `--max-calls NUMBER` | 32 | How many tool calls may run at once, from 1 to 256. The next one is told to try again |
 <!-- end: tools -->
 
+<!-- only: content -->
+These options are for the content:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--content FOLDER` | None | Serve the files in this folder. They are read once, when the server starts |
+| `--skip-bad-content` | Off | Start without the files that cannot be served, instead of stopping. Needs `--content` |
+<!-- end: content -->
+
 ## Exit codes
 
 | Code | Meaning |

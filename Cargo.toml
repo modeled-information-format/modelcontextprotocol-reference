@@ -4,6 +4,7 @@ resolver = "3"
 members = [
     "crates/mcpref-core",
     "crates/mcpref-content",
+    "crates/mcpref-resources",
     "crates/mcpref-tools",
     "crates/mcpref-stdio",
     "crates/mcpref-example",
@@ -21,6 +22,7 @@ repository = "https://github.com/modeled-information-format/modelcontextprotocol
 
 # Declare each dependency once, at full precision, with only the features used.
 [workspace.dependencies]
+base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 clap = { version = "4.6.10", default-features = false, features = ["std", "help", "usage", "error-context", "derive"] }
 jiff = { version = "1.1.1", default-features = false, features = ["std"] }
 # Exact, because its interface changes often. Read its changes before raising it.
@@ -32,6 +34,7 @@ serde_path_to_error = "0.1.20"
 thiserror = "2.0.27"
 tokio = { version = "1.55.1", default-features = false, features = ["rt-multi-thread", "sync", "time"] }
 tokio-util = { version = "0.7.18", default-features = false }
+toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "std"] }
 tracing = { version = "0.1.45", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "0.3.24", default-features = false, features = ["registry", "std"] }
 
@@ -41,6 +44,10 @@ version = "0.1.0"
 
 [workspace.dependencies.mcpref-content]
 path = "crates/mcpref-content"
+version = "0.1.0"
+
+[workspace.dependencies.mcpref-resources]
+path = "crates/mcpref-resources"
 version = "0.1.0"
 
 [workspace.dependencies.mcpref-tools]

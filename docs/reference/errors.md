@@ -32,6 +32,15 @@ address of a section on this page as its `type`.
 |---|---|---|
 | 400 | 4 | check that the folder exists and that this user may write to the file |
 
+## content-invalid
+
+**Some of the content cannot be served.** The message names every bad file in the content folder, with
+the reason. If the reason is about the folder itself, `--skip-bad-content` does not help.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 400 | 4 | correct each file, or add --skip-bad-content to start without them |
+
 ## audit-file-missing
 
 **No place for the audit log.** Tools that change something are on, and no audit file was given.

@@ -15,6 +15,16 @@ pub struct File {
     pub bytes: Vec<u8>,
 }
 
+impl File {
+    /// A file with this content, for a provider or a test that has no folder.
+    pub fn new(path: impl Into<String>, bytes: impl Into<Vec<u8>>) -> Self {
+        Self {
+            path: path.into(),
+            bytes: bytes.into(),
+        }
+    }
+}
+
 /// Something that cannot be served, and why.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refused {

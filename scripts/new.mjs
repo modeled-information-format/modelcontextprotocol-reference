@@ -249,6 +249,13 @@ impl Feature for ${pascal} {
 
 const version = () => /^version = "([^"]+)"/m.exec(read('Cargo.toml'))?.[1] ?? '0.1.0';
 
+// Formats the files, or the text if there is one.
+function rustfmt(files, input) {
+  const format = spawnSync('rustfmt', ['--edition', '2024', ...files], { encoding: 'utf8', input });
+  if (format.status !== 0) throw new Stop(4, `rustfmt could not format the code: ${format.stderr ?? format.error}`, 'install rustfmt, then run: just fmt');
+  return format.stdout;
+}
+
 function main([kind, name, ...rest]) {
   const make = { tool, feature }[kind];
   if (!make || !name || rest.length > 0) throw new Stop(2, 'usage: just new tool NAME, or just new feature NAME', 'give one kind and one name');
@@ -261,15 +268,17 @@ function main([kind, name, ...rest]) {
   const server = readdirSync('crates').find((folder) => folder.endsWith('-server') && existsSync(`crates/${folder}/src/about.rs`));
   if (!server) throw new Stop(4, 'cannot find the crate of the program', 'run this in the root folder of the project');
   const done = make(server.slice(0, -'-server'.length), snake);
+  // The formatter also wants the modules in order, so a list gets its new line in the right place.
+  for (const [path, content] of changes) {
+    if (path.endsWith('.rs') && !created.includes(path)) changes.set(path, rustfmt([], content));
+  }
   for (const [path, content] of changes) {
     mkdirSync(dirname(join('.', path)), { recursive: true });
     writeFileSync(path, content);
     console.log(`wrote ${path}`);
   }
   // The order of imports and the length of lines depend on the names.
-  const rust = created.filter((path) => path.endsWith('.rs'));
-  const format = spawnSync('rustfmt', ['--edition', '2024', ...rust], { encoding: 'utf8' });
-  if (format.status !== 0) throw new Stop(4, `rustfmt could not format the new files: ${format.stderr ?? format.error}`, 'install rustfmt, then run: just fmt');
+  rustfmt(created.filter((path) => path.endsWith('.rs')));
   console.log(done);
 }
 
