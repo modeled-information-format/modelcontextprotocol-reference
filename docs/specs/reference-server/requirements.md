@@ -19,7 +19,7 @@ working code with only the features I need.*
 - 1.3 WHEN a project is generated, THE project SHALL pass its own `just check` with no edits.
 - 1.4 THE template repository itself SHALL build and pass `just check` without being generated.
 - 1.5 THE sample tool, prompt, resource, and skill SHALL sit in places that can be deleted
-  without changing any other crate.
+  without changing any other crate, apart from the lines that name them. A page SHALL list those lines.
 
 ## 2. Switching features
 

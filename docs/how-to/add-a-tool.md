@@ -22,7 +22,9 @@ You need the tools that [CONTRIBUTING.md](../../CONTRIBUTING.md) lists.
      `mcpref-tools` explains them, with the few mistakes that the server cannot see. The most likely one
      is in an enum with a tag: write a variant without fields as `All {}`, not `All`.
    - `sample`, to arguments that give a result. The safety tests use them.
-   - `run`, to the work itself. In an error, say what was wrong and what to do next.
+   - `run`, to the work itself. In an error, say what was wrong and what to do next. Each call has a
+     thread of its own, so the work may block. After the time limit the client gets an answer, but work
+     that blocks goes on until it ends.
    - `OPEN_WORLD`, to `true` if the tool reaches other systems.
 3. Correct the tests at the end of the file.
 4. Run the checks. The safety tests find the new tool by themselves:
@@ -48,4 +50,17 @@ A result of more than 25,000 characters is refused, not shortened. Add a `cursor
 
 <!-- only: example -->
 `mcpref_list_notes` in `crates/mcpref-example` shows how.
+
+## Delete the samples
+
+1. Delete the folder `crates/mcpref-example` and the file `crates/mcpref-server/tests/samples.rs`.
+2. In `Cargo.toml`, delete the member `crates/mcpref-example` and the section
+   `[workspace.dependencies.mcpref-example]`.
+3. In `crates/mcpref-server/Cargo.toml`, delete:
+   - the `[[test]]` section named `samples`
+   - `"example"` from `default`
+   - the line that starts with `example =`
+   - the line that starts with `mcpref-example =`
+4. In `crates/mcpref-server/src/features.rs`, delete `mcpref_example::register,` and the line above it.
+5. Delete this section and the sentence before it. Then run `just fmt` and `just check`.
 <!-- end: example -->
