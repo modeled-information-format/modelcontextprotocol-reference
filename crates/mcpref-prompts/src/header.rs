@@ -53,5 +53,6 @@ fn read(yaml: &str) -> Result<Header, String> {
     if yaml.trim().is_empty() {
         return Ok(Header::default());
     }
-    yaml_serde::from_str(yaml).map_err(|error| format!("in its header: {error}"))
+    // The empty line stands for the first `---`, so that a message gives the line in the file.
+    yaml_serde::from_str(&format!("\n{yaml}")).map_err(|error| format!("in its header: {error}"))
 }

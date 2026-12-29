@@ -137,7 +137,9 @@ the reason. It refuses:
 - anything at the top of the folder that it has no use for, such as a folder with a misspelled name, or
   one for a feature that is not built in;
 <!-- only: prompts -->
-- a prompt with a mistake in its header, or whose header and text name different arguments;
+- a file in `prompts` that does not end in `.md`, that is in a folder of its own, or whose name has anything
+  but letters, digits, `-`, `_`, and `.`;
+- a prompt with a mistake in its header, with no text, or whose header and text name different arguments;
 <!-- end: prompts -->
 <!-- only: resources -->
 - a mistake in `resources.toml`, such as a file that does not exist.

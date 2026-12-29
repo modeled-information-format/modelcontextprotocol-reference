@@ -47,7 +47,10 @@ files_of() {
 # With the default features, the server has to serve each file in the folder content.
 content=()
 if [ -z "$features" ]; then
-    docker buildx build --quiet --load --file content.Dockerfile --tag "$image:content" content >/dev/null
+    # Some people's files can be read by nobody else, and the server runs as another user.
+    cp -R content "$work/content"
+    chmod -R go= "$work/content"
+    docker buildx build --quiet --load --file content.Dockerfile --tag "$image:content" "$work/content" >/dev/null
     files_of "$image:content" none
     docker rm "$name" >/dev/null
     (cd content && find . -type f | sed 's|^\./||' | sort) | diff - "$work/files" ||
@@ -79,10 +82,17 @@ for arch in amd64 arm64; do
     for kind in resources prompts; do
         if [ ${#content[@]} -eq 0 ] || [ ! -d "content/$kind" ]; then continue; fi
         want="$(find "content/$kind" -type f ! -path content/resources/resources.toml | wc -l | xargs)"
-        answer="$(printf '{"jsonrpc":"2.0","id":1,"method":"%s/list","params":{%s}}\n' "$kind" "$meta" |
-            docker run --rm --interactive --platform "linux/$arch" "${limits[@]}" "${content[@]}" "$image:$arch" \
-                stdio --content /content 2>"$work/log")" || fail "$arch: with content, the program failed: $(cat "$work/log")"
-        got="$(node -p 'JSON.parse(require("fs").readFileSync(0)).result[process.argv[1]].length' "$kind" <<<"$answer")"
+        got=0
+        cursor=""
+        while :; do
+            answer="$(printf '{"jsonrpc":"2.0","id":1,"method":"%s/list","params":{%s%s}}\n' "$kind" "$cursor" "$meta" |
+                docker run --rm --interactive --platform "linux/$arch" "${limits[@]}" "${content[@]}" "$image:$arch" \
+                    stdio --content /content 2>"$work/log")" || fail "$arch: with content, the program failed: $(cat "$work/log")"
+            page="$(node -p 'const r = JSON.parse(require("fs").readFileSync(0)).result; r[process.argv[1]].length + " " + (r.nextCursor ?? "")' "$kind" <<<"$answer")"
+            got=$((got + ${page%% *}))
+            [ -n "${page#* }" ] || break
+            cursor="\"cursor\":\"${page#* }\","
+        done
         [ "$got" = "$want" ] || fail "$arch: $want files are mounted as $kind, and $got are served: $answer"
         echo "ok: $arch serves $got of the $kind in the mounted content image"
     done

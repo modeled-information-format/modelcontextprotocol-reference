@@ -151,6 +151,8 @@ Hello {{who}}, {{ how }}{{who}}!
             ("a.md", with("", " \n"), "it has no text"),
             ("a.md", with("name: b", "x"), "its header names it 'b'"),
             ("a.md", with("tilte: b", "x"), "in its header: "),
+            ("a.md", with("title: b\nname: [", "x"), "line 3 column 7"),
+            ("a.md", with("title: b\ntilte: b", "x"), "line 3"),
             (
                 "a.md",
                 with("arguments: [{name: x}]", "x"),
