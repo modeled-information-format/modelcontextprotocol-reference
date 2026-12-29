@@ -82,8 +82,9 @@ the settings it asks for. It never gets the caller's token.
 and a limit on calls at the same time. The release build uses `panic = "unwind"`, because with
 `abort` one panic would end the server for everyone. (10.6)
 
-**The safety tests find the tools themselves.** `mcpref-testkit` asks the built server for its tools
-and tests each for an unknown argument, its annotations, its name, the size limit, and private text
+**The safety tests find the tools themselves.** `mcpref-testkit` reads the registry itself, so it
+also finds tools that are switched off. It fails if it tested fewer tools than are registered. It tests
+each for an unknown argument, its annotations, its name, the size limit, and private text
 in logs. A new tool is covered from its first build. (10.7)
 
 **A new feature crate** implements a provider trait. It is added in two places: `Cargo.toml` and the
