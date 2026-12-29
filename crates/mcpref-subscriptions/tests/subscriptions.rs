@@ -240,7 +240,7 @@ mod subscriptions {
         // So small that the server is still writing its first message when the change comes.
         let mut client = Client::new(server.build().unwrap(), 16);
         client.listen(1, json!({"toolsListChanged": true})).await;
-        tokio::time::sleep(Duration::from_millis(50)).await;
+        client.output.fill_buf().await.unwrap();
         live.0.report(&Change::Tools);
         client.hears(OPEN, 1).await;
         client.hears(TOOLS, 1).await;
