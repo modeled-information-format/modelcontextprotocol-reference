@@ -448,6 +448,25 @@ mod http {
     }
 
     #[tokio::test]
+    async fn a_client_may_leave_out_the_usual_port() {
+        let mut settings = documents();
+        settings.public_url = Some("https://mcp.example.com:443/mcp".parse().unwrap());
+        settings.allow_no_authorization = true;
+        let server = start(settings, Duration::ZERO).await;
+        for host in ["mcp.example.com", "mcp.example.com:443"] {
+            let lines = format!("Host: {host}\r\nConnection: close");
+            let answer = server
+                .send(&format!("GET /about HTTP/1.1\r\n{lines}\r\n\r\n"))
+                .await;
+            assert_eq!(status(&answer), 200, "{answer}");
+            let answer = server
+                .send(&format!("GET /mcp HTTP/1.1\r\n{lines}\r\n\r\n"))
+                .await;
+            assert_ne!(status(&answer), 403, "{answer}");
+        }
+    }
+
+    #[tokio::test]
     async fn every_path_but_the_health_checks_needs_a_known_host() {
         let mut settings = documents();
         settings.hosts = vec!["inside:8080".parse().unwrap()];
@@ -582,6 +601,7 @@ mod http {
             "mcp.example.com",
             "ftp://mcp.example.com",
             "http://mcp.example.com/mcp",
+            "httpS://mcp.example.com/mcp",
             "https://user@mcp.example.com/mcp",
             "https://mcp.example.com/mcp?a=b",
             "https://mcp.example.com/mcp#a",

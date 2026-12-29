@@ -146,8 +146,14 @@ impl PublicUrl {
         self.at_root(&format!("{METADATA}{path}"))
     }
 
+    /// The host that clients ask for. Without the usual port, because clients leave that out.
     pub(crate) fn host(&self) -> Option<Host> {
-        self.uri.authority().cloned().map(Host)
+        let whole = self.uri.authority()?;
+        let usual = if self.is_https() { 443 } else { 80 };
+        if whole.port_u16() == Some(usual) {
+            return whole.host().parse().ok();
+        }
+        Some(Host(whole.clone()))
     }
 
     pub(crate) fn is_https(&self) -> bool {
@@ -165,7 +171,8 @@ impl FromStr for PublicUrl {
         // in braces for something to fill in.
         let host = host.filter(|_| !text.contains(['?', '#', '"', '\\', '{', '}']));
         // Clients compare this text, and the schema of a server card knows only the usual way to write it.
-        let host = host.filter(|_| text.starts_with("http"));
+        let usual = text.starts_with("http://") || text.starts_with("https://");
+        let host = host.filter(|_| usual);
         let host = host.ok_or(AddressError::Url)?;
         let text = text.to_owned();
         match uri.scheme_str() {
