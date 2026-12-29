@@ -17,9 +17,10 @@ You need the tools that [CONTRIBUTING.md](../../CONTRIBUTING.md) lists.
    - `DESCRIPTION`, to say when to use the tool and what it returns. A model reads it to choose the tool.
    - `Input`, to the arguments. The comment of each field becomes its description.
      Types inside it have to refuse a misspelled name themselves, so every struct and enum there needs
-     `#[serde(deny_unknown_fields)]`. If the server cannot check a type, it does not start, and the error
-     lists the rules. The comment of `Input` in `mcpref-tools` explains them, with the few mistakes that
-     the server cannot see. The most likely one: write a variant without fields as `All {}`, not `All`.
+     `#[serde(deny_unknown_fields)]`, except a struct that flattens a map to keep any name. If the server
+     cannot check a type, it does not start, and the error lists the rules. The comment of `Input` in
+     `mcpref-tools` explains them, with the few mistakes that the server cannot see. The most likely one
+     is in an enum with a tag: write a variant without fields as `All {}`, not `All`.
    - `sample`, to arguments that give a result. The safety tests use them.
    - `run`, to the work itself. In an error, say what was wrong and what to do next.
    - `OPEN_WORLD`, to `true` if the tool reaches other systems.
