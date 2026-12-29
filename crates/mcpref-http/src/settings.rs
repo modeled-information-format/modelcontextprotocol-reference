@@ -1,7 +1,7 @@
 //! What the operator decides, and which decisions are refused.
 
 use std::io;
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 
 use crate::{Host, Origin, PublicUrl};
 
@@ -60,7 +60,7 @@ impl Settings {
     fn is_open(&self) -> bool {
         let public = self.public_url.as_ref().and_then(PublicUrl::host);
         let mut names = self.hosts.iter().chain(&public);
-        !self.listen.ip().is_loopback() || names.any(|host| !host.is_local())
+        !self.listen.ip().to_canonical().is_loopback() || names.any(|host| !host.is_local())
     }
 
     pub(crate) fn check(&self) -> Result<(), HttpError> {
@@ -83,9 +83,12 @@ impl Settings {
         let public = self.public_url.as_ref().and_then(PublicUrl::host);
         let own = ["localhost", "127.0.0.1", "[::1]"].map(str::to_owned);
         let more = self.hosts.iter().chain(&public).map(ToString::to_string);
-        // Such as 127.0.0.2. The only local address of the other kind is in the list.
+        // Such as 127.0.0.2.
         let ip = self.listen.ip();
-        let here = (ip.is_ipv4() && ip.is_loopback()).then(|| ip.to_string());
+        let here = ip.to_canonical().is_loopback().then(|| match ip {
+            IpAddr::V4(ip) => ip.to_string(),
+            IpAddr::V6(ip) => format!("[{ip}]"),
+        });
         own.into_iter().chain(here).chain(more).collect()
     }
 }
@@ -96,10 +99,15 @@ mod tests {
 
     #[test]
     fn the_server_answers_at_the_local_address_it_was_given() {
-        for (listen, own) in [("127.0.0.2:80", true), ("192.0.2.1:80", false)] {
+        for (listen, host, is_local) in [
+            ("127.0.0.2:80", "127.0.0.2", true),
+            ("[::ffff:127.0.0.1]:80", "[::ffff:127.0.0.1]", true),
+            ("192.0.2.1:80", "192.0.2.1", false),
+        ] {
             let settings = Settings::new(listen.parse().unwrap());
-            let ip = listen.split(':').next().unwrap();
-            assert_eq!(settings.allowed_hosts().iter().any(|one| one == ip), own);
+            assert_eq!(settings.check().is_ok(), is_local, "{listen}");
+            let mut allowed = settings.allowed_hosts().into_iter();
+            assert_eq!(allowed.any(|one| one == host), is_local, "{listen}");
         }
     }
 }
