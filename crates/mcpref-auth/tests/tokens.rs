@@ -439,6 +439,23 @@ mod tokens {
     }
 
     #[tokio::test]
+    async fn an_unknown_key_is_no_fault_of_the_token_while_the_issuer_is_away() {
+        let (issuer, signer, tokens) = start();
+        let claims = issuer.claims();
+        assert!(send(&tokens, &signer.sign(&claims), false).await.is_ok());
+        issuer.remove("/keys");
+        tokio::time::pause();
+        tokio::time::advance(Duration::from_secs(11)).await;
+        let new = Signer::new("two").sign(&claims);
+        // The second request comes in the pause, when the server does not ask.
+        for _ in 0..2 {
+            let refusal = send(&tokens, &new, false).await.unwrap_err();
+            assert_eq!(refusal.status, StatusCode::SERVICE_UNAVAILABLE);
+        }
+        assert!(send(&tokens, &signer.sign(&claims), false).await.is_ok());
+    }
+
+    #[tokio::test]
     async fn an_added_certificate_makes_a_private_issuer_reachable() {
         let signer = Signer::new("one");
         let (issuer, root) = FakeIssuer::start_https(&signer);

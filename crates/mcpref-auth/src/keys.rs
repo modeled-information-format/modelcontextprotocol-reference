@@ -45,11 +45,19 @@ pub struct Keys {
     https: Https,
     known: Arc<RwLock<Option<Arc<Known>>>>,
     /// When the server last looked. Only one request looks at a time, and the others wait for it.
-    looked: Arc<Mutex<Option<Instant>>>,
+    looked: Arc<Mutex<Option<Look>>>,
 }
 
-/// The right to look, with the time of the last look.
-type Turn = OwnedMutexGuard<Option<Instant>>;
+/// The last time that the server asked the issuer.
+#[derive(Debug, Clone, Copy)]
+struct Look {
+    at: Instant,
+    /// Whether the issuer gave its keys.
+    answered: bool,
+}
+
+/// The right to look, with the last look.
+type Turn = OwnedMutexGuard<Option<Look>>;
 
 /// The part of the issuer's metadata that matters here.
 #[derive(Deserialize)]
@@ -91,11 +99,14 @@ impl Keys {
         if let Some(key) = key(FRESH) {
             return Ok(key);
         }
-        self.look(looked).await;
-        if self.known(USABLE).is_none() {
-            return Err(NoKey::Unreachable);
-        }
-        key(USABLE).ok_or(NoKey::Unknown)
+        let answered = self.look(looked).await;
+        // An issuer that is away may have a new key that this server cannot know of.
+        let why = if answered {
+            NoKey::Unknown
+        } else {
+            NoKey::Unreachable
+        };
+        key(USABLE).ok_or(why)
     }
 
     /// The right to look. A request that can go on without it does not wait.
@@ -118,27 +129,31 @@ impl Keys {
 
     /// Asks the issuer for its keys, unless someone just did. The last ones stay if that fails. The work ends
     /// by itself, also when the client leaves, and nobody else looks until then.
-    async fn look(&self, mut looked: Turn) {
-        if looked.is_some_and(|last| last.elapsed() < PAUSE) {
-            return;
+    /// Says whether the issuer answered the last time.
+    async fn look(&self, mut looked: Turn) -> bool {
+        if let Some(last) = looked.filter(|last| last.at.elapsed() < PAUSE) {
+            return last.answered;
         }
         let (https, issuer) = (self.https.clone(), self.issuer.clone());
         let known = Arc::clone(&self.known);
         let work = tokio::task::spawn_blocking(move || {
             let found = fetch(&https, &issuer);
             let since = Instant::now();
-            *looked = Some(since);
+            *looked = Some(Look {
+                at: since,
+                answered: found.is_some(),
+            });
             let Some(keys) = found else {
                 Event::new("keys_unavailable").warn();
-                return;
+                return false;
             };
             let count = u64::try_from(keys.len()).unwrap_or(u64::MAX);
             Event::new("keys_loaded").count(count).info();
             *known.write().unwrap_or_else(PoisonError::into_inner) =
                 Some(Arc::new(Known { keys, since }));
+            true
         });
-        // If it failed, there are no new keys, and that is all that counts here.
-        let _ = work.await;
+        work.await.unwrap_or(false)
     }
 }
 
