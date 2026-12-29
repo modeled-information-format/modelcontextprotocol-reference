@@ -84,6 +84,11 @@ check my-small 'my[-_]small[-_](https|auth|example|content|resources|prompts|ski
 (
     cd "$work/my-small"
     just new tool say_hello
+    # The code in the tutorial has to pass the checks too.
+    just new tool plan_walk
+    # shellcheck disable=SC2016 # The marks around the code are not commands.
+    sed -n '/^```rust$/,/^```$/p' "$work/template/docs/tutorials/first-server.md" | sed -e '/^```/d' -e 's/trails/my_small/g' >crates/my-small-custom/src/plan_walk.rs
+    just fmt
     git add -A
     just check
     just container

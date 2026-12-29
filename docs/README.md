@@ -17,6 +17,12 @@ description: Where to find the plan and the decisions of the MCP server template
 | [Evidence](specs/reference-server/evidence.md) | What shows that each requirement is met |
 | [Tasks](specs/reference-server/tasks.md) | Six phases, each with a gate |
 
+## Tutorial
+
+| Page | Teaches you to |
+|---|---|
+| [Build your first server](tutorials/first-server.md) | Make a server with a tool of your own, and use it |
+
 ## How to
 
 | Page | Helps you to |
@@ -43,6 +49,7 @@ description: Where to find the plan and the decisions of the MCP server template
 
 | Page | Holds |
 |---|---|
+| [Features](reference/features.md) | What each feature adds, and what it needs |
 | [Command line](reference/command-line.md) | Options, defaults, and exit codes |
 | [Errors](reference/errors.md) | Each problem that stops the program, and what to do |
 | [Logs](reference/logs.md) | The fields of the log and the audit log |
