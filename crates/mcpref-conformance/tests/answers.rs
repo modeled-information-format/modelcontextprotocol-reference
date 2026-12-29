@@ -64,7 +64,7 @@ mod answers {
         for resource in items(2, "resources") {
             requests.push(("resources/read", json!({"uri": resource["uri"]})));
         }
-        assert_eq!(requests.len(), 17 + 5 + 2);
+        assert_eq!(requests.len(), 17 + 5 + 4);
         for (request, answer) in requests.iter().zip(ask(&requests).await) {
             let name = request.1["name"].as_str().unwrap_or_default();
             // This client has no Sampling, and that tool is there to say so.

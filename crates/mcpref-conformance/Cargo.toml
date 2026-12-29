@@ -17,9 +17,11 @@ workspace = true
 [dependencies]
 jiff.workspace = true
 mcpref-completion.workspace = true
+mcpref-content.workspace = true
 mcpref-core.workspace = true
 mcpref-http.workspace = true
 mcpref-input.workspace = true
+mcpref-skills.workspace = true
 mcpref-subscriptions.workspace = true
 mcpref-tools.workspace = true
 rmcp.workspace = true

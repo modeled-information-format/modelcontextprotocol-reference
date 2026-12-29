@@ -36,6 +36,7 @@ The rest of the protocol is not there yet.** The
 | The official conformance suite | 33 of the 37 required scenarios pass. The other four need Sampling or Roots, which are left out |
 | Authorization: metadata, tokens, scopes, and its two official extensions | Built |
 | Telemetry: traces and metrics, both off by default | Built |
+| Skills from a mounted content image, off by default | Built |
 | The other extensions | Planned |
 
 ## Create a server

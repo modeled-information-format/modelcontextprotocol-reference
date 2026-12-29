@@ -7,7 +7,7 @@ use rmcp::ErrorData;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CompletionInfo, GetPromptRequestParams,
     GetPromptResponse, JsonObject, Prompt, ReadResourceRequestParams, ReadResourceResponse,
-    Resource, ResourceTemplate, Tool,
+    Resource, ResourceTemplate, Skill, Tool,
 };
 use serde_json::Value;
 
@@ -73,6 +73,22 @@ pub trait ResourceProvider: Send + Sync {
     fn changes(&self) -> Option<Changes> {
         None
     }
+}
+
+/// Offers skills: `skills/list`, `skills/get`, and `resources/directory/read`. A server can have several of
+/// these. A [`ResourceProvider`] serves the files, and is often the same type.
+pub trait SkillProvider: Send + Sync {
+    /// Every skill that a client can find in the list. The server sorts them by URI.
+    fn skills(&self) -> Vec<Skill>;
+
+    /// One skill, listed or not, by the URI of its `SKILL.md`.
+    fn skill(&self, uri: &str) -> Option<Skill> {
+        self.skills().into_iter().find(|skill| skill.uri == uri)
+    }
+
+    /// What a folder in a skill holds, without the content of its folders, or `None` if there is no such
+    /// folder. The server sorts it by URI.
+    fn folder(&self, uri: &str) -> Option<Vec<Resource>>;
 }
 
 /// Offers prompts: `prompts/list` and `prompts/get`. A server can have several of these.

@@ -13,8 +13,10 @@ import { createInterface } from 'node:readline';
 // Read what is new in the suite before you raise it.
 const SUITE = '@modelcontextprotocol/conformance@0.2.0';
 const REVISION = '2026-07-28';
-// How many scenarios this version has for a server. If one does not run, nothing else would say so.
+// How many scenarios the revision names for a server. If one does not run, nothing else would say so.
 const SCENARIOS = 50;
+// The revision does not name these, so each one has to be asked for.
+const MORE = ['sep-2640-skills-directory', 'sep-2640-skills-enumeration', 'sep-2640-skills-manifest'];
 // How long the whole suite may take, in milliseconds. It usually takes a few seconds.
 const LONGEST = 180_000;
 
@@ -65,12 +67,13 @@ function readResults(folder) {
 
 function compare(results) {
   const faults = [];
-  if (results.size !== SCENARIOS) faults.push(`${results.size} scenarios ran, and not ${SCENARIOS}`);
+  const all = SCENARIOS + MORE.length;
+  if (results.size !== all) faults.push(`${results.size} scenarios ran, and not ${all}`);
   for (const [scenario, { status, reasons }] of results) {
     const [want] = EXPECTED[scenario] ?? ['SUCCESS'];
     if (status !== want) faults.push([`${scenario}: ${status}, and not ${want}`, ...reasons].join('\n    '));
   }
-  for (const scenario of Object.keys(EXPECTED)) if (!results.has(scenario)) faults.push(`${scenario} is listed and did not run`);
+  for (const scenario of [...Object.keys(EXPECTED), ...MORE]) if (!results.has(scenario)) faults.push(`${scenario} is listed and did not run`);
   return faults;
 }
 
@@ -94,14 +97,22 @@ await Promise.race([listening, ended]);
 if (!port) stop('the server did not start');
 
 const url = `http://127.0.0.1:${port}/mcp`;
-const args = ['--yes', SUITE, 'server', '--url', url, '--requirements', REVISION, '--output-dir', folder];
+let output = '';
 // `npx` starts more programs. They form a group, so that a suite that hangs can be ended as a whole.
-const suite = spawn('npx', args, { stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+function run(...which) {
+  const args = ['--yes', SUITE, 'server', '--url', url, ...which, '--output-dir', folder];
+  const suite = spawn('npx', args, { stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+  for (const stream of [suite.stdout, suite.stderr]) stream.on('data', (data) => (output += data));
+  return suite;
+}
+const suites = [run('--requirements', REVISION), ...MORE.map((scenario) => run('--scenario', scenario))];
 function endSuite() {
-  try {
-    process.kill(-suite.pid);
-  } catch {
-    // It has already ended.
+  for (const suite of suites) {
+    try {
+      process.kill(-suite.pid);
+    } catch {
+      // It has already ended.
+    }
   }
 }
 let isLate = false;
@@ -117,9 +128,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     process.exit(1);
   });
 }
-let output = '';
-for (const stream of [suite.stdout, suite.stderr]) stream.on('data', (data) => (output += data));
-await once(suite, 'close');
+await Promise.all(suites.map((suite) => once(suite, 'close')));
 clearTimeout(limit);
 server.stdin.end();
 await ended;

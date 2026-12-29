@@ -21,6 +21,8 @@ mod input;
 mod prompts;
 #[cfg(feature = "resources")]
 mod resources;
+#[cfg(feature = "skills")]
+mod skills;
 #[cfg(feature = "stdio")]
 mod stdio;
 #[cfg(feature = "subscriptions")]
@@ -55,6 +57,8 @@ pub(crate) const FEATURES: &[&dyn Feature] = &[
     &resources::Resources,
     #[cfg(feature = "prompts")]
     &prompts::Prompts,
+    #[cfg(feature = "skills")]
+    &skills::Skills,
     #[cfg(feature = "completion")]
     &completion::Completion,
     #[cfg(feature = "input")]
@@ -72,6 +76,8 @@ const KINDS: &[&str] = &[
     "prompts",
     #[cfg(feature = "resources")]
     "resources",
+    #[cfg(feature = "skills")]
+    "skills",
 ];
 
 /// The crates that hold tools.

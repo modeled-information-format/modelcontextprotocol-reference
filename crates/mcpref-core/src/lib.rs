@@ -22,7 +22,8 @@ pub use identity::Identity;
 pub use input::{AskError, InputProvider, Questions, Round, UserInput};
 pub use page::{Page, page};
 pub use provider::{
-    Answer, CompletionProvider, ExtensionProvider, PromptProvider, ResourceProvider, ToolProvider,
+    Answer, CompletionProvider, ExtensionProvider, PromptProvider, ResourceProvider, SkillProvider,
+    ToolProvider,
 };
 pub use server::{Server, ServerBuilder};
 pub use trace::TraceParent;

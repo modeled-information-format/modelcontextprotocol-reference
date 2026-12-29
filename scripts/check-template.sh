@@ -2,7 +2,7 @@
 # Generates projects from this template and runs each one's own checks:
 #   smallest   only standard input and output
 #   small      with tools; then adds a tool, which has to answer from a container
-#   web-only   over HTTP alone, with files to serve
+#   web-only   over HTTP alone, with skills and other files
 #   by-auth    authorization alone, which turns HTTP on
 #   everything all features, with a description full of marks that mean something to a shell or to Rust
 # Also checks that an answer that cannot be used is refused.
@@ -74,11 +74,11 @@ check() {
 }
 
 generate my-smallest "A server" com.example stdio || fail "$(cat "$work/log")"
-check my-smallest 'my[-_]smallest[-_](https?|auth|tools|custom|example|testkit|content|resources|prompts|completion|input|subscriptions|telemetry)' \
-    'feature = "(https?|auth|tools|example|content|resources|prompts|completion|input|subscriptions|telemetry)"' 'mount-content|content\.Dockerfile|ask-the-user|report-changes|serve-over-http|check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
+check my-smallest 'my[-_]smallest[-_](https?|auth|tools|custom|example|testkit|content|resources|prompts|skills|completion|input|subscriptions|telemetry)' \
+    'feature = "(https?|auth|tools|example|content|resources|prompts|skills|completion|input|subscriptions|telemetry)"' 'mount-content|content\.Dockerfile|ask-the-user|report-changes|serve-over-http|check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
 
 generate my-small "A server" org.example.tools-team stdio,http,tools || fail "$(cat "$work/log")"
-check my-small 'my[-_]small[-_](https|auth|example|content|resources|prompts|completion|input|subscriptions|telemetry)' 'feature = "(https|auth|example|content|resources|prompts|completion|input|subscriptions|telemetry)"' 'check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
+check my-small 'my[-_]small[-_](https|auth|example|content|resources|prompts|skills|completion|input|subscriptions|telemetry)' 'feature = "(https|auth|example|content|resources|prompts|skills|completion|input|subscriptions|telemetry)"' 'check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
 (
     cd "$work/my-small"
     just new tool say_hello
@@ -99,7 +99,7 @@ check my-small 'my[-_]small[-_](https|auth|example|content|resources|prompts|com
 )
 
 # No page or script may count on the transport that was not chosen.
-generate web-only "A server" com.example http,resources,prompts || fail "$(cat "$work/log")"
+generate web-only "A server" com.example http,skills,prompts || fail "$(cat "$work/log")"
 check web-only 'web[-_]only[-_]stdio' '(web-only|--) stdio' 'FEATURES=[a-z,]*(stdio|tools)'
 (cd "$work/web-only" && just container)
 

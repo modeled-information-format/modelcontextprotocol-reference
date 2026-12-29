@@ -12,13 +12,15 @@ use rmcp::model::{
     CacheScope, CallToolRequestMethod, CallToolRequestParams, CallToolResponse,
     CompleteRequestMethod, CompleteRequestParams, CompleteResult, ConstString, CustomRequest,
     CustomResult, DiscoverRequestMethod, DiscoverResult, ErrorCode, Extensions,
-    GetPromptRequestMethod, GetPromptRequestParams, GetPromptResponse, Implementation,
-    InitializeRequestParams, InitializeResult, InputResponses, ListPromptsRequestMethod,
-    ListPromptsResult, ListResourceTemplatesRequestMethod, ListResourceTemplatesResult,
-    ListResourcesRequestMethod, ListResourcesResult, ListToolsRequestMethod, ListToolsResult,
-    PaginatedRequestParams, ProtocolVersion, ReadResourceRequestMethod, ReadResourceRequestParams,
-    ReadResourceResponse, Reference, ServerCapabilities, ServerConfig, SubscriptionFilter,
-    SubscriptionsListenRequestMethod, Tool,
+    GetPromptRequestMethod, GetPromptRequestParams, GetPromptResponse, GetSkillRequestMethod,
+    GetSkillRequestParams, GetSkillResult, Implementation, InitializeRequestParams,
+    InitializeResult, InputResponses, ListPromptsRequestMethod, ListPromptsResult,
+    ListResourceTemplatesRequestMethod, ListResourceTemplatesResult, ListResourcesRequestMethod,
+    ListResourcesResult, ListSkillsRequestMethod, ListSkillsResult, ListToolsRequestMethod,
+    ListToolsResult, PaginatedRequestParams, ProtocolVersion, ReadResourceDirectoryRequestMethod,
+    ReadResourceDirectoryRequestParams, ReadResourceDirectoryResult, ReadResourceRequestMethod,
+    ReadResourceRequestParams, ReadResourceResponse, Reference, SKILLS_EXTENSION_ID,
+    ServerCapabilities, ServerConfig, SubscriptionFilter, SubscriptionsListenRequestMethod, Tool,
 };
 use rmcp::service::{RequestContext, RoleServer, SubscriptionContext};
 use serde_json::{Value, json};
@@ -27,7 +29,7 @@ use tokio_util::sync::CancellationToken;
 use crate::log::{Event, Outcome};
 use crate::{
     BuildError, CallContext, Caller, Changes, CompletionProvider, ExtensionProvider, Identity,
-    InputProvider, PROTOCOL_VERSION, Page, PromptProvider, ResourceProvider, Round,
+    InputProvider, PROTOCOL_VERSION, Page, PromptProvider, ResourceProvider, Round, SkillProvider,
     SubscriptionProvider, ToolProvider, TraceParent, UserInput, page,
 };
 
@@ -66,6 +68,7 @@ pub struct ServerBuilder {
     tools: Option<Arc<dyn ToolProvider>>,
     resources: Vec<Arc<dyn ResourceProvider>>,
     prompts: Vec<Arc<dyn PromptProvider>>,
+    skills: Vec<Arc<dyn SkillProvider>>,
     completion: Option<Arc<dyn CompletionProvider>>,
     input: Option<Arc<dyn InputProvider>>,
     subscriptions: Option<Arc<dyn SubscriptionProvider>>,
@@ -83,6 +86,7 @@ impl ServerBuilder {
             tools: None,
             resources: Vec::new(),
             prompts: Vec::new(),
+            skills: Vec::new(),
             completion: None,
             input: None,
             subscriptions: None,
@@ -118,6 +122,13 @@ impl ServerBuilder {
     #[must_use]
     pub fn prompts(mut self, provider: Arc<dyn PromptProvider>) -> Self {
         self.prompts.push(provider);
+        self
+    }
+
+    /// Adds skills. There can be several providers. The files of each skill need a provider of resources.
+    #[must_use]
+    pub fn skills(mut self, provider: Arc<dyn SkillProvider>) -> Self {
+        self.skills.push(provider);
         self
     }
 
@@ -162,7 +173,12 @@ impl ServerBuilder {
         }
         check_owners(&self.resources)?;
         check_names(&self.prompts)?;
+        check_skills(&self.skills, &self.resources)?;
         let mut declared = BTreeMap::new();
+        if !self.skills.is_empty() {
+            let settings = json!({"directoryRead": true}).as_object().cloned();
+            declared.insert(SKILLS_EXTENSION_ID.to_owned(), settings.unwrap_or_default());
+        }
         let mut methods = BTreeMap::new();
         for provider in self.extensions {
             let identifier = provider.identifier();
@@ -216,6 +232,7 @@ impl ServerBuilder {
                 tools: self.tools,
                 resources: self.resources,
                 prompts: self.prompts,
+                skills: self.skills,
                 completion: self.completion,
                 input: self.input,
                 subscriptions: self.subscriptions,
@@ -261,6 +278,30 @@ fn check_names(providers: &[Arc<dyn PromptProvider>]) -> Result<(), BuildError> 
     Ok(())
 }
 
+/// Each skill has a URI of its own, and a provider that serves its `SKILL.md`.
+fn check_skills(
+    skills: &[Arc<dyn SkillProvider>],
+    resources: &[Arc<dyn ResourceProvider>],
+) -> Result<(), BuildError> {
+    if !skills.is_empty() && resources.is_empty() {
+        return Err(BuildError::SkillsWithoutResources);
+    }
+    let mut seen = BTreeSet::new();
+    for uri in skills
+        .iter()
+        .flat_map(|one| one.skills())
+        .map(|one| one.uri)
+    {
+        if !resources.iter().any(|one| one.owns(&uri)) {
+            return Err(BuildError::SkillNotOwned { uri });
+        }
+        if !seen.insert(uri.clone()) {
+            return Err(BuildError::SkillTwice { uri });
+        }
+    }
+    Ok(())
+}
+
 type Methods = BTreeMap<&'static str, Arc<dyn ExtensionProvider>>;
 
 /// Gives each of an extension's methods to it, unless the method already has an owner.
@@ -284,6 +325,7 @@ struct Parts {
     tools: Option<Arc<dyn ToolProvider>>,
     resources: Vec<Arc<dyn ResourceProvider>>,
     prompts: Vec<Arc<dyn PromptProvider>>,
+    skills: Vec<Arc<dyn SkillProvider>>,
     completion: Option<Arc<dyn CompletionProvider>>,
     input: Option<Arc<dyn InputProvider>>,
     subscriptions: Option<Arc<dyn SubscriptionProvider>>,
@@ -656,6 +698,75 @@ impl ServerHandler for Server {
             all.sort_by(|a, b| a.uri.cmp(&b.uri));
             let page = requested(all, request, |resource| &resource.uri)?;
             let mut result = ListResourcesResult::with_all_items(page.items);
+            result.next_cursor = page.next;
+            Ok(result
+                .with_ttl_ms(FRESH_FOR_MS)
+                .with_cache_scope(CacheScope::Private))
+        })
+        .await
+    }
+
+    async fn list_skills(
+        &self,
+        request: Option<PaginatedRequestParams>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<ListSkillsResult, ErrorData> {
+        let providers = &self.0.skills;
+        if providers.is_empty() {
+            return self.missing::<ListSkillsRequestMethod, _>(context).await;
+        }
+        self.answer(ListSkillsRequestMethod::VALUE, context, |_| async {
+            let mut all: Vec<_> = providers.iter().flat_map(|one| one.skills()).collect();
+            all.sort_by(|a, b| a.uri.cmp(&b.uri));
+            let page = requested(all, request, |skill| &skill.uri)?;
+            let mut result = ListSkillsResult::with_all_items(page.items);
+            result.next_cursor = page.next;
+            Ok(result
+                .with_ttl_ms(FRESH_FOR_MS)
+                .with_cache_scope(CacheScope::Private))
+        })
+        .await
+    }
+
+    async fn get_skill(
+        &self,
+        request: GetSkillRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<GetSkillResult, ErrorData> {
+        let providers = &self.0.skills;
+        if providers.is_empty() {
+            return self.missing::<GetSkillRequestMethod, _>(context).await;
+        }
+        self.answer(GetSkillRequestMethod::VALUE, context, |_| async {
+            let found = providers.iter().find_map(|one| one.skill(&request.uri));
+            let skill = found.ok_or_else(|| {
+                ErrorData::invalid_params("no such skill", Some(json!({"uri": request.uri})))
+            })?;
+            Ok(GetSkillResult::new(skill)
+                .with_ttl_ms(FRESH_FOR_MS)
+                .with_cache_scope(CacheScope::Private))
+        })
+        .await
+    }
+
+    async fn read_resource_directory(
+        &self,
+        request: ReadResourceDirectoryRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<ReadResourceDirectoryResult, ErrorData> {
+        type Method = ReadResourceDirectoryRequestMethod;
+        let providers = &self.0.skills;
+        if providers.is_empty() {
+            return self.missing::<Method, _>(context).await;
+        }
+        self.answer(Method::VALUE, context, |_| async {
+            let found = providers.iter().find_map(|one| one.folder(&request.uri));
+            let mut inside = found.ok_or_else(|| {
+                ErrorData::invalid_params("no such folder", Some(json!({"uri": request.uri})))
+            })?;
+            inside.sort_by(|a, b| a.uri.cmp(&b.uri));
+            let page = page(inside, request.cursor.as_deref(), PAGE_SIZE, |one| &one.uri)?;
+            let mut result = ReadResourceDirectoryResult::with_all_items(page.items);
             result.next_cursor = page.next;
             Ok(result
                 .with_ttl_ms(FRESH_FOR_MS)

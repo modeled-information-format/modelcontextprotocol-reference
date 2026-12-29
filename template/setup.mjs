@@ -9,7 +9,7 @@ import { basename, join } from 'node:path';
 const PREFIX = 'mcpref';
 const TRANSPORTS = ['stdio', 'http'];
 // The kinds of content, each with a folder of its own in `content` and a feature of the same name.
-const KINDS = ['prompts', 'resources'];
+const KINDS = ['prompts', 'resources', 'skills'];
 // These belong to the template and not to a project made from it.
 const TEMPLATE_ONLY = [
   'cargo-generate.toml', 'template', 'docs/specs', 'docs/adr', 'docs/how-to/create-a-project.md', '.github/social-preview.png', '.github/social-preview.svg',
@@ -193,6 +193,9 @@ function setUp() {
   const answers = readAnswers();
   checkAnswers(answers, known);
 
+  // The samples include a skill, so the template tests them only with that feature. A project keeps only the
+  // folders that it can serve.
+  edit(`crates/${PREFIX}-server/Cargo.toml`, (text) => text.replace('["content", "skills", "stdio"]', '["content", "stdio"]'));
   // First, because it needs crates that may be removed.
   remove(`crates/${PREFIX}-conformance`);
   const on = removeFeatures(answers.features, known);
