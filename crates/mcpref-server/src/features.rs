@@ -40,7 +40,9 @@ pub(crate) const TRANSPORTS: &[&dyn Transport] = &[
 
 /// What the server offers.
 pub(crate) const FEATURES: &[&dyn Feature] = &[
+    // only: telemetry
     // Before the others, so that it counts what they report.
+    // end: telemetry
     #[cfg(feature = "telemetry")]
     &telemetry::Telemetry,
     #[cfg(feature = "https")]
