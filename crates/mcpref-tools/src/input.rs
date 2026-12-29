@@ -1,5 +1,7 @@
 //! Turns the arguments of a call into the tool's own input type.
 
+use std::collections::HashSet;
+
 use rmcp::model::JsonObject;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -15,12 +17,20 @@ use crate::ToolError;
 /// needs nothing. **Every struct and enum inside it needs `#[serde(deny_unknown_fields)]`**, because only
 /// the type can tell which names it ignores. The server does not start without it, and names the type.
 ///
-/// A type from a library, such as `Duration`, cannot have the attribute. Use a plain field, such as a
-/// number of seconds, or give the field a schema of your own with `#[schemars(with = "...")]`.
+/// It does not start with these either, and says what to do instead:
 ///
-/// Four things that the server cannot see in the schema:
+/// - A choice without a tag (`#[serde(untagged)]`) that has names in it, because `serde` does not say
+///   which name is wrong.
+/// - A type inside the input that flattens an enum, or a type that only wraps another.
+///
+/// A type from a library, such as `Duration`, cannot have the attribute. Use a plain field, such as a
+/// number of seconds. If the type refuses unknown names itself, as `Duration` does, you can also give the
+/// field a schema of your own with `#[schemars(with = "...")]`. The server trusts that schema.
+///
+/// Five things that the server cannot see in the schema:
 ///
 /// - A variant without fields in an enum with a tag, such as `All`, ignores other names. Write `All {}`.
+/// - A choice without a tag between one struct and nothing looks like an `Option`. Use an `Option`.
 /// - A flattened struct that flattens another one makes `serde` refuse valid calls. Flatten only once.
 /// - `#[serde(flatten)]` on an `Option` takes a wrong value as no value. Flatten only a plain struct.
 /// - `#[serde(alias)]` gives a name that clients cannot see.
@@ -68,35 +78,52 @@ fn find_fault(input: &JsonObject) -> Option<String> {
 }
 
 /// `schemars` writes `additionalProperties` for a type that refuses other names, and for one that keeps
-/// them. It writes `unevaluatedProperties` only for a type that flattens an enum.
+/// them. It writes `unevaluatedProperties` where it cannot list the names that a type flattens.
 fn fault(name: &str, schema: &JsonObject, input: &JsonObject) -> Option<String> {
-    let target = schema.get("$ref").and_then(Value::as_str);
-    if target == Some("#") && !input.contains_key("additionalProperties") {
+    let points_to_input = schema.get("$ref").is_some_and(|target| target == "#");
+    if points_to_input && !input.contains_key("additionalProperties") {
         return Some(advise("the input, which holds itself,"));
     }
     if schema.contains_key("unevaluatedProperties") {
         return Some(format!(
-            "{name} flattens an enum, which `serde` cannot check; put the enum in a field of its own"
+            "{name} flattens an enum, or a type that wraps another, and `serde` cannot check that; put it \
+             in a field of its own"
         ));
     }
     let forms = schema.get("anyOf").and_then(Value::as_array);
     let forms = forms.into_iter().flatten().filter(|form| !is_null(form));
-    let forms: Vec<&Value> = forms.collect();
+    let forms: Vec<&JsonObject> = forms.filter_map(Value::as_object).collect();
     if forms.len() > 1 && forms.iter().any(|form| has_names(form, input)) {
         return Some(format!(
-            "{name} is a choice without a tag, so a wrong name in it cannot be named; add \
-             `#[serde(tag = \"...\")]` to it"
+            "{name} is a choice without a tag, so a wrong name in it cannot be named; remove \
+             `#[serde(untagged)]` from it"
         ));
     }
-    if !is_object(schema) || schema.contains_key("additionalProperties") {
+    if !is_open(schema) {
         return None;
     }
-    // A variant that holds a type points to it, and that type is the one to correct.
-    let inner = target.and_then(|target| target.strip_prefix("#/$defs/"));
-    Some(inner.map_or_else(
-        || advise(name),
-        |inner| advise(&format!("the type '{inner}'")),
+    // Here a variant holds a type without a field for it. Often that type is the one to correct.
+    let Some((inner, target)) = target(schema, input) else {
+        return Some(advise(name));
+    };
+    if is_open(target) {
+        return Some(advise(&format!("the type '{inner}'")));
+    }
+    Some(format!(
+        "{name} has a variant that holds '{inner}' directly, so its names cannot be checked; give it a \
+         field, as in `Variant {{ value: {inner} }}`"
     ))
+}
+
+/// Whether the schema is for an object, and does not say what happens to other names.
+fn is_open(schema: &JsonObject) -> bool {
+    is_object(schema) && !schema.contains_key("additionalProperties")
+}
+
+/// The type that a schema points to, with its name.
+fn target<'a>(schema: &'a JsonObject, input: &'a JsonObject) -> Option<(&'a str, &'a JsonObject)> {
+    let name = schema.get("$ref")?.as_str()?.strip_prefix("#/$defs/")?;
+    Some((name, input.get("$defs")?.get(name)?.as_object()?))
 }
 
 fn advise(name: &str) -> String {
@@ -119,12 +146,20 @@ fn is_object(schema: &JsonObject) -> bool {
     })
 }
 
-/// Whether the schema, or the one that it points to, has fields with names.
-fn has_names(schema: &Value, input: &JsonObject) -> bool {
-    let target = schema.get("$ref").and_then(Value::as_str);
-    let inner = target.and_then(|target| target.strip_prefix("#/$defs/"));
-    let inner = inner.and_then(|name| input.get("$defs")?.get(name));
-    target == Some("#") || inner.unwrap_or(schema).get("properties").is_some()
+/// Whether the schema has fields with names, at any depth.
+fn has_names(schema: &JsonObject, input: &JsonObject) -> bool {
+    let mut schemas = vec![schema];
+    let mut seen = HashSet::new();
+    while let Some(schema) = schemas.pop() {
+        let points_to_input = schema.get("$ref").is_some_and(|target| target == "#");
+        if points_to_input || schema.contains_key("properties") {
+            return true;
+        }
+        let target = target(schema, input).filter(|(name, _)| seen.insert(*name));
+        schemas.extend(target.map(|(_, target)| target));
+        schemas.extend(parts(schema, "").into_iter().map(|(_, part)| part));
+    }
+    false
 }
 
 /// The schemas directly inside this one, each with the name of the type that it belongs to.

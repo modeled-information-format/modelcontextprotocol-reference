@@ -227,6 +227,70 @@ mod arguments {
         Text(String),
     }
 
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    #[serde(untagged)]
+    enum NoTagInside {
+        Shape(Tagged),
+        Text(String),
+    }
+
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    #[serde(untagged)]
+    enum NoTagList {
+        Many(Vec<Size>),
+        Text(String),
+    }
+
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    struct Wrapper(Size);
+
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    #[serde(deny_unknown_fields)]
+    struct FlatWrapper {
+        #[serde(flatten)]
+        size: Wrapper,
+    }
+
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    #[serde(tag = "kind", deny_unknown_fields)]
+    enum HoldsExtra {
+        Has(Extra),
+    }
+
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    #[serde(tag = "kind", deny_unknown_fields)]
+    enum HoldsWrapper {
+        Has(Wrapper),
+    }
+
+    /// `HoldsExtra`, `HoldsWrapper`, and `NoTag` after the advice in their errors.
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    #[serde(tag = "kind", deny_unknown_fields)]
+    enum Corrected {
+        Extra { value: Extra },
+        Wrapper { value: Wrapper },
+        Choice { value: NoLongerUntagged },
+    }
+
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    #[serde(deny_unknown_fields)]
+    enum NoLongerUntagged {
+        Sized(Size),
+        Text(String),
+    }
+
+    #[tokio::test]
+    async fn the_advice_in_the_errors_leads_to_a_type_that_works() {
+        accepts::<Corrected>(json!({"kind": "Extra", "value": {"size": 1, "more": 1}})).await;
+        accepts::<Corrected>(json!({"kind": "Wrapper", "value": {"width": 1}})).await;
+        accepts::<Corrected>(json!({"kind": "Choice", "value": {"Text": "a"}})).await;
+        refuses::<Corrected>(
+            json!({"kind": "Wrapper", "value": {"width": 1, "x": 1}}),
+            "`x`",
+        )
+        .await;
+    }
+
     /// The fields of a type from a library, for its schema.
     #[derive(JsonSchema)]
     #[schemars(deny_unknown_fields)]
@@ -287,6 +351,20 @@ mod arguments {
             ("the type 'Duration' would ignore", refusal::<Duration>()),
             ("the type 'FlatEnum' flattens", refusal::<FlatEnum>()),
             ("the type 'NoTag' is a choice", refusal::<NoTag>()),
+            (
+                "the type 'NoTagInside' is a choice",
+                refusal::<NoTagInside>(),
+            ),
+            ("the type 'NoTagList' is a choice", refusal::<NoTagList>()),
+            ("the type 'FlatWrapper' flattens", refusal::<FlatWrapper>()),
+            (
+                "'HoldsExtra' has a variant that holds 'Extra'",
+                refusal::<HoldsExtra>(),
+            ),
+            (
+                "'HoldsWrapper' has a variant that holds 'Wrapper'",
+                refusal::<HoldsWrapper>(),
+            ),
         ] {
             assert!(refusal.contains(name), "{name}: {refusal}");
         }
