@@ -68,7 +68,7 @@ cargo run -- stdio --content content
 For a server over HTTP:
 
 ```bash
-cargo run -- http --content content
+cargo run --features http -- http --content content
 ```
 <!-- end: http -->
 

@@ -63,7 +63,8 @@ function checkAnswers({ name, description, namespace, features }, known) {
   for (const feature of features) {
     if (!known.has(feature)) throw new Stop(2, `there is no feature '${feature}'`, `choose from: ${[...known.keys()].join(', ')}`);
   }
-  if (!features.some((feature) => TRANSPORTS.includes(feature))) {
+  const on = closure(features, known);
+  if (!TRANSPORTS.some((feature) => on.has(feature))) {
     throw new Stop(2, 'no transport was chosen, so no client could connect', 'add the feature stdio or http');
   }
   const lock = new Set([...read('Cargo.lock').matchAll(/^name = "([^"]+)"/gm)].map((m) => m[1].replaceAll('_', '-')));

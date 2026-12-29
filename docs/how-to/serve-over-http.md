@@ -10,8 +10,8 @@ Streamable HTTP.
 ## Try it on this computer
 
 <!-- only: input -->
-The feature `input` needs a key first. Make one, and add `--state-key-file state.key` to each command on this
-page. Every copy of the server needs the same key:
+The feature `input` needs a key first. Make one, and add `--state-key-file state.key` to each command that
+starts the server. Every copy of the server needs the same key:
 
 ```bash
 (umask 077 && openssl rand -hex 32 > state.key)
@@ -78,6 +78,14 @@ docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
   --publish 127.0.0.1:8080:8080 --stop-timeout 30 \
   mcpref http --listen 0.0.0.0:8080 --allow-no-authorization --allow-plain-http
 ```
+
+<!-- only: input -->
+With the feature `input`, build with `FEATURES=http,input`. The container also needs the key from the first step:
+
+1. On Linux, let the user of the image read it: `sudo chown 65532 state.key`.
+2. Before the name of the image, add `--volume "$PWD/state.key:/state.key:ro"`.
+3. At the end of the command, add `--state-key-file /state.key`.
+<!-- end: input -->
 
 When it is told to stop, the server gives running requests 25 seconds. Docker allows only 10 unless you give
 `--stop-timeout`. Kubernetes allows 30.

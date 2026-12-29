@@ -33,7 +33,7 @@ them:
 |---|---|---|
 | `--listen ADDRESS` | `127.0.0.1:8080` | An IP address of this computer, and a port. Port 0 stands for any free one, which the log names |
 | `--public-url URL` | None | The address that clients use, such as `https://mcp.example.com/mcp`. Its host is allowed. It has to be `https`, except on this computer, and says that a proxy uses HTTPS |
-| `--allow-host HOST` | None | Another host that clients may ask for. Without a port, every port is allowed. `localhost`, `127.0.0.1`, and `[::1]` are always allowed. Repeat it for more |
+| `--allow-host HOST` | None | Another host that clients may ask for. Without a port, every port is allowed. `localhost`, `127.0.0.1`, `[::1]`, and a local address that `--listen` names are always allowed. Repeat it for more |
 | `--allow-origin ORIGIN` | None | A web page that may use the server. Without a port, it is the usual one, 443 or 80. Repeat it for more |
 | `--allow-no-authorization` | Off | Accept that anyone who reaches the server can use it |
 | `--allow-plain-http` | Off | Accept that requests cross the network without encryption |

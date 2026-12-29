@@ -43,6 +43,6 @@ cargo run --features odd-jobs -- stdio
 Or over HTTP:
 
 ```bash
-cargo run --features odd-jobs -- http
+cargo run --features odd-jobs,http -- http
 ```
 <!-- end: http -->

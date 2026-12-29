@@ -83,6 +83,23 @@ impl Settings {
         let public = self.public_url.as_ref().and_then(PublicUrl::host);
         let own = ["localhost", "127.0.0.1", "[::1]"].map(str::to_owned);
         let more = self.hosts.iter().chain(&public).map(ToString::to_string);
-        own.into_iter().chain(more).collect()
+        // Such as 127.0.0.2. The only local address of the other kind is in the list.
+        let ip = self.listen.ip();
+        let here = (ip.is_ipv4() && ip.is_loopback()).then(|| ip.to_string());
+        own.into_iter().chain(here).chain(more).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Settings;
+
+    #[test]
+    fn the_server_answers_at_the_local_address_it_was_given() {
+        for (listen, own) in [("127.0.0.2:80", true), ("192.0.2.1:80", false)] {
+            let settings = Settings::new(listen.parse().unwrap());
+            let ip = listen.split(':').next().unwrap();
+            assert_eq!(settings.allowed_hosts().iter().any(|one| one == ip), own);
+        }
     }
 }
