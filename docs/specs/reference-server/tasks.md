@@ -60,7 +60,8 @@ stops the server with the file named.
 - [ ] 5.2 `mcpref-events`: the push test first, then poll and push (6.4, 6.9)
 - [ ] 5.3 `mcpref-events-webhook` (6.3 to 6.5, 6.7 to 6.9)
 
-**Gate:** each "MUST" for a server in the Events and Server Cards specifications has a passing test.
+**Gate:** each "MUST" for a server in the Events and Server Cards specifications has a passing test, or a
+stated reason why it does not apply.
 
 ## Phase 6: Ready to be public (v1.0.0)
 

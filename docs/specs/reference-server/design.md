@@ -148,7 +148,7 @@ workflow belong in a skill, and the tool that does the work can return a task.
 
 | State | Where |
 |---|---|
-| `requestState` | With the client, signed with a key but not encrypted, so it holds no secrets. Over HTTP the server refuses to start without a long enough key in its settings, so that several copies can share it. Over standard input/output it makes one for each run |
+| `requestState` | With the client, signed with a key but not encrypted, so it holds no secrets. When `input` is on, an HTTP server refuses to start without a long enough key in its settings, so that several copies can share it. Over standard input/output it makes one for each run |
 | Tasks | In memory, through `rmcp`'s `TaskManager`. A restart loses them |
 | Webhook subscriptions | In memory, with a time limit. The server never grants one without expiry |
 
@@ -226,7 +226,9 @@ name and description are used in `server/discover`, so the two always agree. (6.
 
 The card is at `<MCP address>/server-card`, and the AI Catalog is at `/.well-known/ai-catalog.json`. Both
 are public, so they need no token, skip the `Origin` check, and send the CORS and caching headers that
-the specification gives. They hold only the public address, name, version, and description.
+the specification gives. They hold only the public address, name, version, and description. The
+server cannot know its public address, so `server-card` needs it as a setting and refuses to start
+without it.
 
 ## Known gaps in the conformance suite
 
