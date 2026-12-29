@@ -42,6 +42,7 @@ The rest of the protocol is not there yet.** The
 | Server card and AI Catalog, off by default | Built |
 | Events by polling and by streams, off by default | Built |
 | Events by webhook, off by default | Built |
+| Evidence for each requirement and each rule of the specification | [Built](docs/specs/reference-server/evidence.md) |
 
 ## Create a server
 

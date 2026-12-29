@@ -7,6 +7,10 @@ You need stable Rust, Rust 1.95, [`just`](https://just.systems), `cargo-llvm-cov
 
 <!-- only: template -->
 In this template, `just gate` needs `cargo-generate` 0.26 or later as well.
+
+`just evaluate` is not part of a gate. It asks a model the ten questions in `evaluation/questions.xml` through
+[Claude Code](https://code.claude.com/docs), and compares the answers. That needs an account and costs usage. Run it
+when you change what a client reads, such as descriptions, lists, or error messages.
 <!-- end: template -->
 
 Then turn on the Git hooks, once for each clone:

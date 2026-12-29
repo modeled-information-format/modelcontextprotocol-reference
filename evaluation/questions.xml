@@ -1,0 +1,42 @@
+<evaluation>
+  <qa_pair>
+    <question>Which thing in the lending club has cost the most in repairs, all its repairs taken together? Answer with its name as its page gives it.</question>
+    <answer>Pressure washer</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>The club has a rule about retiring a thing whose repairs become too expensive. By that rule, on which day was the first thing retired? Answer as YYYY-MM-DD.</question>
+    <answer>2024-09-05</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>A member took the hedge trimmer home on 6 May 2024 and brought it back on 14 May 2024. What late fee does the member owe? Answer with two decimals and no currency.</question>
+    <answer>6.00</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>A member took the camping stove home on 1 July 2024 and brought it back on 20 July 2024. What late fee does the member owe? Answer with two decimals and no currency.</question>
+    <answer>5.46</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Which shop has the club paid the most for its things? Answer with the total that it paid there, with two decimals and no currency.</question>
+    <answer>740.50</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>The person who led the last meeting of 2024 once repaired something that the club had bought from Skyline Optics. What did the parts cost? Answer with two decimals and no currency.</question>
+    <answer>27.75</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>The club gave one of its things to a school for money. Counting what the club paid for it and for its repairs, how much money did the club lose on it? Answer with two decimals and no currency.</question>
+    <answer>275.00</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>How many days after the club bought its sewing machine was it repaired for the first time? Answer with a number.</question>
+    <answer>418</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>Look at the meeting that the fewest members came to. On which day of the week does the club open since the decision of that meeting? Answer with the English name of the day.</question>
+    <answer>Thursday</answer>
+  </qa_pair>
+  <qa_pair>
+    <question>In May 2024 a member has the tile cutter and the telescope at home. May the member also take the bread maker home, without bringing anything back? Answer True or False.</question>
+    <answer>False</answer>
+  </qa_pair>
+</evaluation>
