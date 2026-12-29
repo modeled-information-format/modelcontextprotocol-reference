@@ -156,11 +156,11 @@ mod calls {
 
     async fn send(
         tools: &Tools,
-        name: &'static str,
+        name: &str,
         arguments: Value,
         context: CallContext,
     ) -> Result<CallToolResult, ErrorData> {
-        let mut request = CallToolRequestParams::new(name);
+        let mut request = CallToolRequestParams::new(name.to_owned());
         request.arguments = arguments.as_object().cloned();
         tools.call(request, context).await.map(|response| {
             let CallToolResponse::Complete(result) = response else {
@@ -308,6 +308,20 @@ mod calls {
         assert_eq!(text, "é".repeat(100), "it may say what was changed");
         let (_, text) = call(&tools, "test_write", json!({"x".repeat(99): 1})).await;
         assert!(!text.contains("xxx"), "{text}");
+        let name = "x".repeat(99);
+        let unknown = send(&tools, &name, json!({}), context()).await;
+        assert!(!unknown.unwrap_err().message.contains("xxx"));
+    }
+
+    #[tokio::test]
+    async fn a_very_low_limit_keeps_the_short_advice() {
+        let limits = Limits {
+            characters: 5,
+            ..Limits::default()
+        };
+        let tools = registry().offer(limits, None).unwrap();
+        let (_, text) = call(&tools, "test_read", json!({"x": 1})).await;
+        assert!(text.starts_with("unknown argument 'x'"), "{text}");
     }
 
     #[tokio::test]

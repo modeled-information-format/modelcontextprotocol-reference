@@ -143,12 +143,14 @@ impl Tools {
     fn shorten(&self, error: ToolError) -> ToolError {
         let length = error.to_string().chars().count();
         let limit = self.limits.characters;
-        if length <= limit {
+        let instead = format!(
+            "the call failed, and the message has {length} characters where the limit is {limit}"
+        );
+        // With a very low limit, the server's own short advice is worth more than this.
+        if length <= limit || length <= instead.len() {
             return error;
         }
-        ToolError::new(format!(
-            "the call failed, and the message has {length} characters where the limit is {limit}"
-        ))
+        ToolError::new(instead)
     }
 
     /// Refuses a result that is too long. A tool that writes has already made its change, so its
@@ -199,8 +201,11 @@ impl ToolProvider for Tools {
     ) -> Answer<'_, CallToolResponse> {
         Box::pin(async move {
             let Some(entry) = self.entries.get(request.name.as_ref()) else {
-                let message = format!("unknown tool: {}", request.name);
-                return Err(ErrorData::invalid_params(message, None));
+                let error = ToolError::new(format!("unknown tool: {}", request.name));
+                return Err(ErrorData::invalid_params(
+                    self.shorten(error).to_string(),
+                    None,
+                ));
             };
             let started = Instant::now();
             let number = context.number;
