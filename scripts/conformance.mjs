@@ -82,8 +82,8 @@ const build = spawnSync('cargo', ['build', '-q', '-p', 'mcpref-conformance'], { 
 if (build.status !== 0) stop('the server cannot be built');
 
 // Once by itself first: several `npx` at the same time could install the suite over each other.
-const ready = spawnSync('npx', ['--yes', '--package', SUITE, 'node', '--version'], { stdio: 'ignore', timeout: LONGEST });
-if (ready.status !== 0) stop('the suite cannot be installed');
+const ready = spawnSync('npx', ['--yes', '--package', SUITE, 'node', '--version'], { stdio: ['ignore', 'ignore', 'inherit'], timeout: LONGEST });
+if (ready.status !== 0) stop(`the suite cannot be installed: ${ready.error?.message ?? 'npm says why above'}`);
 const folder = mkdtempSync(join(tmpdir(), 'conformance-'));
 const server = spawn(join(metadata.target_directory, 'debug', 'mcpref-conformance'), { stdio: ['pipe', 'ignore', 'pipe'] });
 const ended = once(server, 'exit');
