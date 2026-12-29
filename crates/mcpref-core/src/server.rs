@@ -9,18 +9,20 @@ use std::time::Instant;
 use rmcp::ErrorData;
 use rmcp::handler::server::ServerHandler;
 use rmcp::model::{
-    CacheScope, CallToolRequestMethod, CallToolRequestParams, CallToolResponse,
-    CompleteRequestMethod, CompleteRequestParams, CompleteResult, ConstString, CustomRequest,
-    CustomResult, DiscoverRequestMethod, DiscoverResult, ErrorCode, Extensions,
+    CacheScope, CallToolRequestMethod, CallToolRequestParams, CallToolResponse, CancelTaskMethod,
+    CancelTaskParams, CompleteRequestMethod, CompleteRequestParams, CompleteResult, ConstString,
+    CustomRequest, CustomResult, DiscoverRequestMethod, DiscoverResult, ErrorCode, Extensions,
     GetPromptRequestMethod, GetPromptRequestParams, GetPromptResponse, GetSkillRequestMethod,
-    GetSkillRequestParams, GetSkillResult, Implementation, InitializeRequestParams,
-    InitializeResult, InputResponses, ListPromptsRequestMethod, ListPromptsResult,
-    ListResourceTemplatesRequestMethod, ListResourceTemplatesResult, ListResourcesRequestMethod,
-    ListResourcesResult, ListSkillsRequestMethod, ListSkillsResult, ListToolsRequestMethod,
-    ListToolsResult, PaginatedRequestParams, ProtocolVersion, ReadResourceDirectoryRequestMethod,
+    GetSkillRequestParams, GetSkillResult, GetTaskMethod, GetTaskParams, GetTaskResult,
+    Implementation, InitializeRequestParams, InitializeResult, InputResponses, JsonObject,
+    ListPromptsRequestMethod, ListPromptsResult, ListResourceTemplatesRequestMethod,
+    ListResourceTemplatesResult, ListResourcesRequestMethod, ListResourcesResult,
+    ListSkillsRequestMethod, ListSkillsResult, ListToolsRequestMethod, ListToolsResult,
+    PaginatedRequestParams, ProtocolVersion, ReadResourceDirectoryRequestMethod,
     ReadResourceDirectoryRequestParams, ReadResourceDirectoryResult, ReadResourceRequestMethod,
     ReadResourceRequestParams, ReadResourceResponse, Reference, SKILLS_EXTENSION_ID,
-    ServerCapabilities, ServerConfig, SubscriptionFilter, SubscriptionsListenRequestMethod, Tool,
+    ServerCapabilities, ServerConfig, SubscriptionFilter, SubscriptionsListenRequestMethod,
+    TASKS_EXTENSION_ID, Tool, UpdateTaskMethod, UpdateTaskParams,
 };
 use rmcp::service::{RequestContext, RoleServer, SubscriptionContext};
 use serde_json::{Value, json};
@@ -28,9 +30,9 @@ use tokio_util::sync::CancellationToken;
 
 use crate::log::{Event, Outcome};
 use crate::{
-    BuildError, CallContext, Caller, Changes, CompletionProvider, ExtensionProvider, Identity,
-    InputProvider, PROTOCOL_VERSION, Page, PromptProvider, ResourceProvider, Round, SkillProvider,
-    SubscriptionProvider, ToolProvider, TraceParent, UserInput, page,
+    Background, BuildError, CallContext, Caller, Changes, CompletionProvider, ExtensionProvider,
+    Identity, InputProvider, PROTOCOL_VERSION, Page, PromptProvider, ResourceProvider, Round,
+    SkillProvider, SubscriptionProvider, TaskProvider, ToolProvider, TraceParent, UserInput, page,
 };
 
 /// How many items one page of a list holds.
@@ -72,6 +74,7 @@ pub struct ServerBuilder {
     completion: Option<Arc<dyn CompletionProvider>>,
     input: Option<Arc<dyn InputProvider>>,
     subscriptions: Option<Arc<dyn SubscriptionProvider>>,
+    tasks: Option<Arc<dyn TaskProvider>>,
     extensions: Vec<Arc<dyn ExtensionProvider>>,
     error: Option<BuildError>,
 }
@@ -90,6 +93,7 @@ impl ServerBuilder {
             completion: None,
             input: None,
             subscriptions: None,
+            tasks: None,
             extensions: Vec::new(),
             error: None,
         }
@@ -159,6 +163,15 @@ impl ServerBuilder {
         self
     }
 
+    /// Lets the tools answer with a task.
+    #[must_use]
+    pub fn tasks(mut self, provider: Arc<dyn TaskProvider>) -> Self {
+        if self.tasks.replace(provider).is_some() {
+            self.error.get_or_insert(BuildError::TasksTwice);
+        }
+        self
+    }
+
     /// Adds an extension.
     #[must_use]
     pub fn extension(mut self, provider: Arc<dyn ExtensionProvider>) -> Self {
@@ -178,6 +191,12 @@ impl ServerBuilder {
         if !self.skills.is_empty() {
             let settings = json!({"directoryRead": true}).as_object().cloned();
             declared.insert(SKILLS_EXTENSION_ID.to_owned(), settings.unwrap_or_default());
+        }
+        if self.tasks.is_some() {
+            if self.tools.is_none() {
+                return Err(BuildError::TasksWithoutTools);
+            }
+            declared.insert(TASKS_EXTENSION_ID.to_owned(), JsonObject::new());
         }
         let mut methods = BTreeMap::new();
         for provider in self.extensions {
@@ -215,7 +234,7 @@ impl ServerBuilder {
         }
         let sources = [tools, resources, prompts].concat();
         if self.completion.is_some() {
-            capabilities.completions = Some(rmcp::model::JsonObject::new());
+            capabilities.completions = Some(JsonObject::new());
         }
         if !declared.is_empty() {
             capabilities.extensions = Some(declared.into_iter().collect());
@@ -236,6 +255,7 @@ impl ServerBuilder {
                 completion: self.completion,
                 input: self.input,
                 subscriptions: self.subscriptions,
+                tasks: self.tasks,
                 sources,
                 methods,
                 count: AtomicU64::new(0),
@@ -329,6 +349,7 @@ struct Parts {
     completion: Option<Arc<dyn CompletionProvider>>,
     input: Option<Arc<dyn InputProvider>>,
     subscriptions: Option<Arc<dyn SubscriptionProvider>>,
+    tasks: Option<Arc<dyn TaskProvider>>,
     /// Where the providers report changes. Empty without subscriptions.
     sources: Vec<Changes>,
     methods: Methods,
@@ -542,8 +563,55 @@ impl ServerHandler for Server {
                 json!([request.name, request.arguments])
             ]);
             let (responses, state) = (&mut request.input_responses, &mut request.request_state);
-            let call = self.0.with_input(call, &about, responses, state)?;
+            let mut call = self.0.with_input(call, &about, responses, state)?;
+            call.background = Background::of(self.0.tasks.as_ref(), &call.capabilities);
             provider.call(request, call).await
+        })
+        .await
+    }
+
+    async fn get_task(
+        &self,
+        request: GetTaskParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<GetTaskResult, ErrorData> {
+        let Some(provider) = &self.0.tasks else {
+            return self.missing::<GetTaskMethod, _>(context).await;
+        };
+        self.answer(GetTaskMethod::VALUE, context, |call| async move {
+            let task = provider.get(&request.task_id, &call.caller).await?;
+            Ok(GetTaskResult::new(task))
+        })
+        .await
+    }
+
+    async fn update_task(
+        &self,
+        request: UpdateTaskParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<(), ErrorData> {
+        let Some(provider) = &self.0.tasks else {
+            return self.missing::<UpdateTaskMethod, _>(context).await;
+        };
+        self.answer(UpdateTaskMethod::VALUE, context, |call| async move {
+            let replies = request.input_responses;
+            provider
+                .reply(&request.task_id, &call.caller, replies)
+                .await
+        })
+        .await
+    }
+
+    async fn cancel_task(
+        &self,
+        request: CancelTaskParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<(), ErrorData> {
+        let Some(provider) = &self.0.tasks else {
+            return self.missing::<CancelTaskMethod, _>(context).await;
+        };
+        self.answer(CancelTaskMethod::VALUE, context, |call| async move {
+            provider.cancel(&request.task_id, &call.caller).await
         })
         .await
     }

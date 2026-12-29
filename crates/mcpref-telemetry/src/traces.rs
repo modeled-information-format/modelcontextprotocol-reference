@@ -163,11 +163,8 @@ impl Traces {
             .with_start_time(start)
             .with_attributes(about)
             .start_with_context(&self.tracer, &parent);
-        // A question to the user is no failure.
-        let fine = [Outcome::Ok.as_str(), Outcome::InputRequired.as_str()];
         let outcomes = [event.outcome, called.and_then(|called| called.outcome)];
-        let mut failures = outcomes.into_iter().flatten();
-        if let Some(outcome) = failures.find(|one| !fine.contains(one)) {
+        if let Some(outcome) = failure(outcomes) {
             span.set_attribute(KeyValue::new("error.type", outcome));
             span.set_status(Status::error(outcome));
         }
@@ -209,5 +206,28 @@ impl HttpClient for Client {
         }
         let answer = answer.ok_or("the collector does not answer")?;
         Ok(answer.map(Bytes::from))
+    }
+}
+
+/// The first of these that is a failure. A question to the user is none, and nor is work that goes on.
+fn failure(outcomes: [Option<&'static str>; 2]) -> Option<&'static str> {
+    let fine = [Outcome::Ok, Outcome::InputRequired, Outcome::Task].map(Outcome::as_str);
+    let mut given = outcomes.into_iter().flatten();
+    given.find(|one| !fine.contains(one))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_call_that_goes_on_as_a_task_is_no_failure() {
+        for (called, want) in [
+            ("ok", None),
+            ("task", None),
+            ("timed_out", Some("timed_out")),
+        ] {
+            assert_eq!(failure([Some("ok"), Some(called)]), want);
+        }
     }
 }

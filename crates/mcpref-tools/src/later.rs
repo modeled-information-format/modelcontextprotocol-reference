@@ -1,0 +1,188 @@
+//! Work that a tool leaves for a task.
+
+use std::pin::Pin;
+use std::sync::{Arc, OnceLock};
+use std::time::{Duration, Instant};
+
+use mcpref_core::audit::Change;
+use mcpref_core::log::{Event, Outcome};
+use mcpref_core::{Background, CallContext, Job, JobContext, JobEnd, Progress, TaskControl};
+use rmcp::ErrorData;
+use rmcp::model::{CallToolResult, ContentBlock};
+use tokio_util::sync::CancellationToken;
+
+use crate::registry::{Entry, shown};
+use crate::run::{Guard, Limits, measure, shorten, start, what_next};
+use crate::{Output, ToolError};
+
+/// The result of work, and why it cannot be shown if that is so.
+type Made = Result<CallToolResult, ToolError>;
+type Work = Pin<Box<dyn Future<Output = Result<Made, ToolError>> + Send>>;
+
+const CANCELLED: &str = "the task was cancelled";
+
+/// What a tool's work came to.
+pub enum Ended {
+    /// It is done.
+    Done(CallToolResult),
+    /// It goes on as a task.
+    Later(Later),
+}
+
+/// Work that goes on as a task, after the call has its answer.
+pub struct Later {
+    pub(crate) lifetime: Duration,
+    work: Box<dyn FnOnce(CallContext, Arc<dyn TaskControl>) -> Work + Send>,
+}
+
+impl Later {
+    /// Work that may take as long as `lifetime`. The operator can allow less.
+    pub fn new<O, W, F>(lifetime: Duration, work: W) -> Self
+    where
+        O: Output,
+        W: FnOnce(CallContext, Arc<dyn TaskControl>) -> F + Send + 'static,
+        F: Future<Output = Result<O, ToolError>> + Send + 'static,
+    {
+        Self {
+            lifetime,
+            work: Box::new(|context, control| {
+                let work = work(context, control);
+                Box::pin(async { work.await.map(Output::into_result) })
+            }),
+        }
+    }
+
+    /// Makes the job for the task. If nobody starts it, the change that belongs to it is recorded as refused.
+    pub(crate) fn into_job(
+        self,
+        entry: &Entry,
+        limits: Limits,
+        change: Option<Change>,
+        context: CallContext,
+    ) -> Job {
+        let records = Records {
+            change,
+            is_started: false,
+        };
+        let entry = entry.clone();
+        Job {
+            owner: context.caller.clone(),
+            lifetime: self.lifetime,
+            run: Box::new(move |given| {
+                Box::pin(run(entry, limits, self.work, records, context, given))
+            }),
+        }
+    }
+}
+
+struct Records {
+    change: Option<Change>,
+    is_started: bool,
+}
+
+impl Drop for Records {
+    fn drop(&mut self) {
+        if let Some(change) = self.change.take().filter(|_| !self.is_started) {
+            change.finish(Outcome::Refused);
+        }
+    }
+}
+
+/// Logs how the task ended, also when the server stops before that.
+struct Finished {
+    number: u64,
+    name: &'static str,
+    since: Instant,
+    outcome: Outcome,
+}
+
+impl Drop for Finished {
+    fn drop(&mut self) {
+        Event::new("task_finished")
+            .request(self.number)
+            .subject(self.name)
+            .outcome(self.outcome)
+            .took(self.since.elapsed())
+            .info();
+    }
+}
+
+async fn run(
+    entry: Entry,
+    limits: Limits,
+    work: Box<dyn FnOnce(CallContext, Arc<dyn TaskControl>) -> Work + Send>,
+    mut records: Records,
+    mut context: CallContext,
+    given: JobContext,
+) -> JobEnd {
+    records.is_started = true;
+    let mut finished = Finished {
+        number: context.number,
+        name: entry.name,
+        since: Instant::now(),
+        outcome: Outcome::Aborted,
+    };
+    let control = given.control;
+    let cancelled = CancellationToken::new();
+    // The call has its answer, so what belongs to it has no use any more.
+    context.cancelled = cancelled.clone();
+    context.progress = Progress::default();
+    context.background = Background::default();
+    let stopped = Arc::new(OnceLock::new());
+    let guard = Guard::new(records.change.take(), Arc::clone(&stopped), given.place);
+    let with = Arc::clone(&control);
+    let mut thread = start(
+        move || work(context, with),
+        guard,
+        stopped,
+        |result, guard| {
+            guard.ended = Some(result.as_ref().map_or(Outcome::Error, |_| Outcome::Ok));
+        },
+    );
+    let (outcome, message) = tokio::select! {
+        biased;
+        ended = &mut thread.handle => match ended {
+            Ok(Ok(made)) => {
+                let made = made.or_else(|error| shown(entry.writes, error));
+                let made = made.and_then(|result| {
+                    measure(&entry, limits, result, control.was_answered())
+                });
+                finished.outcome = made.as_ref().map_or(Outcome::Error, |_| Outcome::Ok);
+                return JobEnd::Done(made.unwrap_or_else(|error| failure(&shorten(limits, error))));
+            },
+            // Work that waited for the user ends with an error when the task is cancelled.
+            Ok(Err(_)) if is_cancelled(&*control).await => (Outcome::Cancelled, CANCELLED),
+            Ok(Err(error)) => {
+                finished.outcome = Outcome::Error;
+                // The message of a tool that writes may say what was already changed.
+                let error = if entry.writes { error } else { shorten(limits, error) };
+                return JobEnd::Done(failure(&error));
+            },
+            Err(_) => (Outcome::Panicked, crate::run::FAULT),
+        },
+        () = control.cancelled() => (Outcome::Cancelled, CANCELLED),
+        () = tokio::time::sleep(given.lifetime) => (Outcome::TimedOut, "the task took too long"),
+    };
+    cancelled.cancel();
+    thread.stop(outcome);
+    finished.outcome = outcome;
+    let message = format!("{message}{}", what_next(&entry, outcome));
+    control.say(message.clone());
+    if outcome == Outcome::Cancelled {
+        return JobEnd::Cancelled;
+    }
+    JobEnd::Failed(ErrorData::internal_error(message, None))
+}
+
+async fn is_cancelled(control: &dyn TaskControl) -> bool {
+    tokio::select! {
+        biased;
+        () = control.cancelled() => true,
+        () = std::future::ready(()) => false,
+    }
+}
+
+/// The result that shows an error to the model.
+pub fn failure(error: &ToolError) -> CallToolResult {
+    CallToolResult::error(vec![ContentBlock::text(error.to_string())])
+}

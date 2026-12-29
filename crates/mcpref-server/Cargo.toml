@@ -71,6 +71,10 @@ name = "stdio"
 required-features = ["stdio"]
 
 [[test]]
+name = "tasks"
+required-features = ["tasks", "stdio"]
+
+[[test]]
 name = "telemetry"
 required-features = ["telemetry", "example", "http", "resources"]
 
@@ -91,6 +95,7 @@ prompts = ["content", "dep:mcpref-prompts"]
 skills = ["resources", "dep:mcpref-skills"]
 completion = ["prompts", "dep:mcpref-completion"]
 input = ["tools", "dep:mcpref-input"]
+tasks = ["tools", "dep:mcpref-tasks"]
 subscriptions = ["resources", "dep:mcpref-subscriptions"]
 # only: content
 # Turned on by each feature that reads files. It serves nothing by itself.
@@ -118,6 +123,7 @@ mcpref-resources = { workspace = true, optional = true }
 mcpref-skills = { workspace = true, optional = true }
 mcpref-stdio = { workspace = true, optional = true }
 mcpref-subscriptions = { workspace = true, optional = true }
+mcpref-tasks = { workspace = true, optional = true }
 mcpref-telemetry = { workspace = true, optional = true }
 mcpref-tools = { workspace = true, optional = true }
 serde.workspace = true

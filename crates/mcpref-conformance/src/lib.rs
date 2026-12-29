@@ -5,6 +5,7 @@
 
 mod prompts;
 mod resources;
+mod tasks;
 mod tools;
 
 use std::error::Error;
@@ -16,6 +17,7 @@ use mcpref_core::{Changes, Identity, Server, ServerBuilder};
 use mcpref_input::SignedInput;
 use mcpref_skills::Skills;
 use mcpref_subscriptions::Subscriptions;
+use mcpref_tasks::MemoryTasks;
 
 /// A picture of one red pixel, and what may be the shortest sound: both in Base64.
 const PICTURE: &str =
@@ -55,6 +57,7 @@ pub fn server() -> Result<Server, Box<dyn Error>> {
         .completion(Arc::new(Completion::default()))
         .input(Arc::new(SignedInput::with_random_key()?))
         .subscriptions(Arc::new(Subscriptions::default()))
+        .tasks(Arc::new(MemoryTasks::default()))
         .build()?;
     Ok(server)
 }

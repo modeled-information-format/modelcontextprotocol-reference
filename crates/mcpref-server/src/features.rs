@@ -27,6 +27,8 @@ mod skills;
 mod stdio;
 #[cfg(feature = "subscriptions")]
 mod subscriptions;
+#[cfg(feature = "tasks")]
+mod tasks;
 #[cfg(feature = "telemetry")]
 mod telemetry;
 #[cfg(feature = "tools")]
@@ -63,6 +65,8 @@ pub(crate) const FEATURES: &[&dyn Feature] = &[
     &completion::Completion,
     #[cfg(feature = "input")]
     &input::Input,
+    #[cfg(feature = "tasks")]
+    &tasks::Tasks,
     #[cfg(feature = "subscriptions")]
     &subscriptions::Subscriptions,
     #[cfg(feature = "auth")]

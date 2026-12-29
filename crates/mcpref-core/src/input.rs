@@ -22,6 +22,12 @@ pub enum AskError {
     /// Nothing in this server can ask.
     #[error("this server cannot ask the user; build it with the feature 'input'")]
     Off,
+    /// The client did not say that it can show such a question.
+    #[error("the client cannot show the question '{key}'")]
+    NotShown {
+        /// The question.
+        key: String,
+    },
     /// Two different questions in one call have the same name.
     #[error("two questions are named '{key}'; give each its own name")]
     KeyTwice {

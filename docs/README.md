@@ -28,6 +28,7 @@ description: Where to find the plan and the decisions of the MCP server template
 | [Watch the server](how-to/watch-the-server.md) | Send traces, and serve metrics |
 | [Mount content](how-to/mount-content.md) | Serve files from an image of their own |
 | [Ask the user](how-to/ask-the-user.md) | Let a tool ask a question before it goes on |
+| [Run long work as a task](how-to/run-long-work.md) | Answer at once, and let the client fetch the result later |
 | [Tell clients what changed](how-to/report-changes.md) | Let clients subscribe to changes |
 | [Add a feature](how-to/add-a-feature.md) | Add a crate that can be turned on and off, such as an extension |
 

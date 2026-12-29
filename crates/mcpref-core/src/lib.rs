@@ -13,6 +13,7 @@ pub mod log;
 mod page;
 mod provider;
 mod server;
+mod task;
 mod trace;
 
 pub use change::{Change, Changes, Listener, SubscriptionProvider};
@@ -26,6 +27,7 @@ pub use provider::{
     ToolProvider,
 };
 pub use server::{Server, ServerBuilder};
+pub use task::{Background, Job, JobContext, JobEnd, StartJob, TaskControl, TaskProvider, Waiting};
 pub use trace::TraceParent;
 
 /// The one protocol revision that the server supports.

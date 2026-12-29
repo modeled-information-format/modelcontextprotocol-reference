@@ -40,5 +40,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
   can be read only on this computer, unless an option accepts more by name.
 - Skills, off by default: each folder in the content folder with a `SKILL.md`, with the size and digest of every file.
   A skill is served whole or not at all, and one with a mistake stops the server with the reason.
+- Tasks, off by default: a tool can answer at once and go on working, and ask the user meanwhile. Each task has a
+  longest time, and ends then even if nobody asks for it. Clients ask for the status; the server sends no
+  notifications of it.
 - The official conformance suite runs in `just check`. A result that is not the listed one fails it.
 - A sample content image that holds only files, and a guide to mount it in Docker and Kubernetes.

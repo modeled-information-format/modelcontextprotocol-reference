@@ -57,6 +57,7 @@ password.
 | `mcpref_requests_total` | `method`, `outcome` | How many requests were answered |
 | `mcpref_request_duration_seconds` | `method` | How long they took |
 | `mcpref_tool_calls_total` | `tool`, `outcome` | How many tool calls were answered |
+| `mcpref_tasks_total` | `tool`, `outcome` | How many tasks ended. Only with the feature `tasks` |
 | `mcpref_tool_call_duration_seconds` | `tool` | How long they took |
 | `mcpref_events_total` | `event`, `subject`, `status` | How often each other event of the log happened, whatever `--log-level` says |
 

@@ -209,6 +209,7 @@ function setUp() {
   if (!on.has('telemetry')) remove('docs/how-to/watch-the-server.md');
   if (!on.has('tools')) remove('docs/how-to/add-a-tool.md');
   if (!on.has('input')) remove('docs/how-to/ask-the-user.md');
+  if (!on.has('tasks')) remove('docs/how-to/run-long-work.md');
   if (!on.has('subscriptions')) remove('docs/how-to/report-changes.md');
   if (!on.has('content')) ['content', 'content.Dockerfile', 'docs/how-to/mount-content.md'].forEach(remove);
   KINDS.filter((kind) => !on.has(kind)).forEach((kind) => remove(`content/${kind}`));

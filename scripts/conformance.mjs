@@ -30,16 +30,7 @@ const EXPECTED = {
   'input-required-result-ignore-extra-params': ['WARNING', 'the answer comes without its question'],
   // Not required for this revision.
   'json-schema-2020-12': ['FAILURE', 'the suite says that it cannot be passed yet'],
-  'tasks-capability-negotiation': ['FAILURE', 'Phase 4'],
-  'tasks-dispatch-and-envelope': ['FAILURE', 'Phase 4'],
-  'tasks-lifecycle': ['FAILURE', 'Phase 4'],
-  'tasks-mrtr-composition': ['FAILURE', 'Phase 4'],
-  'tasks-mrtr-input': ['FAILURE', 'Phase 4'],
-  'tasks-request-headers': ['FAILURE', 'Phase 4'],
-  'tasks-request-state-removal': ['FAILURE', 'Phase 4'],
-  'tasks-required-task-error': ['FAILURE', 'Phase 4'],
   'tasks-status-notifications': ['SKIPPED', 'the suite always skips it'],
-  'tasks-wire-fields': ['FAILURE', 'Phase 4'],
 };
 
 // The worst first. A scenario counts as its worst check.

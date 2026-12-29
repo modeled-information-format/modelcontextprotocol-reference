@@ -23,6 +23,7 @@ mcpref-http.workspace = true
 mcpref-input.workspace = true
 mcpref-skills.workspace = true
 mcpref-subscriptions.workspace = true
+mcpref-tasks.workspace = true
 mcpref-tools.workspace = true
 rmcp.workspace = true
 schemars.workspace = true

@@ -1,0 +1,55 @@
+//! Joins the tasks to the program.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use clap::builder::RangedU64ValueParser;
+use clap::{ArgMatches, Args, Command, FromArgMatches};
+use mcpref_core::ServerBuilder;
+use mcpref_tasks::{Limits, MemoryTasks};
+
+use crate::{Feature, StartError};
+
+/// Lets the tools answer with a task.
+pub struct Tasks;
+
+#[derive(Args)]
+struct TaskOptions {
+    /// How many tasks may run at once, from 1 to 128.
+    #[arg(
+        long,
+        value_name = "NUMBER",
+        default_value_t = Limits::default().tasks,
+        value_parser = RangedU64ValueParser::<usize>::new().range(1..=u64::from(Limits::MOST_TASKS)),
+    )]
+    max_tasks: usize,
+    /// The longest that a task may take, in seconds, whatever its tool allows. At least 1, and at most 604800,
+    /// which is a week.
+    #[arg(
+        long,
+        value_name = "SECONDS",
+        default_value_t = Limits::default().lifetime.as_secs(),
+        value_parser = RangedU64ValueParser::<u64>::new().range(1..=604_800),
+    )]
+    max_task_seconds: u64,
+}
+
+impl Feature for Tasks {
+    fn options(&self, command: Command) -> Command {
+        TaskOptions::augment_args(command)
+    }
+
+    fn add(
+        &self,
+        options: &ArgMatches,
+        builder: ServerBuilder,
+    ) -> Result<ServerBuilder, StartError> {
+        let options = TaskOptions::from_arg_matches(options).map_err(StartError::parts)?;
+        let tasks = MemoryTasks::new(Limits {
+            tasks: options.max_tasks,
+            lifetime: Duration::from_secs(options.max_task_seconds),
+            ..Limits::default()
+        });
+        Ok(builder.tasks(Arc::new(tasks)))
+    }
+}

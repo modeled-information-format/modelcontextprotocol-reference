@@ -45,6 +45,8 @@ pub enum Outcome {
     Cancelled,
     /// It has to ask the user something first.
     InputRequired,
+    /// It goes on as a task.
+    Task,
     /// It was dropped before it ended.
     Aborted,
 }
@@ -60,6 +62,7 @@ impl Outcome {
             Self::TimedOut => "timed_out",
             Self::Cancelled => "cancelled",
             Self::InputRequired => "input_required",
+            Self::Task => "task",
             Self::Aborted => "aborted",
         }
     }

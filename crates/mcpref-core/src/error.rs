@@ -13,6 +13,12 @@ pub enum BuildError {
     /// Two providers were given for questions to the user.
     #[error("the user input was given twice; remove one")]
     InputTwice,
+    /// Two providers run tasks.
+    #[error("two providers run tasks; add one")]
+    TasksTwice,
+    /// Only a tool can start a task.
+    #[error("tasks need tools; add a provider of tools")]
+    TasksWithoutTools,
     /// Two providers were given for subscriptions.
     #[error("the subscriptions were given twice; remove one")]
     SubscriptionsTwice,
