@@ -12,6 +12,9 @@ check: fmt-check rust-checks coverage msrv deny scripts-lint docs-lint
 # These share a build folder, so they take turns
 [private]
 rust-checks: lint doc-test doc-build
+    # only: template
+    node scripts/conformance.mjs
+    # end: template
 
 # Everything, with the slow checks that are not in `check`
 gate: check features container
@@ -35,6 +38,10 @@ container FEATURES="":
 # Add a tool and a feature to a copy of this project, and check the copy
 check-new:
     scripts/check-new.sh
+
+# Run the official conformance suite. Needs Node
+conformance:
+    node scripts/conformance.mjs
 
 # Generate four projects, and run each one's own checks
 template:

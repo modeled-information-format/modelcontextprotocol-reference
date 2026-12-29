@@ -147,6 +147,8 @@ webhooks are on. (3.4, 6.3)
   tokens do not cross a network in clear text by accident. The public address says it: it has to be `https`,
   and the server has no HTTPS of its own. A separate option accepts plain HTTP, for
   example in a local container with no proxy. (4.9)
+- A page that comes from the local address of the server itself is allowed, because no other program can listen
+  there. The conformance suite asks for that. (4.4, D25)
 - `rmcp` checks `Origin` only at the path of the protocol, and not at all when no origins are set. So `mcpref-http`
   checks it itself, at every path. (4.4)
 - Tokens are checked for signature, issuer, audience, expiry, and scope. They are never passed on. (4.6)
@@ -216,6 +218,10 @@ own covers that rule with elicitation. (3.6)
 `-32021`, and `test_logging_tool`, which has to send no log message. Only `mcpref-conformance` has them.
 Neither uses Sampling or Logging, so D3 still holds.
 
+One more required scenario passes with a warning: `input-required-result-ignore-extra-params`. The suite sends
+an answer without the signed state that came with the question. This server then asks again, because it cannot
+know which question the user saw. (3.6)
+
 The project therefore says "2026-07-28, without the deprecated features", never "fully
 conformant". The suite has no Events or Server Cards scenarios, so this project tests those itself.
 
@@ -245,7 +251,8 @@ that a small project does not have.
 
 - Unit tests in each crate; behavior tests against the real program over both transports.
 - The official conformance suite, at a pinned version, in the template's own `just check`. It needs
-  Node.
+  Node. `scripts/conformance.mjs` lists each scenario that does not pass, with its result and the reason. It
+  fails for any other result, also for one that is better than listed. (8.3)
 - `just features` builds and tests no features, each alone, and all.
 - `just check-new` adds a tool and a feature to a copy of the project, and runs the copy's checks.
 - `just template` generates four projects (smallest, small, HTTP alone, everything), each with a hyphen in its
@@ -320,3 +327,4 @@ result. The status says that it came from a local run.
 | D22 | The `cargo-generate` hook runs one script and passes answers in files (ADR-008) | Derived from 1.2 and 1.4 while building 1.6: a hook cannot read a file. Owner agreed, 2026-12-28 |
 | D23 | Every type inside a tool's input carries `deny_unknown_fields`, except a struct that keeps any name in a map. No choice is `untagged`. Both are checked at the start | Derived from 3.9 in the Phase 1 review: three checks from outside the type each refused valid calls or missed wrong names. Three exceptions to 3.9, because the schema looks the same: a variant without fields, written `All` and not `All {}`, ignores other names; an untagged choice between one struct and nothing refuses a wrong name without naming it; and a flattened `Option` takes a wrong name deeper inside as no value |
 | D24 | A server at a local address counts as open to others when it accepts a public address or a host that is not this computer | Derived from 4.5 and 4.9 while building 3.1: a proxy on the same computer would otherwise open it with no decision |
+| D25 | The origin of the local address that the server listens on is allowed, with exactly that address and port | Derived from 4.4 and 8.2 while building 3.2 |

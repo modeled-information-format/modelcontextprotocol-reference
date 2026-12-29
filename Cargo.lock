@@ -548,6 +548,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcpref-conformance"
+version = "0.1.0"
+dependencies = [
+ "jiff",
+ "mcpref-completion",
+ "mcpref-core",
+ "mcpref-http",
+ "mcpref-input",
+ "mcpref-stdio",
+ "mcpref-subscriptions",
+ "mcpref-tools",
+ "rmcp",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+ "tracing",
+]
+
+[[package]]
 name = "mcpref-content"
 version = "0.1.0"
 

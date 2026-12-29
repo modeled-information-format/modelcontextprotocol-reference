@@ -321,6 +321,25 @@ mod http {
     }
 
     #[tokio::test]
+    async fn only_a_page_of_the_server_itself_needs_no_permission() {
+        let server = start(local(), Duration::ZERO).await;
+        let own = server.port;
+        for (origin, want) in [
+            (format!("http://127.0.0.1:{own}"), 200),
+            (format!("https://127.0.0.1:{own}"), 403),
+            (format!("http://localhost:{own}"), 403),
+            ("http://127.0.0.1".to_owned(), 403),
+            (format!("http://127.0.0.1:{}", own - 1), 403),
+        ] {
+            let headers = [VERSION, ("Origin", origin.as_str())];
+            let answer = server
+                .call("server/discover", &headers, meta("2026-07-28"))
+                .await;
+            assert_eq!(status(&answer), want, "{origin}: {answer}");
+        }
+    }
+
+    #[tokio::test]
     async fn an_allowed_page_may_read_the_answer() {
         let mut settings = local();
         settings.origins = vec!["https://app.example.com".parse().unwrap()];
