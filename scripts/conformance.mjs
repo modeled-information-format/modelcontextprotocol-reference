@@ -15,6 +15,8 @@ const SUITE = '@modelcontextprotocol/conformance@0.2.0';
 const REVISION = '2026-07-28';
 // How many scenarios this version has for a server. If one does not run, nothing else would say so.
 const SCENARIOS = 50;
+// How long the whole suite may take, in milliseconds. It usually takes a few seconds.
+const LONGEST = 180_000;
 
 // What does not pass, and why. The first four are the known gaps in design.md.
 const EXPECTED = {
@@ -93,10 +95,27 @@ if (!port) stop('the server did not start');
 
 const url = `http://127.0.0.1:${port}/mcp`;
 const args = ['--yes', SUITE, 'server', '--url', url, '--requirements', REVISION, '--output-dir', folder];
-const suite = spawn('npx', args, { stdio: ['ignore', 'pipe', 'pipe'], timeout: 180_000 });
+// `npx` starts more programs. They form a group, so that a suite that hangs can be ended as a whole.
+const suite = spawn('npx', args, { stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+function endSuite() {
+  try {
+    process.kill(-suite.pid);
+  } catch {
+    // It has already ended.
+  }
+}
+const limit = setTimeout(endSuite, LONGEST);
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => {
+    endSuite();
+    server.kill();
+    process.exit(1);
+  });
+}
 let output = '';
 for (const stream of [suite.stdout, suite.stderr]) stream.on('data', (data) => (output += data));
 await once(suite, 'close');
+clearTimeout(limit);
 server.stdin.end();
 await ended;
 
