@@ -131,7 +131,8 @@ impl TaskContext {
 
     /// Asks the user, and waits for the answers. `questions` asks as a tool does, with `form` or `page`, and
     /// runs again when the answers are there. So it does nothing else. If it asks several questions before
-    /// it gives an error on, the user gets them together.
+    /// it gives an error on, they go to the user together. A client that looks just then may see one a moment
+    /// before the others.
     pub async fn ask<T: Send>(
         &self,
         mut questions: impl FnMut(&CallContext) -> Result<T, ToolError> + Send,

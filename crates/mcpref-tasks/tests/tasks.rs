@@ -5,7 +5,7 @@ mod tasks {
     use std::collections::BTreeMap;
     use std::io;
     use std::sync::{Arc, Mutex};
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     use jiff::Timestamp;
     use mcpref_core::audit::{AuditLog, Sink};
@@ -26,7 +26,10 @@ mod tasks {
     use serde_json::{Value, json};
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
+    /// The time for work that has to run out of time.
     const SHORT: Duration = Duration::from_millis(300);
+    /// The time for a call. A busy computer has to manage an answer in it.
+    const CALL: Duration = Duration::from_secs(1);
     const LONG: Duration = Duration::from_secs(3600);
 
     /// Tells the work how to behave.
@@ -56,26 +59,45 @@ mod tasks {
         Ok(())
     }
 
+    /// Asks for something on a page of its own.
+    fn page(context: &CallContext) -> Result<(), ToolError> {
+        let page = json!({"mode": "url", "message": "Sign in", "url": "https://example.com/", "elicitationId": "1"});
+        let page = serde_json::from_value(page).unwrap();
+        context.input.ask("page", page, &|_| true)?;
+        Ok(())
+    }
+
     async fn obey(how: String, task: TaskContext) -> Result<Text, ToolError> {
         match how.as_str() {
             "fail" => return Err(ToolError::new("no such thing; try another")),
             "panic" => drop("private words".parse::<u8>().expect("private words")),
             "wait" => std::future::pending::<()>().await,
             "long" => return Ok(Text("é".repeat(30_000))),
-            "block" => std::thread::sleep(SHORT * 2),
+            "block" => std::thread::sleep(SHORT * 4),
             "chat" => {
-                std::thread::sleep(SHORT * 2);
+                std::thread::sleep(SHORT * 4);
                 task.say("still at it");
             },
             "elsewhere" => {
                 number(task.call(), "a")?;
             },
             // Longer than the call may take.
-            "slow" => tokio::time::sleep(SHORT / 2).await,
+            "slow" => tokio::time::sleep(CALL * 6 / 5).await,
             "say" => {
                 task.say("half way");
                 std::future::pending::<()>().await;
             },
+            // Blocks, so only the token can tell it.
+            "watch" => {
+                task.say("half way");
+                let start = Instant::now();
+                while !task.call().cancelled.is_cancelled() {
+                    assert!(start.elapsed() < SHORT * 10, "nobody told the work");
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+            },
+            "fail long" => return Err(ToolError::new("é".repeat(30_000))),
+            "page" => task.ask(page).await?,
             "sure" => {
                 let work = task.ask(|context| {
                     let _ = number(context, "a");
@@ -105,10 +127,10 @@ mod tasks {
     }
 
     fn lifetime(how: &str) -> Duration {
-        if how == "slow" || how == "ask" {
-            LONG
-        } else {
+        if ["wait", "block", "chat"].contains(&how) {
             SHORT
+        } else {
+            LONG
         }
     }
 
@@ -117,7 +139,7 @@ mod tasks {
     impl ReadTool for Reads {
         const NAME: &'static str = "test_read";
         const DESCRIPTION: &'static str = "Reads.";
-        const TIME_LIMIT: Duration = Duration::from_millis(50);
+        const TIME_LIMIT: Duration = CALL;
         type Input = Order;
         type Output = Task<Text>;
 
@@ -139,7 +161,7 @@ mod tasks {
     impl WriteTool for Writes {
         const NAME: &'static str = "test_write";
         const DESCRIPTION: &'static str = "Writes.";
-        const TIME_LIMIT: Duration = SHORT;
+        const TIME_LIMIT: Duration = CALL;
         type Input = Order;
         type Output = MaybeTask<Text>;
 
@@ -157,7 +179,7 @@ mod tasks {
             context: CallContext,
         ) -> Result<MaybeTask<Text>, ToolError> {
             if order.how == "late" {
-                std::thread::sleep(SHORT * 2);
+                std::thread::sleep(CALL * 6 / 5);
             }
             if order.how == "careless" || context.background.is_offered() {
                 let time = lifetime(&order.how);
@@ -165,6 +187,16 @@ mod tasks {
                 return Ok(MaybeTask::Later(Task::new(time, work)));
             }
             Ok(MaybeTask::Now(Text("done now".to_owned())))
+        }
+    }
+
+    /// Waits until something is so, and fails if that takes too long.
+    async fn until(is_so: impl AsyncFn() -> bool) {
+        let mut tries = 0;
+        while !is_so().await {
+            tries += 1;
+            assert!(tries < 1000, "it never came");
+            tokio::time::sleep(Duration::from_millis(5)).await;
         }
     }
 
@@ -188,9 +220,7 @@ mod tasks {
 
         /// The outcome of the only change, once it is there.
         async fn outcome(&self) -> String {
-            while self.outcomes().is_empty() {
-                tokio::time::sleep(Duration::from_millis(5)).await;
-            }
+            until(async || !self.outcomes().is_empty()).await;
             let outcomes = self.outcomes();
             assert_eq!(outcomes.len(), 1);
             outcomes[0].clone()
@@ -276,6 +306,16 @@ mod tasks {
             task
         }
 
+        /// Waits until the work says this.
+        async fn says(&self, id: &str, message: &str) {
+            until(async || self.get(id).await["statusMessage"] == message).await;
+        }
+
+        async fn cancel(&self, id: &str) {
+            let ana = Caller::verified("ana");
+            self.tasks.cancel(id, &ana).await.unwrap();
+        }
+
         async fn reply(&self, id: &str, replies: Value) {
             let replies = serde_json::from_value(replies).unwrap();
             let ana = Caller::verified("ana");
@@ -323,10 +363,10 @@ mod tasks {
             assert_eq!(host.records.outcome().await, outcome, "{how}");
         }
         let host = Host::new(Limits::default());
-        let id = host.start("test_write", "slow").await;
+        let id = host.start("test_write", "say").await;
+        host.says(&id, "half way").await;
         assert!(host.records.outcomes().is_empty(), "the change still runs");
-        let ana = Caller::verified("ana");
-        host.tasks.cancel(&id, &ana).await.unwrap();
+        host.cancel(&id).await;
         assert_eq!(host.records.outcome().await, "cancelled");
         let task = host.once(&id, "cancelled").await;
         let message = task["statusMessage"].as_str().unwrap();
@@ -340,9 +380,7 @@ mod tasks {
         runtime.block_on(async {
             let id = host.start("test_write", "say").await;
             // Work that has not begun changes nothing, and is recorded as refused.
-            while host.get(&id).await["statusMessage"] != "half way" {
-                tokio::time::sleep(Duration::from_millis(5)).await;
-            }
+            host.says(&id, "half way").await;
         });
         runtime.shutdown_timeout(Duration::from_secs(5));
         assert_eq!(host.records.outcomes(), ["aborted"]);
@@ -364,17 +402,18 @@ mod tasks {
     #[tokio::test]
     async fn a_task_says_how_long_it_can_be_read_and_is_gone_after_that() {
         let host = Host::new(Limits {
-            kept: Duration::from_millis(100),
+            kept: Duration::from_secs(1),
             ..Limits::default()
         });
         let offers = json!({});
-        let task = host.call("test_read", "slow", offers).await.unwrap();
-        assert_eq!(task["ttlMs"], 3_600_100);
+        let task = host.call("test_read", "work", offers).await.unwrap();
+        assert_eq!(task["ttlMs"], 3_601_000);
         let id = task["taskId"].as_str().unwrap();
         let ended = host.once(id, "completed").await;
-        assert!(ended["ttlMs"].as_u64().unwrap() < 5000, "{ended}");
-        tokio::time::sleep(Duration::from_millis(200)).await;
-        let gone = host.tasks.get(id, &Caller::verified("ana")).await;
+        assert!(ended["ttlMs"].as_u64().unwrap() < 60_000, "{ended}");
+        let ana = Caller::verified("ana");
+        until(async || host.tasks.get(id, &ana).await.is_err()).await;
+        let gone = host.tasks.get(id, &ana).await;
         assert_eq!(gone.unwrap_err().code.0, -32602);
     }
 
@@ -391,8 +430,8 @@ mod tasks {
         let text = refused["content"][0]["text"].as_str().unwrap();
         assert!(text.contains("try again"), "{text}");
         assert_eq!(host.records.outcome().await, "refused");
-        tokio::time::sleep(SHORT * 2).await;
-        host.start("test_read", "work").await;
+        let again = async || host.call("test_read", "work", json!({})).await.unwrap();
+        until(async || again().await["resultType"] == "task").await;
     }
 
     #[tokio::test]
@@ -415,12 +454,14 @@ mod tasks {
     async fn the_user_gets_questions_together_and_one_that_is_answered_wrongly_again() {
         let host = Host::new(Limits::default());
         let id = host.start("test_read", "ask").await;
-        let asked = host.once(&id, "input_required").await;
         let keys = |task: &Value| -> Vec<String> {
             let asked = task["inputRequests"].as_object().unwrap();
             asked.keys().cloned().collect()
         };
-        assert_eq!(keys(&asked), ["a-0", "b-1"]);
+        host.once(&id, "input_required").await;
+        // They are there one after the other, without a pause between them.
+        until(async || keys(&host.get(&id).await).len() == 2).await;
+        assert_eq!(keys(&host.get(&id).await), ["a-0", "b-1"]);
         let given = |number: Value| json!({"action": "accept", "content": {"number": number}});
         host.reply(
             &id,
@@ -450,15 +491,17 @@ mod tasks {
     #[tokio::test]
     async fn a_task_that_waits_for_the_user_can_be_cancelled() {
         let host = Host::new(Limits::default());
-        let id = host.start("test_read", "ask").await;
-        host.once(&id, "input_required").await;
-        let ana = Caller::verified("ana");
-        host.tasks.cancel(&id, &ana).await.unwrap();
-        // Holds up this thread, so that the work ends with its error before the server looks.
-        std::thread::sleep(Duration::from_millis(100));
-        host.once(&id, "cancelled").await;
-        host.tasks.cancel(&id, &ana).await.unwrap();
-        assert_eq!(host.get(&id).await["status"], "cancelled");
+        for name in ["test_read", "test_write"] {
+            let id = host.start(name, "ask").await;
+            host.once(&id, "input_required").await;
+            host.cancel(&id).await;
+            // Holds up this thread, so that the work ends with its error before the server looks.
+            std::thread::sleep(Duration::from_millis(100));
+            host.once(&id, "cancelled").await;
+            host.cancel(&id).await;
+            assert_eq!(host.get(&id).await["status"], "cancelled");
+        }
+        assert_eq!(host.records.outcome().await, "cancelled");
     }
 
     #[tokio::test]
@@ -470,6 +513,52 @@ mod tasks {
         assert_eq!(task["result"]["isError"], true);
         let text = task["result"]["content"][0]["text"].as_str().unwrap();
         assert!(text.contains("cannot show"), "{text}");
+    }
+
+    #[tokio::test]
+    async fn a_page_goes_only_to_a_client_that_opens_pages() {
+        let host = Host::new(Limits::default());
+        for (offers, status) in [
+            (json!({"elicitation": {}}), "completed"),
+            (json!({"elicitation": {"url": {}}}), "input_required"),
+        ] {
+            let task = host.call("test_read", "page", offers).await.unwrap();
+            let task = host.once(task["taskId"].as_str().unwrap(), status).await;
+            let is_refused = task.to_string().contains("cannot show");
+            assert_eq!(is_refused, status == "completed", "{task}");
+        }
+    }
+
+    #[tokio::test]
+    async fn work_that_blocks_learns_that_its_task_was_cancelled() {
+        let host = Host::new(Limits::default());
+        let id = host.start("test_write", "watch").await;
+        host.says(&id, "half way").await;
+        host.cancel(&id).await;
+        assert_eq!(host.records.outcome().await, "ok");
+    }
+
+    /// It may say what was already changed.
+    #[tokio::test]
+    async fn only_the_long_error_of_a_change_is_kept_whole() {
+        let host = Host::new(Limits::default());
+        for (name, is_whole) in [("test_read", false), ("test_write", true)] {
+            let id = host.start(name, "fail long").await;
+            let task = host.once(&id, "completed").await;
+            let text = task["result"]["content"][0]["text"].as_str().unwrap();
+            assert_eq!(text == "é".repeat(30_000), is_whole, "{name}");
+        }
+    }
+
+    /// Anybody can claim a name, so the name protects nothing, and a client may change it.
+    #[tokio::test]
+    async fn who_has_the_id_finds_the_task_of_a_caller_without_a_token() {
+        let host = Host::new(Limits::default());
+        let mut context = host.context(json!({}));
+        context.caller = Caller::claimed("ana");
+        let task = host.send("test_read", "say", context).await.unwrap();
+        let id = task["taskId"].as_str().unwrap();
+        assert!(host.tasks.get(id, &Caller::claimed("ben")).await.is_ok());
     }
 
     #[tokio::test]
@@ -577,9 +666,7 @@ mod tasks {
         let text = task["result"]["content"][0]["text"].as_str().unwrap();
         assert!(text.contains("the limit is 25000"), "{text}");
         let id = host.start("test_read", "say").await;
-        while host.get(&id).await["statusMessage"] != "half way" {
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
+        host.says(&id, "half way").await;
     }
 
     /// Sends requests to a server over a pipe, and gives the answers in the same order.

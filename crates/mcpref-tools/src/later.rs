@@ -2,6 +2,7 @@
 
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::task::{Context, Waker};
 use std::time::{Duration, Instant};
 
 use mcpref_core::audit::Change;
@@ -144,12 +145,18 @@ async fn run(
     let stopped = Arc::new(OnceLock::new());
     let guard = Guard::new(records.change.take(), Arc::clone(&stopped), given.place);
     let with: Arc<dyn TaskControl> = Arc::clone(&control) as _;
+    let asked = Arc::clone(&control);
     let mut thread = start(
         move || work(context, with),
         guard,
         stopped,
-        |result, guard| {
-            guard.ended = Some(result.as_ref().map_or(Outcome::Error, |_| Outcome::Ok));
+        // The audit log and the task have to say the same.
+        move |result, guard| {
+            guard.ended = Some(match result {
+                Ok(_) => Outcome::Ok,
+                Err(_) if is_cancelled(&*asked) => Outcome::Cancelled,
+                Err(_) => Outcome::Error,
+            });
         },
     );
     let (outcome, message) = tokio::select! {
@@ -164,7 +171,7 @@ async fn run(
                 return JobEnd::Done(made.unwrap_or_else(|error| failure(&shorten(limits, error))));
             },
             // Work that waited for the user ends with an error when the task is cancelled.
-            Ok(Err(_)) if is_cancelled(&*control).await => (Outcome::Cancelled, CANCELLED),
+            Ok(Err(_)) if is_cancelled(&*control) => (Outcome::Cancelled, CANCELLED),
             Ok(Err(error)) => {
                 finished.outcome = Outcome::Error;
                 // The message of a tool that writes may say what was already changed.
@@ -251,12 +258,10 @@ impl Questions for NotHere {
     }
 }
 
-async fn is_cancelled(control: &dyn TaskControl) -> bool {
-    tokio::select! {
-        biased;
-        () = control.cancelled() => true,
-        () = std::future::ready(()) => false,
-    }
+/// Whether the task is cancelled at this moment.
+fn is_cancelled(control: &dyn TaskControl) -> bool {
+    let mut context = Context::from_waker(Waker::noop());
+    control.cancelled().as_mut().poll(&mut context).is_ready()
 }
 
 /// The result that shows an error to the model.

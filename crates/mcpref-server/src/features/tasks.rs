@@ -34,6 +34,16 @@ struct TaskOptions {
     max_task_seconds: u64,
 }
 
+impl TaskOptions {
+    fn limits(&self) -> Limits {
+        Limits {
+            tasks: self.max_tasks,
+            lifetime: Duration::from_secs(self.max_task_seconds),
+            ..Limits::default()
+        }
+    }
+}
+
 impl Feature for Tasks {
     fn options(&self, command: Command) -> Command {
         TaskOptions::augment_args(command)
@@ -45,11 +55,24 @@ impl Feature for Tasks {
         builder: ServerBuilder,
     ) -> Result<ServerBuilder, StartError> {
         let options = TaskOptions::from_arg_matches(options).map_err(StartError::parts)?;
-        let tasks = MemoryTasks::new(Limits {
-            tasks: options.max_tasks,
-            lifetime: Duration::from_secs(options.max_task_seconds),
+        Ok(builder.tasks(Arc::new(MemoryTasks::new(options.limits()))))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_options_are_the_limits() {
+        let line = ["test", "--max-tasks", "3", "--max-task-seconds", "7"];
+        let options = Tasks.options(Command::new("test")).get_matches_from(line);
+        let limits = TaskOptions::from_arg_matches(&options).unwrap().limits();
+        let want = Limits {
+            tasks: 3,
+            lifetime: Duration::from_secs(7),
             ..Limits::default()
-        });
-        Ok(builder.tasks(Arc::new(tasks)))
+        };
+        assert_eq!(limits, want);
     }
 }

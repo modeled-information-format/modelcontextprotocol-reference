@@ -239,21 +239,51 @@ impl TaskControl for Control {
 mod tests {
     use super::*;
 
+    /// Work that never ends, and keeps its place.
+    async fn stay(given: JobContext) -> JobEnd {
+        let _given = given;
+        std::future::pending().await
+    }
+
+    fn job(run: fn(JobContext) -> Waiting<'static, JobEnd>) -> Job {
+        Job {
+            owner: Caller::claimed("test"),
+            lifetime: Duration::from_secs(3600),
+            writes: false,
+            run: Box::new(run),
+        }
+    }
+
     /// `TaskManager` would end a task after five minutes, and drop it five minutes later. That takes too
     /// long to watch, so this looks at the time that it was given.
     #[tokio::test]
     async fn the_manager_has_no_time_limit_of_its_own() {
         let tasks = MemoryTasks::default();
-        let job = Job {
-            owner: Caller::claimed("test"),
-            lifetime: Duration::from_secs(3600),
-            writes: false,
-            run: Box::new(|_| Box::pin(std::future::pending())),
-        };
-        let task = tasks.begin(job).unwrap();
+        let task = tasks.begin(job(|given| Box::pin(stay(given)))).unwrap();
         let shown = lock(&tasks.kept)[&task.task_id]
             .manager
             .get_task(&task.task_id);
         assert_eq!(shown.unwrap().task.ttl_ms, None);
+    }
+
+    /// Ended tasks have no place among those that run, and still use memory.
+    #[tokio::test]
+    async fn the_tasks_that_are_kept_have_a_limit() {
+        let tasks = MemoryTasks::default();
+        let short = || job(|_| Box::pin(std::future::ready(JobEnd::Cancelled)));
+        for number in 0..MOST_KEPT {
+            assert!(tasks.begin(short()).is_some(), "{number}");
+        }
+        assert!(tasks.begin(short()).is_none());
+    }
+
+    #[tokio::test]
+    async fn a_limit_of_no_tasks_still_lets_one_run() {
+        let tasks = MemoryTasks::new(Limits {
+            tasks: 0,
+            ..Limits::default()
+        });
+        assert!(tasks.begin(job(|given| Box::pin(stay(given)))).is_some());
+        assert!(tasks.begin(job(|given| Box::pin(stay(given)))).is_none());
     }
 }

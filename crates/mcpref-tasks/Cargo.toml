@@ -27,3 +27,4 @@ mcpref-testkit.workspace = true
 schemars.workspace = true
 serde.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros"] }
+tracing.workspace = true

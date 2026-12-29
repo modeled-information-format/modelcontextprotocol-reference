@@ -206,9 +206,13 @@ mod guard {
             ("reads", "changes", "changes", 403),
             ("reads", "changes", "=?base64?Y2hhbmdlcw==?=", 403),
             ("reads", "changes", "reads", 400),
+            // No ID in the headers, and one that cannot be read.
+            ("reads", "changes", "", 403),
+            ("reads", "changes", "é", 403),
             ("writes", "changes", "changes", 200),
         ] {
-            let headers = format!("Mcp-Method: tasks/update\r\nMcp-Name: {name}\r\n");
+            let mut headers = format!("Mcp-Method: tasks/update\r\nMcp-Name: {name}\r\n");
+            headers = headers.replace("Mcp-Name: \r\n", "");
             let params = json!({"taskId": id, "inputResponses": {}});
             let (status, answer) = post(port, token, &headers, "tasks/update", params).await;
             assert_eq!(status, want, "{token} {id} {name}: {answer}");
