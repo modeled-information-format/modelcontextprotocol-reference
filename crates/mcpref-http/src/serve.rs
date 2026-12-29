@@ -40,7 +40,7 @@ impl Http {
         let unusable = |source| HttpError::Address { address, source };
         let listener = TcpListener::bind(address).await.map_err(unusable)?;
         let own = listener.local_addr().map_err(unusable)?;
-        if own.ip().is_loopback() {
+        if own.ip().to_canonical().is_loopback() {
             settings.origins.push(Origin::of(own));
         }
         Ok(Self { listener, settings })
