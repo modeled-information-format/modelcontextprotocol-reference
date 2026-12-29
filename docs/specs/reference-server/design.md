@@ -108,6 +108,8 @@ need to know where it came from, so local development uses plain folders. (5.1, 
 └── resources/...               any files, with an optional resources.toml for titles and types
 ```
 
+- A symbolic link, a special file, and a hidden file are refused, and so is anything at the top that is
+  not one of the folders the server can serve. That finds a misspelled folder. (5.3, 5.4)
 - Use an OCI **image** built `FROM scratch`, not a generic artifact, because an image keeps its
   folder structure on the platforms we checked.
 - Skills use `rmcp`'s `SkillCatalog`, which skips a bad skill and gives the reason only as a log
