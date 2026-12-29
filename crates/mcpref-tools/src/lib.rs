@@ -5,6 +5,7 @@
 //! limit, a size limit, and a limit on how many run at once. A tool that writes is off until it is
 //! given an audit log.
 
+mod dropped;
 mod error;
 mod input;
 mod output;

@@ -2,8 +2,9 @@
 
 #[cfg(test)]
 mod arguments {
-    use std::collections::BTreeMap;
+    use std::collections::{BTreeMap, BTreeSet, HashSet};
     use std::marker::PhantomData;
+    use std::net::Ipv6Addr;
 
     use mcpref_core::{CallContext, Caller, ToolProvider};
     use mcpref_tools::{Input, Limits, ReadTool, Registry, Text, ToolError};
@@ -177,19 +178,99 @@ mod arguments {
         accepts::<Tree>(json!({"kind": "Group", "field": {"kind": "Leaf", "text": "a"}})).await;
     }
 
+    #[derive(Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+    struct Filter {
+        limit: Option<u8>,
+    }
+
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    #[serde(tag = "kind")]
+    enum Quiet {
+        Search {
+            #[serde(default, skip_serializing_if = "is_default")]
+            filter: Filter,
+            #[serde(default)]
+            tags: HashSet<String>,
+        },
+    }
+
+    fn is_default(filter: &Filter) -> bool {
+        *filter == Filter::default()
+    }
+
+    /// Has a field with the name of a keyword of JSON Schema.
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    struct Keyword {
+        properties: Vec<String>,
+        shape: Tagged,
+    }
+
     #[tokio::test]
-    async fn a_deep_argument_is_checked_quickly() {
-        let mut tree = json!({"kind": "Leaf", "text": "a"});
-        for _ in 0..55 {
-            tree = json!({"items": [tree]});
-        }
+    async fn a_name_of_another_form_is_refused() {
+        refuses::<Tagged>(json!({"kind": "Round", "size": 1, "width": 1}), "width").await;
+        refuses::<Tagged>(json!({"kind": "Sized", "width": 1, "size": 1}), "size").await;
+    }
+
+    #[tokio::test]
+    async fn a_name_is_found_where_the_type_writes_less_or_in_another_order() {
+        let tags: Vec<String> = (0..20).map(|tag| tag.to_string()).collect();
+        let quiet = json!({"kind": "Search", "filter": {"limt": 5}, "tags": tags});
+        refuses::<Quiet>(quiet, "filter.limt").await;
+        let shape = json!({"kind": "Round", "size": 1, "type": "x"});
+        let keyword = json!({"properties": [], "shape": shape});
+        refuses::<Keyword>(keyword, "shape.type").await;
+    }
+
+    #[tokio::test]
+    async fn values_that_the_type_writes_in_another_way_are_accepted() {
+        accepts::<BTreeMap<Ipv6Addr, u8>>(json!({"0:0:0:0:0:0:0:1": 1})).await;
+        accepts::<BTreeSet<BTreeMap<String, u8>>>(json!([{"b": 1}, {"a": 1}])).await;
+        accepts::<Quiet>(json!({"kind": "Search", "filter": {"limit": null}})).await;
+    }
+
+    #[tokio::test]
+    async fn arguments_that_cannot_be_read_name_the_likely_mistake() {
+        let error = error::<Tagged>(json!({"kind": "Round", "sise": 1})).await;
+        let error = error.unwrap();
+        assert!(error.contains("missing field `size`"), "{error}");
+        assert!(
+            error.ends_with("the schema has no name 'field.sise'"),
+            "{error}"
+        );
+    }
+
+    /// The error for a tree of 55 levels, which has to come quickly.
+    async fn deep(end: Value, level: fn(Value) -> Value) -> Option<String> {
+        let tree = (0..55).fold(end, |tree, _| level(tree));
         let work = tokio::task::spawn_blocking(move || {
             let runtime = tokio::runtime::Builder::new_current_thread()
+                .enable_time()
                 .build()
                 .unwrap();
             runtime.block_on(error::<Tree>(tree))
         });
         let error = tokio::time::timeout(std::time::Duration::from_secs(20), work);
-        assert!(error.await.unwrap().unwrap().unwrap().contains("kind"));
+        error.await.unwrap().unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_deep_argument_is_checked_quickly() {
+        let leaf = json!({"kind": "Leaf", "text": "a"});
+        let odd = json!({"kind": "Leaf", "text": "a", "x": 1});
+        let and = |tree| json!({"kind": "And", "items": [tree]});
+        assert_eq!(deep(leaf.clone(), and).await, None);
+        assert!(deep(odd, and).await.unwrap().contains("items.0.x'"));
+        let error = deep(leaf, |tree| json!({"items": [tree]})).await;
+        assert!(error.unwrap().contains("kind"));
+    }
+
+    #[tokio::test]
+    async fn a_large_argument_is_checked_quickly() {
+        let sizes: Vec<Value> = (0..20_000)
+            .map(|_| json!({"width": 1, "notes": []}))
+            .collect();
+        let started = std::time::Instant::now();
+        accepts::<Vec<Size>>(json!(sizes)).await;
+        assert!(started.elapsed().as_secs() < 20);
     }
 }
