@@ -115,6 +115,7 @@ the reason. It refuses:
 - a mistake in `resources.toml`, such as a file that does not exist.
 <!-- end: resources -->
 
-To start anyway, add `--skip-bad-content`. The log then says how many files of each kind were left out.
+To start anyway, add `--skip-bad-content`. A file that cannot be served is left out, and what
+`resources.toml` says wrongly is not used. The log then says how many problems of each kind there were.
 
 The server holds all of the content in memory. To change it, start a new container.

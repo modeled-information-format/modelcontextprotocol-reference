@@ -50,9 +50,10 @@ impl Resources {
             })
         });
         for file in files {
-            let about = notes.files.remove(&file.path).unwrap_or_default();
+            let mut about = notes.files.remove(&file.path).unwrap_or_default();
             if let Some(fault) = about.fault() {
                 refuse(format!("'{}': {fault}", file.path));
+                about.mime_type = None;
             }
             paths.push(file.path.clone());
             found.add(file, about);

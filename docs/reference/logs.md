@@ -30,7 +30,7 @@ write to the file but not read it. Leave them out when you read the file.
 | Event | When |
 |---|---|
 | `server_started`, `server_stopped` | The program starts to serve, and stops. If a problem stopped it, even before it served, the level and the `outcome` are `error`. The [problem](errors.md) itself is on standard error |
-| `content_skipped` | The server started without some of the content. `count` says how many files were left out |
+| `content_skipped` | The server started without some of the content. `count` says how many problems it passed over |
 | `request_finished` | A request was answered |
 | `request_refused` | An older client sent `initialize` or `ping`, which this version of the protocol does not have |
 | `tool_finished` | A tool call was answered. `refused` means that the tool did not run |

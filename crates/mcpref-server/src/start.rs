@@ -75,6 +75,7 @@ fn server(matches: &ArgMatches) -> Result<Server, StartError> {
         .map_err(StartError::parts)?;
     let mut builder = ServerBuilder::new(identity);
     let mut bad: Option<(PathBuf, Vec<BadFile>)> = None;
+    let mut other = None;
     for part in FEATURES {
         match part.add(matches, builder.clone()) {
             Ok(next) => builder = next,
@@ -82,11 +83,16 @@ fn server(matches: &ArgMatches) -> Result<Server, StartError> {
             Err(StartError::Content { folder, files }) => {
                 bad.get_or_insert((folder, Vec::new())).1.extend(files);
             },
-            Err(error) => return Err(error),
+            Err(error) => {
+                other.get_or_insert(error);
+            },
         }
     }
     if let Some((folder, files)) = bad {
         return Err(StartError::Content { folder, files });
+    }
+    if let Some(error) = other {
+        return Err(error);
     }
     builder.build().map_err(StartError::parts)
 }

@@ -29,6 +29,10 @@ name = "samples"
 required-features = ["example", "stdio"]
 
 [[test]]
+name = "start"
+required-features = ["resources", "tools", "stdio"]
+
+[[test]]
 name = "stdio"
 required-features = ["stdio"]
 
@@ -38,7 +42,9 @@ default = ["stdio", "tools", "resources", "example"]
 stdio = ["dep:mcpref-stdio"]
 tools = ["dep:mcpref-custom", "dep:mcpref-tools"]
 resources = ["content", "dep:mcpref-resources"]
+# only: content
 # Turned on by each feature that reads files. It serves nothing by itself.
+# end: content
 content = ["dep:mcpref-content"]
 example = ["tools", "dep:mcpref-example"]
 

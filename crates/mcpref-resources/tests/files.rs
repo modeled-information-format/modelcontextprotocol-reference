@@ -100,6 +100,16 @@ mod files {
     }
 
     #[test]
+    fn a_type_that_was_refused_is_not_shown() {
+        let notes = b"[files.\"a.md\"]\ntitle = \"A\"\ntype = \"markdown\"";
+        let (resources, refused) = folder(&[("a.md", b"x"), ("resources.toml", notes)]);
+        assert_eq!(refused.len(), 1);
+        let shown = &resources.resources()[0];
+        assert_eq!(shown.mime_type.as_deref(), Some("text/markdown"));
+        assert_eq!(shown.title.as_deref(), Some("A"));
+    }
+
+    #[test]
     fn a_mistake_in_the_notes_is_refused_with_its_place() {
         for (notes, want) in [
             ("[files", "line 1"),
