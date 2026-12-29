@@ -4,8 +4,11 @@ diataxis_type: how-to
 
 # Add a feature
 
-A feature is a crate that you can turn on and off, such as an extension with methods of its own. For a
-tool, see [Add a tool](add-a-tool.md) instead.
+A feature is a crate that you can turn on and off, such as an extension with methods of its own.
+
+<!-- only: tools -->
+For a tool, see [Add a tool](add-a-tool.md) instead.
+<!-- end: tools -->
 
 1. Create the feature:
 
@@ -18,8 +21,9 @@ tool, see [Add a tool](add-a-tool.md) instead.
    `crates/mcpref-server/src/features.rs`.
 2. Edit `crates/mcpref-odd-jobs/src/lib.rs`. Do not change `mcpref-core` or another feature's crate.
 3. If the feature has options for the command line, add them in
-   `crates/mcpref-server/src/features/odd_jobs.rs`. `tools.rs` in the same folder shows how.
-4. If it needs another feature, name that one in `crates/mcpref-server/Cargo.toml`, as `example` does.
+   `crates/mcpref-server/src/features/odd_jobs.rs`, with the `options` function of the `Feature` trait.
+4. If it needs another feature, name that one in its line under `[features]` in
+   `crates/mcpref-server/Cargo.toml`.
 5. Check it with every other feature, and then by itself:
 
    ```bash

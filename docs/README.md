@@ -18,6 +18,7 @@ description: Where to find the plan and the decisions of the MCP server template
 
 | Page | Helps you to |
 |---|---|
+| [Create a project](how-to/create-a-project.md) | Make your own server from this template |
 | [Add a tool](how-to/add-a-tool.md) | Give the server something new to do |
 | [Run the server in a container](how-to/run-in-a-container.md) | Build a minimal image, and connect a client to it |
 | [Add a feature](how-to/add-a-feature.md) | Add a crate that can be turned on and off, such as an extension |
@@ -41,3 +42,4 @@ description: Where to find the plan and the decisions of the MCP server template
 | [ADR-005](adr/ADR-005-private-with-local-checks.md) | Private, with local checks, until it is ready to be public | Accepted |
 | [ADR-006](adr/ADR-006-no-change-without-audit-record.md) | No change is made without an audit record | Accepted |
 | [ADR-007](adr/ADR-007-unwind-on-panic.md) | The release build unwinds on a panic | Accepted |
+| [ADR-008](adr/ADR-008-script-sets-up-a-project.md) | A script sets up a generated project | Accepted |

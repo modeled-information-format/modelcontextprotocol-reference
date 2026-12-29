@@ -12,7 +12,7 @@ The image is built `FROM scratch`: it holds the program and nothing else. You ne
    docker build --tag mcpref .
    ```
 
-   To choose the features, add `--build-arg FEATURES=stdio,tools`.
+   To choose the features, add `--build-arg FEATURES=` and a list, such as `stdio`.
 2. Run it with nothing that it does not need:
 
    ```bash
@@ -39,6 +39,7 @@ The image is built `FROM scratch`: it holds the program and nothing else. You ne
 
 Remove `--network none` if one of your tools reaches another system.
 
+<!-- only: tools -->
 ## Keep an audit log
 
 The file system is read-only, and the program runs as user 65532. Give it a volume that this user may
@@ -52,6 +53,7 @@ docker run --rm --interactive --read-only --cap-drop ALL \
 ```
 
 For real use, mount a folder that belongs to user 65532, with `--volume /path/to/folder:/audit`.
+<!-- end: tools -->
 
 ## Check the image
 

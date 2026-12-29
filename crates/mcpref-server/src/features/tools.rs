@@ -25,17 +25,23 @@ struct ToolOptions {
     #[arg(long)]
     allow_writes: bool,
     /// Add a record of every change to this file. It can hold names of clients.
-    #[arg(long, value_name = "PATH")]
+    #[arg(long, value_name = "PATH", requires = "allow_writes")]
     audit_file: Option<PathBuf>,
-    /// The longest result of a tool that only reads, in characters.
-    #[arg(long, value_name = "NUMBER", default_value_t = Limits::default().characters)]
+    /// The longest result or error of a tool that only reads, and the longest error when a call is
+    /// refused, in characters. At least 1.
+    #[arg(
+        long,
+        value_name = "NUMBER",
+        default_value_t = Limits::default().characters,
+        value_parser = RangedU64ValueParser::<usize>::new().range(1..),
+    )]
     max_result_characters: usize,
-    /// How many tool calls may run at once, at least 1.
+    /// How many tool calls may run at once, from 1 to 256.
     #[arg(
         long,
         value_name = "NUMBER",
         default_value_t = Limits::default().calls,
-        value_parser = RangedU64ValueParser::<usize>::new().range(1..),
+        value_parser = RangedU64ValueParser::<usize>::new().range(1..=u64::from(Limits::MOST_CALLS)),
     )]
     max_calls: usize,
 }

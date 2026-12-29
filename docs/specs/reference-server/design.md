@@ -72,7 +72,7 @@ The core does the safety work, so that the author of a tool writes only what the
 
 | The author writes | The server supplies |
 |---|---|
-| One Rust type for the input | The JSON Schema, and refusal of unknown or invalid arguments (3.9, 10.3) |
+| One Rust type for the input | The JSON Schema, and refusal of unknown or invalid arguments (3.9, 10.3). A type inside the input has to refuse unknown names itself, or keep them all in a map. Otherwise the server does not start (D23) |
 | A description, and one of two traits: `ReadTool` or `WriteTool` | The four annotations, and a build error if either is missing. A tool that writes is marked destructive, and not repeatable, and every tool is marked open to the outside, unless its author says otherwise (10.4) |
 | A lifetime, for a tool that can return a task | A build error if it is missing, and the end of the task on time (6.11) |
 | The audit target, for a tool that writes | The audit records, and a switch that starts off (9.3, 10.5) |
@@ -224,8 +224,10 @@ to add that to `rmcp` or to leave the gap.
 
 `cargo-generate` normally fills in `{{ placeholders }}`, but those would stop the template itself from
 compiling, and would damage prompts and workflows that use the same marks. So `cargo-generate.toml`
-excludes every file from filling in, and a hook script does the work instead: it checks the answers,
-renames the crates, writes the description and namespace, and removes what was not chosen. The template
+excludes every file from filling in, and a script does the work instead: it checks the answers,
+renames the crates, writes the description and namespace, and removes what was not chosen. A hook cannot
+read a file, so it only writes the answers to files and runs the script, which the developer has to
+allow. No answer is ever part of a command, because `cargo-generate` passes commands to a shell. The template
 stays a normal project that `just check` can test. (1.1 to 1.4)
 
 A generated project does not get `mcpref-conformance`. That suite tests the template, and needs features
@@ -309,3 +311,5 @@ result. The status says that it came from a local run.
 | D19 | The plan holds rules; the pull request that builds a part settles its detailed behavior, with tests | Owner, 2026-12-28 |
 | D20 | A proxy supplies HTTPS, not the server | Derived: platforms usually do this already, and the server then has no certificate or private key of its own to manage |
 | D21 | The two authorization extensions share `mcpref-auth`, each with a setting | Derived from 4.8: the server's token checks are the same, and separate crates would be nearly empty |
+| D22 | The `cargo-generate` hook runs one script and passes answers in files (ADR-008) | Derived from 1.2 and 1.4 while building 1.6: a hook cannot read a file. Owner agreed, 2026-12-28 |
+| D23 | Every type inside a tool's input carries `deny_unknown_fields`, except a struct that keeps any name in a map. No choice is `untagged`. Both are checked at the start | Derived from 3.9 in the Phase 1 review: three checks from outside the type each refused valid calls or missed wrong names. Three exceptions to 3.9, because the schema looks the same: a variant without fields, written `All` and not `All {}`, ignores other names; an untagged choice between one struct and nothing refuses a wrong name without naming it; and a flattened `Option` takes a wrong name deeper inside as no value |

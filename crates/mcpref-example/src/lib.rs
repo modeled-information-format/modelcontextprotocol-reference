@@ -1,4 +1,4 @@
-//! Sample tools. Delete this crate when you no longer need them.
+//! Sample tools. When you no longer need them, `docs/how-to/add-a-tool.md` says how to delete this crate.
 //!
 //! `mcpref_list_notes` shows a result in pages. `mcpref_save_note` shows a tool that writes: it is
 //! off until the server is started with `--allow-writes`. The notes are kept in memory only.

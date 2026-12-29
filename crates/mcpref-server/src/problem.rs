@@ -202,9 +202,8 @@ impl From<&StartError> for Problem {
                 "try again, and report it if it happens each time",
             ),
         };
-        let repository = env!("CARGO_PKG_REPOSITORY");
         Self {
-            kind: format!("{repository}/blob/main/docs/reference/errors.md#{slug}"),
+            kind: page(env!("CARGO_PKG_REPOSITORY"), slug),
             title,
             status,
             detail: error.to_string(),
@@ -226,5 +225,16 @@ impl fmt::Display for Problem {
             "Error: {}\n  Fix: {}",
             self.detail, self.suggested_fix.description
         )
+    }
+}
+
+/// The address of a section on the errors page. Without a repository it is relative, which RFC 9457
+/// allows.
+fn page(repository: &str, slug: &str) -> String {
+    let page = format!("docs/reference/errors.md#{slug}");
+    if repository.is_empty() {
+        page
+    } else {
+        format!("{repository}/blob/main/{page}")
     }
 }

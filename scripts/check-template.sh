@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Generates projects from this template and runs each one's own checks:
+#   smallest   only standard input and output
+#   small      with tools; then adds a tool, which has to answer from a container
+#   everything all features, with a description full of marks that mean something to a shell or to Rust
+# Also checks that an answer that cannot be used is refused.
+#
+# usage: scripts/check-template.sh
+# exit:  0 ok, 1 a check failed
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+# Generate from the files that Git knows, not from build output.
+mkdir "$work/template"
+git ls-files -z --cached --others --exclude-standard |
+    while IFS= read -r -d '' file; do [ ! -e "$file" ] || printf '%s\0' "$file"; done |
+    tar --null -T - -cf - | tar -xf - -C "$work/template"
+builds="${CARGO_TARGET_DIR:-$PWD/target}/check-template"
+
+fail() {
+    echo "check-template: $1" >&2
+    exit 1
+}
+
+generate() {
+    cargo generate --path "$work/template" --destination "$work" --silent --allow-commands \
+        --name "$1" -d "description=$2" -d "namespace=$3" -d "features=$4" >"$work/log" 2>&1
+}
+refuse() {
+    local want="$1"
+    shift
+    if generate "$@"; then fail "it made a project from: $*"; fi
+    grep -qF -- "$want" "$work/log" || fail "expected '$want' for: $*, and got: $(cat "$work/log")"
+    # cargo-generate makes the folder before it asks the hook, and leaves it empty.
+    if [ -d "$work/$1" ]; then rmdir "$work/$1" || fail "it left files behind for: $*"; fi
+}
+
+# Every feature is offered, and nothing else is.
+known="$(sed -n '/^\[features\]/,/^$/s/^\([a-z-]*\) = .*/\1/p' crates/mcpref-server/Cargo.toml | grep -vx default | sort | xargs)"
+offered="$(sed -n 's/^choices = \[\(.*\)\]/\1/p' cargo-generate.toml | tr -d '" ' | tr ',' '\n' | sort | xargs)"
+[ "$known" = "$offered" ] || fail "cargo-generate.toml offers '$offered', and the features are '$known'"
+
+refuse "cannot be used for Rust crates" "a-$(printf 'x%.0s' $(seq 1 40))" "A server" com.example stdio
+refuse "name of a library" serde "A server" com.example stdio
+refuse "no transport was chosen" weather "A server" com.example tools
+refuse "" weather "$(printf 'x%.0s' $(seq 1 101))" com.example stdio
+refuse "" weather "" com.example stdio
+refuse "" weather "A server" "not a domain" stdio
+refuse "invisible character" weather "$(printf 'left \342\200\256 right')" com.example stdio
+
+# Runs a project's own checks, and looks for names that should be gone.
+check() {
+    local name="$1"
+    shift
+    cd "$work/$name"
+    # A folder for each, because a coverage report counts every program that it finds.
+    export CARGO_TARGET_DIR="$builds/$name"
+    [ -d .git ] || git init -q
+    git add -A
+    if git grep -nIi mcpref; then fail "$name still has the name of the template"; fi
+    if git grep -nI 'modelcontextprotocol-reference' -- ':!README.md'; then fail "$name still points to the template"; fi
+    if git grep -nIE '(only|end): (template|stdio|tools|example)'; then fail "$name still has a mark"; fi
+    for gone in "$@"; do
+        if git grep -nIE "$gone" -- ':!scripts/features.mjs' ':!scripts/new.mjs'; then fail "$name still refers to $gone"; fi
+    done
+    # Cargo is not to change the lock file: the image is built with it as it is.
+    cargo metadata --locked --format-version 1 >/dev/null
+    just check
+    cd - >/dev/null
+}
+
+generate my-smallest "A server" com.example stdio || fail "$(cat "$work/log")"
+check my-smallest 'my[-_]smallest[-_](tools|custom|example|testkit)' 'feature = "(tools|example)"'
+
+generate my-small "A server" org.example.tools-team stdio,tools || fail "$(cat "$work/log")"
+check my-small 'my[-_]small[-_]example' 'feature = "example"'
+(
+    cd "$work/my-small"
+    just new tool say_hello
+    git add -A
+    just check
+    just container
+    image="check-template-$$"
+    docker build --quiet --tag "$image" . >/dev/null
+    trap 'docker image rm -f "$image" >/dev/null' EXIT
+    meta='"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"check","version":"1"},"io.modelcontextprotocol/clientCapabilities":{}}'
+    call='"name":"my_small_say_hello","arguments":{"text":"hello from the container"}'
+    answer="$(printf '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{%s,%s}}\n' "$call" "$meta" |
+        docker run --rm --interactive --read-only --cap-drop ALL --network none "$image" 2>/dev/null)"
+    case "$answer" in
+        *'"text":"hello from the container"'*'"isError":false'*) echo "ok: a new tool answered from a container" ;;
+        *) fail "the new tool answered: $answer" ;;
+    esac
+)
+
+# None of this may run, and all of it has to come back as it was.
+# shellcheck disable=SC2016
+words='It'"'"'s "quick" \ `id` $(touch pwned) ${HOME} {name} %s <b> *x* #1 é 🦀; touch pwned & | end'
+generate everything-server "$words" com.example "${offered// /,}" || fail "$(cat "$work/log")"
+check everything-server
+[ -z "$(find "$work" -name pwned)" ] || fail "a part of the description ran as a command"
+cd "$work/everything-server"
+shown="$(cargo run --quiet -- --help | head -1)"
+[ "$shown" = "$words" ] || fail "the description became: $shown"
+echo "ok: three projects were generated and passed their own checks"

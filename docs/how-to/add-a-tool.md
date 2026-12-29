@@ -16,8 +16,15 @@ You need the tools that [CONTRIBUTING.md](../../CONTRIBUTING.md) lists.
 2. Open `crates/mcpref-custom/src/get_forecast.rs`. Change:
    - `DESCRIPTION`, to say when to use the tool and what it returns. A model reads it to choose the tool.
    - `Input`, to the arguments. The comment of each field becomes its description.
+     Types inside it have to refuse a misspelled name themselves, so every struct and enum there needs
+     `#[serde(deny_unknown_fields)]`, except a struct that flattens a map to keep any name. If the server
+     cannot check a type, it does not start, and the error lists the rules. The comment of `Input` in
+     `mcpref-tools` explains them, with the few mistakes that the server cannot see. The most likely one
+     is in an enum with a tag: write a variant without fields as `All {}`, not `All`.
    - `sample`, to arguments that give a result. The safety tests use them.
-   - `run`, to the work itself. In an error, say what was wrong and what to do next.
+   - `run`, to the work itself. In an error, say what was wrong and what to do next. Each call has a
+     thread of its own, so the work may block. After the time limit the client gets an answer, but work
+     that blocks goes on until it ends.
    - `OPEN_WORLD`, to `true` if the tool reaches other systems.
 3. Correct the tests at the end of the file.
 4. Run the checks. The safety tests find the new tool by themselves:
@@ -39,4 +46,21 @@ The tool stays off until the server is started with `--allow-writes` and `--audi
 ## If the tool can return a lot
 
 A result of more than 25,000 characters is refused, not shortened. Add a `cursor` to `Input`, and use
-`page_items` or `page_text` from `mcpref-tools`. `mcpref_list_notes` in `crates/mcpref-example` shows how.
+`page_items` or `page_text` from `mcpref-tools`.
+
+<!-- only: example -->
+`mcpref_list_notes` in `crates/mcpref-example` shows how.
+
+## Delete the samples
+
+1. Delete the folder `crates/mcpref-example` and the file `crates/mcpref-server/tests/samples.rs`.
+2. In `Cargo.toml`, delete the member `crates/mcpref-example` and the section
+   `[workspace.dependencies.mcpref-example]`.
+3. In `crates/mcpref-server/Cargo.toml`, delete:
+   - the `[[test]]` section named `samples`
+   - `"example"` from `default`
+   - the line that starts with `example =`
+   - the line that starts with `mcpref-example =`
+4. In `crates/mcpref-server/src/features.rs`, delete `mcpref_example::register,` and the line above it.
+5. Delete this section and the sentence before it. Then run `just fmt` and `just check`.
+<!-- end: example -->

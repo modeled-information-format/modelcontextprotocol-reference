@@ -140,6 +140,21 @@ mod samples {
     }
 
     #[test]
+    fn options_that_could_not_work_are_refused() {
+        let path = file("unused.jsonl");
+        for (option, value) in [
+            ("--max-calls", "0"),
+            ("--max-calls", "257"),
+            ("--max-result-characters", "0"),
+            // Without --allow-writes, nothing would ever be recorded.
+            ("--audit-file", path.to_str().unwrap()),
+        ] {
+            let output = run(&["stdio", option, value], &[]);
+            assert_eq!(output.status.code(), Some(2), "{option} {value}");
+        }
+    }
+
+    #[test]
     fn the_two_logs_cannot_share_a_file() {
         let path = file("shared.jsonl");
         let path = path.to_str().unwrap();

@@ -4,12 +4,15 @@ diataxis_type: reference
 
 # Logs
 
-The server writes two logs. Neither holds arguments, results, or credentials.
+The logs hold no arguments, results, or credentials.
 
 ## The log
 
 One JSON object on each line, on standard error or in the file that `--log-file` names. Events from
 libraries are left out, because some hold whole requests.
+
+The file can hold empty lines: one after a write that failed, and one for each start if the program may
+write to the file but not read it. Leave them out when you read the file.
 
 | Field | Meaning |
 |---|---|
@@ -25,7 +28,7 @@ libraries are left out, because some hold whole requests.
 
 | Event | When |
 |---|---|
-| `server_started`, `server_stopped` | The program starts to serve, and stops |
+| `server_started`, `server_stopped` | The program starts to serve, and stops. If a problem stopped it, even before it served, the level and the `outcome` are `error`. The [problem](errors.md) itself is on standard error |
 | `request_finished` | A request was answered |
 | `request_refused` | An older client sent `initialize` or `ping`, which this version of the protocol does not have |
 | `tool_finished` | A tool call was answered. `refused` means that the tool did not run |
@@ -33,6 +36,7 @@ libraries are left out, because some hold whole requests.
 | `audit_failed` | The second record of a change could not be written |
 | `panic` | Code failed. The fields `file` and `line` say where. Its message is left out |
 
+<!-- only: tools -->
 ## The audit log
 
 Every call to a tool that writes has two records in the file that `--audit-file` names. The first is on
@@ -50,6 +54,10 @@ disk before the change is made. If it cannot be written, the call is refused.
 | `outcome` | `ended` | As in the log |
 
 An `ended` record comes when the work really ends. A tool that cannot be stopped can answer
-`timed_out` first and get its record later. If the program is killed, a change can have no `ended`
-record: treat its outcome as unknown. If the disk fails, a record can appear twice, or a line can hold half
-a record: ignore both.
+`timed_out` first and get its record later. If the program is killed, the disk fails, or a
+tool still blocks a second after the program was told to stop, a `started` record can have no `ended`
+record: treat the outcome as unknown. After a disk failure, a record
+can also appear twice, or a line can hold half a record. Ignore the copy and the half line.
+
+This file can hold empty lines for the same reasons as the log.
+<!-- end: tools -->

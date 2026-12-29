@@ -18,8 +18,8 @@ clients do not support that revision yet, and they cannot use a server built fro
 
 ## Status
 
-This is early work. **You can run a server with sample tools, and there is no template to generate
-from yet.** The
+This is early work. **You can generate a server with tools over standard input and output. The rest of the
+protocol is not there yet.** The
 [tasks](docs/specs/reference-server/tasks.md) show what is planned and what is done.
 
 | Part | State |
@@ -29,10 +29,20 @@ from yet.** The
 | Tools over standard input/output, with safety tests for each tool | Built |
 | Feature switches, and `just new` for a tool or a feature | Built |
 | A `scratch` container for x86-64 and ARM64 | Built |
-| Generating a project | Next |
-| Prompts, resources, network, authorization, and extensions | Planned |
+| Generating a project with only the features you choose | Built |
+| Prompts and resources, with mounted content | Next |
+| Network, authorization, and extensions | Planned |
 
-## Try it
+## Create a server
+
+```bash
+cargo generate --git https://github.com/modeled-information-format/modelcontextprotocol-reference
+```
+
+[Create a project](docs/how-to/create-a-project.md) explains each question. `cargo-generate` cannot bring
+later fixes into a project that it created, so watch the [changelog](CHANGELOG.md).
+
+## Try the template itself
 
 ```bash
 cargo run -- stdio
