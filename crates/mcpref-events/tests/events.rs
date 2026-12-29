@@ -45,6 +45,7 @@ mod events {
 
     #[derive(Serialize, JsonSchema)]
     struct Fell {
+        #[serde(rename(serialize = "town", deserialize = "place"))]
         town: String,
         text: String,
     }
@@ -227,6 +228,9 @@ mod events {
         assert_eq!(shown["title"], "Rain");
         assert_eq!(shown["delivery"], json!(["push", "poll"]));
         assert_eq!(shown["inputSchema"]["required"], json!(["town"]));
+        // As the server writes it, and not as it would read it.
+        let payload = &shown["payloadSchema"]["properties"];
+        assert!(payload["town"].is_object() && payload["text"].is_object());
         let error = client.error("events/list", json!({"cursor": "x"})).await;
         assert_eq!(error["code"], -32602);
     }
@@ -616,6 +620,20 @@ mod events {
     }
 
     #[derive(Deserialize, JsonSchema)]
+    #[schemars(inline)]
+    #[expect(dead_code, reason = "only its schema is read")]
+    struct Inline {
+        town: String,
+    }
+
+    #[derive(Deserialize, JsonSchema)]
+    #[serde(deny_unknown_fields)]
+    #[expect(dead_code, reason = "only its schema is read")]
+    struct HoldsInline {
+        inside: Option<Inline>,
+    }
+
+    #[derive(Deserialize, JsonSchema)]
     #[serde(deny_unknown_fields)]
     #[expect(dead_code, reason = "only its schema is read")]
     struct Routed {
@@ -626,6 +644,7 @@ mod events {
     event!(Plain, "plain", Nothing);
     event!(Open, "open", Loose);
     event!(Deep, "deep", Holds);
+    event!(DeepInline, "deep-inline", HoldsInline);
     event!(Header, "header", Routed);
 
     fn refusal<E: Event>(event: E) -> String {
@@ -642,6 +661,7 @@ mod events {
         assert_eq!(refusal(Plain), "");
         assert!(refusal(Open).contains("deny_unknown_fields"));
         assert!(refusal(Deep).contains("deny_unknown_fields"));
+        assert!(refusal(DeepInline).contains("deny_unknown_fields"));
         assert!(refusal(Header).contains("x-mcp-header"));
         let mut registry = Registry::new();
         let feed = Feed::new(Plain, 1);

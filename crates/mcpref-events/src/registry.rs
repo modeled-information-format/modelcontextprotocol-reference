@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use jiff::Timestamp;
 use mcpref_core::Caller;
 use rmcp::ErrorData;
-use rmcp::handler::server::common::{schema_for_input, schema_for_type};
+use rmcp::handler::server::common::{schema_for_input, schema_for_output};
 use rmcp::model::JsonObject;
 use serde_json::{Value, json};
 
@@ -88,7 +88,7 @@ fn entry<E: Event>(feed: Feed<E>) -> Result<Entry, String> {
         "description": E::DESCRIPTION,
         "delivery": ["push", "poll"],
         "inputSchema": *arguments,
-        "payloadSchema": *schema_for_type::<E::Payload>(),
+        "payloadSchema": *schema_for_output::<E::Payload>(),
     });
     if let Some(title) = E::TITLE {
         shown["title"] = title.into();
@@ -114,7 +114,12 @@ fn check_arguments(schema: &Value) -> Result<(), String> {
     if schema.get("x-mcp-header").is_some() {
         return Err("`x-mcp-header` works only for tools; remove it".to_owned());
     }
-    if schema["type"] == "object" && schema.get("additionalProperties").is_none() {
+    // An optional struct can have the type `["object", "null"]`.
+    let kind = &schema["type"];
+    let kinds = kind
+        .as_array()
+        .map_or_else(|| std::slice::from_ref(kind), Vec::as_slice);
+    if kinds.iter().any(|kind| kind == "object") && schema.get("additionalProperties").is_none() {
         return Err(
             "every struct in them needs `#[serde(deny_unknown_fields)]`, so that a mistake in a filter is refused"
                 .to_owned(),
