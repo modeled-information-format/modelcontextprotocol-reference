@@ -5,6 +5,7 @@ mod calls {
     use std::io;
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Mutex};
+    use std::task::Poll;
     use std::time::Duration;
 
     use jiff::Timestamp;
@@ -51,7 +52,7 @@ mod calls {
             "panic" => drop("private words".parse::<u8>().expect("private words")),
             "wait" => std::future::pending::<()>().await,
             "block" => std::thread::sleep(Duration::from_millis(400)),
-            "late" => std::thread::sleep(Duration::from_millis(110)),
+            "soon" => std::thread::sleep(Duration::from_millis(30)),
             _ => {},
         }
         Ok(Text("é".repeat(order.detail.size.max(1))))
@@ -250,6 +251,24 @@ mod calls {
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn tools_that_block_do_not_hold_up_the_others() {
+        let (tools, _) = tools(Limits::default());
+        let started = std::time::Instant::now();
+        let block = || call(&tools, "test_read", json!({"how": "block"}));
+        let work = async {
+            tokio::time::sleep(Duration::from_millis(30)).await;
+            call(&tools, "test_read", json!({"how": "work"})).await
+        };
+        let (one, two, three, (failed, text)) = tokio::join!(block(), block(), block(), work);
+        assert!(!failed, "{text}");
+        assert!(one.0 && two.0 && three.0);
+        assert!(
+            started.elapsed() < Duration::from_millis(350),
+            "the time limit came late"
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_tool_that_blocks_is_answered_in_time_and_keeps_its_place() {
         let (tools, _) = tools(Limits {
             calls: 1,
@@ -364,11 +383,20 @@ mod calls {
         assert_eq!(records.outcomes(12).await[5], "aborted");
     }
 
+    /// So long that the work and its time limit have both ended when the runtime looks again.
+    fn hold_up_this_thread() -> impl Future<Output = ()> {
+        std::future::poll_fn(|_| {
+            std::thread::sleep(Duration::from_millis(200));
+            Poll::Ready(())
+        })
+    }
+
     #[tokio::test]
     async fn work_that_ended_is_not_reported_as_stopped() {
         let (tools, records) = tools(Limits::default());
         for _ in 0..10 {
-            let (failed, text) = call(&tools, "test_write", json!({"how": "late"})).await;
+            let work = call(&tools, "test_write", json!({"how": "soon"}));
+            let ((failed, text), ()) = tokio::join!(work, hold_up_this_thread());
             assert!(!failed, "{text}");
         }
         assert_eq!(records.outcomes(20).await, ["ok"; 10]);

@@ -13,8 +13,9 @@ use rmcp::ErrorData;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, JsonObject, Tool,
 };
-use tokio::sync::{OwnedSemaphorePermit, Semaphore};
-use tokio::task::JoinHandle;
+use tokio::runtime::Handle;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, oneshot};
+use tokio::task::{JoinHandle, spawn_blocking};
 
 use crate::ToolError;
 use crate::input::names;
@@ -32,9 +33,15 @@ pub struct Limits {
     /// error when a call is refused. An error of under about 70 characters is always kept, because the text
     /// that would replace it is as long.
     pub characters: usize,
-    /// How many calls may run at once.
+    /// How many calls may run at once, up to [`Limits::MOST_CALLS`].
     /// 0 counts as 1, because a server that runs no calls would say for ever that it is busy.
     pub calls: usize,
+}
+
+impl Limits {
+    /// The most calls that can run at once. Each has a thread of its own, and the runtime has 512 of
+    /// those, which the input and output need too.
+    pub const MOST_CALLS: u16 = 256;
 }
 
 impl Default for Limits {
@@ -63,7 +70,7 @@ impl Tools {
             entries: on.map(|entry| (entry.name, entry)).collect(),
             limits,
             places: Arc::new(Semaphore::new(
-                limits.calls.clamp(1, Semaphore::MAX_PERMITS),
+                limits.calls.clamp(1, usize::from(Limits::MOST_CALLS)),
             )),
             audit,
         }
@@ -237,43 +244,49 @@ struct Running {
 }
 
 impl Running {
-    /// Starts the work as a task of its own, so that a time limit works even while the tool blocks.
+    /// Starts the work on a thread of its own, so that a tool that blocks holds up only itself. The
+    /// time limits, the other calls, and the signal to stop need the threads of the runtime.
     fn start(self, context: CallContext) -> Task {
         let Self {
             work,
             mut guard,
             stopped,
         } = self;
-        let handle = tokio::spawn(async move {
-            let result = work(context).await;
-            guard.ended = Some(if result.is_ok() {
-                Outcome::Ok
-            } else {
-                Outcome::Error
+        let (wanted, unwanted) = oneshot::channel::<()>();
+        let runtime = Handle::current();
+        let handle = spawn_blocking(move || {
+            let result = runtime.block_on(async move {
+                tokio::select! {
+                    biased;
+                    _ = unwanted => None,
+                    result = work(context) => Some(result),
+                }
+            });
+            guard.ended = result.as_ref().map(|result| match result {
+                Ok(_) => Outcome::Ok,
+                Err(_) => Outcome::Error,
             });
             drop(guard);
-            result
+            result.unwrap_or_else(|| Err(ToolError::new("the call was stopped")))
         });
-        Task { handle, stopped }
+        Task {
+            handle,
+            stopped,
+            _wanted: wanted,
+        }
     }
 }
 
 struct Task {
     handle: JoinHandle<Result<CallToolResult, ToolError>>,
     stopped: Arc<OnceLock<Outcome>>,
+    /// The work stops when this is dropped, so it does not outlive the request that asked for it.
+    _wanted: oneshot::Sender<()>,
 }
 
 impl Task {
-    fn stop(&self, why: Outcome) {
+    fn stop(self, why: Outcome) {
         let _ = self.stopped.set(why);
-        self.handle.abort();
-    }
-}
-
-impl Drop for Task {
-    /// The work does not outlive the request that asked for it.
-    fn drop(&mut self) {
-        self.handle.abort();
     }
 }
 
