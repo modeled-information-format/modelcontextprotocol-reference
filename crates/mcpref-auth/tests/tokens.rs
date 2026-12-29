@@ -385,6 +385,34 @@ mod tokens {
     }
 
     #[tokio::test]
+    async fn clients_that_hang_up_do_not_make_the_server_ask_again_and_again() {
+        let (issuer, signer, tokens) = start();
+        let claims = issuer.claims();
+        let unknown = Signer::new("unknown").sign(&claims);
+        for _ in 0..5 {
+            let left = send(&tokens, &unknown, false);
+            let _ = tokio::time::timeout(Duration::ZERO, left).await;
+        }
+        assert!(send(&tokens, &signer.sign(&claims), false).await.is_ok());
+        assert_eq!(
+            issuer.asked(),
+            2,
+            "once for the metadata, once for the keys"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_key_of_another_kind_does_not_stand_in_the_way() {
+        let (issuer, signer, tokens) = start();
+        let mut header = signer.header();
+        header.kid = None;
+        let rsa = json!({ "kty": "RSA", "n": "AQAB", "e": "AQAB" });
+        issuer.publish("/keys", json!({ "keys": [rsa, signer.public()] }));
+        let token = signer.sign_as(&header, &issuer.claims());
+        assert!(send(&tokens, &token, false).await.is_ok());
+    }
+
+    #[tokio::test]
     async fn the_last_keys_count_for_a_day_when_the_issuer_is_away() {
         let (issuer, signer, tokens) = start();
         let token = signer.sign(&issuer.claims());

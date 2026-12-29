@@ -4,11 +4,11 @@ use std::sync::{Arc, PoisonError, RwLock};
 use std::time::Duration;
 
 use jsonwebtoken::Algorithm;
-use jsonwebtoken::jwk::{Jwk, PublicKeyUse};
+use jsonwebtoken::jwk::{AlgorithmParameters, EllipticCurve, Jwk, PublicKeyUse};
 use mcpref_core::log::Event;
 use serde::Deserialize;
 use serde_json::Value;
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, OwnedMutexGuard};
 use tokio::time::Instant;
 
 use crate::{Https, Issuer};
@@ -43,10 +43,13 @@ struct Known {
 pub struct Keys {
     pub issuer: Issuer,
     https: Https,
-    known: RwLock<Option<Arc<Known>>>,
+    known: Arc<RwLock<Option<Arc<Known>>>>,
     /// When the server last looked. Only one request looks at a time, and the others wait for it.
-    looked: Mutex<Option<Instant>>,
+    looked: Arc<Mutex<Option<Instant>>>,
 }
+
+/// The right to look, with the time of the last look.
+type Turn = OwnedMutexGuard<Option<Instant>>;
 
 /// The part of the issuer's metadata that matters here.
 #[derive(Deserialize)]
@@ -65,8 +68,8 @@ impl Keys {
         Self {
             issuer,
             https,
-            known: RwLock::default(),
-            looked: Mutex::default(),
+            known: Arc::default(),
+            looked: Arc::default(),
         }
     }
 
@@ -80,24 +83,29 @@ impl Keys {
         if let Some(key) = key(FRESH) {
             return Ok(key);
         }
-        let mut looked = match (key(USABLE), self.looked.try_lock()) {
-            (_, Ok(looked)) => looked,
-            (Some(old), Err(_)) => return Ok(old),
-            (None, Err(_)) => self.looked.lock().await,
+        let old = key(USABLE);
+        let Some(looked) = self.turn(old.is_some()).await else {
+            return old.ok_or(NoKey::Unknown);
         };
         // Another request may have found it while this one waited.
         if let Some(key) = key(FRESH) {
             return Ok(key);
         }
-        if looked.is_none_or(|last| last.elapsed() >= PAUSE) {
-            self.look().await;
-            *looked = Some(Instant::now());
-        }
-        drop(looked);
+        self.look(looked).await;
         if self.known(USABLE).is_none() {
             return Err(NoKey::Unreachable);
         }
         key(USABLE).ok_or(NoKey::Unknown)
+    }
+
+    /// The right to look. A request that can go on without it does not wait.
+    async fn turn(&self, can_go_on: bool) -> Option<Turn> {
+        let looked = Arc::clone(&self.looked);
+        match looked.try_lock_owned() {
+            Ok(turn) => Some(turn),
+            Err(_) if can_go_on => None,
+            Err(_) => Some(Arc::clone(&self.looked).lock_owned().await),
+        }
     }
 
     /// The last keys, unless they are older than this.
@@ -108,19 +116,29 @@ impl Keys {
             .filter(|known| known.since.elapsed() < longest)
     }
 
-    /// Asks the issuer for its keys. The last ones stay if that fails.
-    async fn look(&self) {
-        let (https, issuer) = (self.https.clone(), self.issuer.clone());
-        let found = tokio::task::spawn_blocking(move || fetch(&https, &issuer));
-        let Ok(Some(keys)) = found.await else {
-            Event::new("keys_unavailable").warn();
+    /// Asks the issuer for its keys, unless someone just did. The last ones stay if that fails. The work ends
+    /// by itself, also when the client leaves, and nobody else looks until then.
+    async fn look(&self, mut looked: Turn) {
+        if looked.is_some_and(|last| last.elapsed() < PAUSE) {
             return;
-        };
-        let count = u64::try_from(keys.len()).unwrap_or(u64::MAX);
-        Event::new("keys_loaded").count(count).info();
-        let since = Instant::now();
-        *self.known.write().unwrap_or_else(PoisonError::into_inner) =
-            Some(Arc::new(Known { keys, since }));
+        }
+        let (https, issuer) = (self.https.clone(), self.issuer.clone());
+        let known = Arc::clone(&self.known);
+        let work = tokio::task::spawn_blocking(move || {
+            let found = fetch(&https, &issuer);
+            let since = Instant::now();
+            *looked = Some(since);
+            let Some(keys) = found else {
+                Event::new("keys_unavailable").warn();
+                return;
+            };
+            let count = u64::try_from(keys.len()).unwrap_or(u64::MAX);
+            Event::new("keys_loaded").count(count).info();
+            *known.write().unwrap_or_else(PoisonError::into_inner) =
+                Some(Arc::new(Known { keys, since }));
+        });
+        // If it failed, there are no new keys, and that is all that counts here.
+        let _ = work.await;
     }
 }
 
@@ -137,6 +155,22 @@ fn fetch(https: &Https, issuer: &Issuer) -> Option<Vec<Jwk>> {
     Some(keys.filter_map(Result::ok).collect())
 }
 
+/// Whether a key of this kind makes such a signature. The issuer need not say it in words.
+const fn can_make(key: &Jwk, algorithm: Algorithm) -> bool {
+    use Algorithm::{ES256, ES384, EdDSA, PS256, PS384, PS512, RS256, RS384, RS512};
+    match &key.algorithm {
+        AlgorithmParameters::RSA(_) => {
+            matches!(algorithm, RS256 | RS384 | RS512 | PS256 | PS384 | PS512)
+        },
+        AlgorithmParameters::EllipticCurve(one) => matches!(
+            (&one.curve, algorithm),
+            (EllipticCurve::P256, ES256) | (EllipticCurve::P384, ES384)
+        ),
+        AlgorithmParameters::OctetKeyPair(_) => matches!(algorithm, EdDSA),
+        _ => false,
+    }
+}
+
 /// The one key that a token can mean. If a token names none and there are several, there is no answer.
 fn pick(keys: &[Jwk], id: Option<&str>, algorithm: Algorithm) -> Option<Jwk> {
     let fits = |key: &&Jwk| {
@@ -145,7 +179,7 @@ fn pick(keys: &[Jwk], id: Option<&str>, algorithm: Algorithm) -> Option<Jwk> {
         let named = id.is_none_or(|id| about.key_id.as_deref() == Some(id));
         let made_for = about.key_algorithm;
         let suits = made_for.is_none_or(|one| one.to_string() == format!("{algorithm:?}"));
-        signs && named && suits
+        signs && named && suits && can_make(key, algorithm)
     };
     let mut fitting = keys.iter().filter(fits);
     let key = fitting.next()?;
