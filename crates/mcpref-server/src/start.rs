@@ -1,7 +1,7 @@
 //! Starts the server and stops it cleanly.
 
 use std::fs::{File, OpenOptions};
-use std::io;
+use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 use std::time::Duration;
 
@@ -62,16 +62,36 @@ fn server(matches: &ArgMatches) -> Result<Server, StartError> {
     builder.build().map_err(StartError::parts)
 }
 
-/// Opens a file to add to it.
+/// Opens a file to add whole lines to it.
 pub fn append(path: &Path) -> Result<File, StartError> {
-    OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
+    let mut options = OpenOptions::new();
+    options.create(true).append(true);
+    // Reading is only for the check of the last line, so a file that allows only writing will do.
+    let readable = options.clone().read(true).open(path);
+    readable
+        .or_else(|_| options.open(path))
+        .and_then(|mut file| end_last_line(&mut file).map(|()| file))
         .map_err(|source| StartError::File {
             path: path.to_owned(),
             source,
         })
+}
+
+/// Ends a line that an earlier run left unfinished, for example because the computer lost power.
+/// Otherwise the first new line would join it, and neither could be read.
+fn end_last_line(file: &mut File) -> io::Result<()> {
+    let about = file.metadata()?;
+    if !about.is_file() || about.len() == 0 {
+        return Ok(());
+    }
+    let mut last = [0];
+    let read = file
+        .seek(SeekFrom::End(-1))
+        .and_then(|_| file.read_exact(&mut last));
+    if read.is_ok() && last == *b"\n" {
+        return Ok(());
+    }
+    file.write_all(b"\n")
 }
 
 /// In a container this program is process 1, which the system does not stop unless it listens.

@@ -72,6 +72,27 @@ mod stdio {
     }
 
     #[test]
+    fn a_line_that_an_earlier_run_left_unfinished_does_not_spoil_the_next() {
+        let path = concat!(env!("CARGO_TARGET_TMPDIR"), "/unfinished.jsonl");
+        for (before, whole) in [("{\"at\":", 1), ("{}\n", 1), ("", 0)] {
+            std::fs::write(path, before).unwrap();
+            let output = run(&["stdio", "--log-file", path], &[]);
+            assert_eq!(output.status.code(), Some(0));
+            let text = std::fs::read_to_string(path).unwrap();
+            assert!(text.starts_with(before) && !text.contains("\n\n"), "{text}");
+            let events = lines(
+                text.lines()
+                    .skip(whole)
+                    .collect::<Vec<_>>()
+                    .join("\n")
+                    .as_bytes(),
+            );
+            assert_eq!(events.first().unwrap()["event"], "server_started");
+            assert_eq!(events.last().unwrap()["event"], "server_stopped");
+        }
+    }
+
+    #[test]
     fn the_help_says_what_the_command_does() {
         let output = run(&["stdio", "--help"], &[]);
         let help = String::from_utf8(output.stdout).unwrap();
