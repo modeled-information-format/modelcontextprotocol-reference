@@ -11,8 +11,8 @@ The logs hold no arguments, results, or credentials.
 One JSON object on each line, on standard error or in the file that `--log-file` names. Events from
 libraries are left out, because some hold whole requests.
 
-If the program may write to its log or audit file but not read it, each start adds an empty line. Leave
-empty lines out when you read the file.
+The file can hold empty lines: one after a write that failed, and one for each start if the program may
+write to the file but not read it. Leave them out when you read the file.
 
 | Field | Meaning |
 |---|---|
@@ -57,4 +57,6 @@ An `ended` record comes when the work really ends. A tool that cannot be stopped
 `timed_out` first and get its record later. If the program is killed or the disk fails, a
 `started` record can have no `ended` record: treat the outcome as unknown. After a disk failure, a record
 can also appear twice, or a line can hold half a record. Ignore the copy and the half line.
+
+This file can hold empty lines for the same reasons as the log.
 <!-- end: tools -->
