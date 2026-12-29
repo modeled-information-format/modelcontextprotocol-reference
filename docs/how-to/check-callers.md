@@ -74,9 +74,14 @@ of the event `token_refused`:
 | `audience` | `aud` holds the public address. If your authorization server uses another name, give it with `--audience` |
 | `signature` | The key that signed the token is among those that the issuer publishes now |
 | `time` | The token has not expired, and both clocks are right. They may differ by 30 seconds |
-| `caller` | `sub` holds the user, with at most 255 bytes |
+| `caller` | `sub` holds the user, or `client_id` the program, with at most 255 bytes |
 | `scope` | The token has the scope that the request needs |
 | `unreachable` | The server can reach the issuer. The client got the status 503 |
 
 The server reads the issuer's keys when the first token comes, and again after an hour or when a token names
 an unknown key, but at most once in 10 seconds. If the issuer cannot be reached, the last keys count for a day.
+
+## Next
+
+- [Let a program in without a user](let-programs-in.md)
+- [Let a company decide who may call](let-a-company-decide.md)

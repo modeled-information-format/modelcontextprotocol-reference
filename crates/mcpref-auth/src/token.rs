@@ -30,7 +30,7 @@ const ALGORITHMS: [Algorithm; 9] = [
 /// How many seconds the clocks of the issuer and of this server may differ.
 const CLOCK_DIFFERENCE: u64 = 30;
 
-/// The longest name of a user, in bytes. It goes into the audit log.
+/// The longest name of a caller, in bytes. It goes into the audit log.
 const LONGEST_NAME: usize = 255;
 
 /// Lets in whoever has a token for this server.
@@ -101,6 +101,9 @@ struct Unchecked {
 #[derive(Deserialize)]
 struct Claims {
     sub: Option<String>,
+    client_id: Option<String>,
+    /// What `OpenID` Connect calls the client.
+    azp: Option<String>,
     scope: Option<Words>,
     /// What some issuers call the scopes.
     scp: Option<Words>,
@@ -240,12 +243,19 @@ fn bearer(header: &str) -> Option<&str> {
 }
 
 /// Names the caller. Two issuers may know different people by the same name, so the issuer is part of it.
+/// A program that got the token for itself has no user: then `sub` is missing or repeats the client.
 fn caller(issuer: &str, claims: &Claims) -> Result<Caller, Fault> {
-    let name = claims.sub.as_deref().unwrap_or_default();
+    let client = claims.client_id.as_deref().or(claims.azp.as_deref());
+    let user = claims.sub.as_deref().filter(|sub| Some(*sub) != client);
+    let (kind, name) = match (user, client) {
+        (Some(user), _) => ("user", user),
+        (None, Some(client)) => ("client", client),
+        (None, None) => return Err(Fault::Caller),
+    };
     if name.is_empty() || name.len() > LONGEST_NAME {
         return Err(Fault::Caller);
     }
-    Ok(Caller::verified(format!("{issuer} user {name}")))
+    Ok(Caller::verified(format!("{issuer} {kind} {name}")))
 }
 
 impl Guard for Tokens {

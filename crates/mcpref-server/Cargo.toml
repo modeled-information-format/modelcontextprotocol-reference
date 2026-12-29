@@ -110,3 +110,4 @@ tracing.workspace = true
 
 [dev-dependencies]
 mcpref-testkit.workspace = true
+rmcp.workspace = true

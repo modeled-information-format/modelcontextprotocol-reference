@@ -23,6 +23,8 @@ description: Where to find the plan and the decisions of the MCP server template
 | [Run the server in a container](how-to/run-in-a-container.md) | Build a minimal image, and connect a client to it |
 | [Serve clients over HTTP](how-to/serve-over-http.md) | Let many clients use one server, safely |
 | [Check who calls](how-to/check-callers.md) | Accept only callers with a token for this server |
+| [Let a program in](how-to/let-programs-in.md) | Accept a job that runs with no user |
+| [Let a company decide](how-to/let-a-company-decide.md) | Accept the people that a company's identity provider allows |
 | [Mount content](how-to/mount-content.md) | Serve files from an image of their own |
 | [Ask the user](how-to/ask-the-user.md) | Let a tool ask a question before it goes on |
 | [Tell clients what changed](how-to/report-changes.md) | Let clients subscribe to changes |

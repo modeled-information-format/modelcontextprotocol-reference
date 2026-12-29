@@ -337,4 +337,4 @@ result. The status says that it came from a local run.
 | D26 | Two scopes: one that every request needs, if the operator names it, and one for tools that write | Derived from 4.7 while building 3.3: it follows the split between tools that read and tools that write (10.4) |
 | D27 | Only signed JSON Web Tokens count, with a key that the issuer publishes | Derived from 4.6: asking the issuer about every token would need credentials for it in the server |
 | D28 | The issuer's keys are read when the first token comes. They count as new for an hour, and for a day if the issuer is away | Derived from 4.6: the server starts and goes on without the issuer, and a withdrawn key stops counting |
-| D29 | A caller's name holds the issuer and the user | Derived from 6.3: two issuers can give the same name to different people |
+| D29 | A caller's name holds the issuer, whether it is a user or a client, and its name there | Derived from 4.11 and 6.3: two issuers can give the same name to different people. A token names no user when `sub` is missing or repeats the client, as RFC 9068 asks |

@@ -75,10 +75,10 @@ check() {
 
 generate my-smallest "A server" com.example stdio || fail "$(cat "$work/log")"
 check my-smallest 'my[-_]smallest[-_](http|auth|tools|custom|example|testkit|content|resources|prompts|completion|input|subscriptions)' \
-    'feature = "(http|auth|tools|example|content|resources|prompts|completion|input|subscriptions)"' 'mount-content|content\.Dockerfile|ask-the-user|report-changes|serve-over-http|check-callers|test-issuer'
+    'feature = "(http|auth|tools|example|content|resources|prompts|completion|input|subscriptions)"' 'mount-content|content\.Dockerfile|ask-the-user|report-changes|serve-over-http|check-callers|let-programs-in|let-a-company|test-issuer'
 
 generate my-small "A server" org.example.tools-team stdio,http,tools || fail "$(cat "$work/log")"
-check my-small 'my[-_]small[-_](auth|example|content|resources|prompts|completion|input|subscriptions)' 'feature = "(auth|example|content|resources|prompts|completion|input|subscriptions)"' 'check-callers|test-issuer'
+check my-small 'my[-_]small[-_](auth|example|content|resources|prompts|completion|input|subscriptions)' 'feature = "(auth|example|content|resources|prompts|completion|input|subscriptions)"' 'check-callers|let-programs-in|let-a-company|test-issuer'
 (
     cd "$work/my-small"
     just new tool say_hello
