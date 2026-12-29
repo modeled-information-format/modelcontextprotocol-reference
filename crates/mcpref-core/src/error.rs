@@ -1,5 +1,49 @@
 //! What can go wrong in this crate.
 
+/// Why the parts could not be joined into a server.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum BuildError {
+    /// Two providers were given for the tools.
+    #[error("the tools were given twice; join them into one provider")]
+    ToolsTwice,
+    /// Two extensions have the same identifier.
+    #[error("the extension '{identifier}' was added twice; remove one")]
+    ExtensionTwice {
+        /// The identifier.
+        identifier: &'static str,
+    },
+    /// Two extensions, or an extension and the core protocol, claim the same method.
+    #[error("the method '{method}' of the extension '{identifier}' is already taken")]
+    MethodTaken {
+        /// The extension that was added last.
+        identifier: &'static str,
+        /// The method.
+        method: &'static str,
+    },
+}
+
+/// Why logging could not start.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum LogError {
+    /// Something else already receives this program's events.
+    #[error("logging was already started; start it once")]
+    AlreadyStarted,
+}
+
+/// Why a change was not recorded, and so was not made.
+#[derive(Debug, thiserror::Error)]
+#[non_exhaustive]
+pub enum AuditError {
+    /// The record could not be written.
+    #[error("cannot write the audit record, so nothing was changed: {source}")]
+    Write {
+        /// The cause.
+        source: std::io::Error,
+    },
+}
+
 /// Why a server's identity was refused.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]

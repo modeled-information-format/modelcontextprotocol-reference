@@ -24,6 +24,7 @@ This is early work. **There is no server to run yet.** The
 | Part | State |
 |---|---|
 | Workspace, checks, and decision records | Built |
+| Core: discovery, versions, lists in pages, logs, and the audit log | Built |
 | Tools over standard input/output, in a `scratch` container | Next |
 | Prompts, resources, network, authorization, and extensions | Planned |
 

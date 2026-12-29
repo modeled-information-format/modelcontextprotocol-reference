@@ -1,7 +1,24 @@
 //! Shared types, provider traits, and safety rules for the server.
+//!
+//! A feature implements a provider trait. [`ServerBuilder`] joins the providers into one
+//! [`Server`], which answers `-32601` for everything that no provider covers.
 
+pub mod audit;
+mod context;
 mod error;
 mod identity;
+pub mod log;
+mod page;
+mod provider;
+mod server;
 
-pub use error::IdentityError;
+pub use context::{CallContext, Caller, Progress};
+pub use error::{AuditError, BuildError, IdentityError, LogError};
 pub use identity::Identity;
+pub use page::{Page, page};
+pub use provider::{Answer, ExtensionProvider, ToolProvider};
+pub use server::{Server, ServerBuilder};
+
+/// The one protocol revision that the server supports.
+pub const PROTOCOL_VERSION: rmcp::model::ProtocolVersion =
+    rmcp::model::ProtocolVersion::V_2026_07_28;

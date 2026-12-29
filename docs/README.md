@@ -23,3 +23,4 @@ description: Where to find the plan and the decisions of the MCP server template
 | [ADR-003](adr/ADR-003-no-deprecated-features.md) | No deprecated features or older protocol versions | Accepted |
 | [ADR-004](adr/ADR-004-cargo-generate.md) | Projects are created with `cargo-generate` | Accepted |
 | [ADR-005](adr/ADR-005-private-with-local-checks.md) | Private, with local checks, until it is ready to be public | Accepted |
+| [ADR-006](adr/ADR-006-no-change-without-audit-record.md) | No change is made without an audit record | Accepted |

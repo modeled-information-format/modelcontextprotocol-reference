@@ -1,0 +1,244 @@
+//! Logs, as one JSON object on each line.
+//!
+//! An [`Event`] holds only numbers and texts that are fixed in the program, so a request's private
+//! text cannot get into the log. Events from libraries are dropped, because some of them log whole
+//! requests.
+
+use std::fmt::Debug;
+use std::io::Write;
+use std::panic::PanicHookInfo;
+use std::path::Path;
+use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
+
+use jiff::Timestamp;
+use serde_json::{Map, Value};
+use tracing::field::{Field, Visit};
+use tracing::level_filters::LevelFilter;
+use tracing::{Level, Subscriber};
+use tracing_subscriber::layer::{Context, Layer, SubscriberExt};
+use tracing_subscriber::registry::LookupSpan;
+
+use crate::LogError;
+
+/// Marks this program's own events.
+const TARGET: &str = "mcpref::event";
+
+/// Gives the current time.
+pub type Clock = fn() -> Timestamp;
+
+/// How a piece of work ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Outcome {
+    /// It worked.
+    Ok,
+    /// It returned an error.
+    Error,
+    /// It was not started.
+    Refused,
+    /// It panicked.
+    Panicked,
+    /// It passed its time limit.
+    TimedOut,
+    /// The client gave up.
+    Cancelled,
+    /// It was dropped before it ended.
+    Aborted,
+}
+
+impl Outcome {
+    /// The word that logs and audit records use.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Ok => "ok",
+            Self::Error => "error",
+            Self::Refused => "refused",
+            Self::Panicked => "panicked",
+            Self::TimedOut => "timed_out",
+            Self::Cancelled => "cancelled",
+            Self::Aborted => "aborted",
+        }
+    }
+}
+
+/// One line of the log.
+#[derive(Debug, Clone, Copy)]
+#[must_use = "an event is written only by `error`, `warn`, `info`, or `debug`"]
+pub struct Event {
+    name: &'static str,
+    request: Option<u64>,
+    method: Option<&'static str>,
+    subject: Option<&'static str>,
+    outcome: Option<&'static str>,
+    duration_ms: Option<u64>,
+    count: Option<u64>,
+}
+
+macro_rules! write_event {
+    ($event:expr, $level:expr) => {
+        tracing::event!(
+            target: TARGET,
+            $level,
+            event = $event.name,
+            request = $event.request,
+            method = $event.method,
+            subject = $event.subject,
+            outcome = $event.outcome,
+            duration_ms = $event.duration_ms,
+            count = $event.count,
+        )
+    };
+}
+
+impl Event {
+    /// An event with only a name, in `snake_case`.
+    pub const fn new(name: &'static str) -> Self {
+        Self {
+            name,
+            request: None,
+            method: None,
+            subject: None,
+            outcome: None,
+            duration_ms: None,
+            count: None,
+        }
+    }
+
+    /// Adds the server's own number for the request.
+    pub const fn request(mut self, number: u64) -> Self {
+        self.request = Some(number);
+        self
+    }
+
+    /// Adds the protocol method.
+    pub const fn method(mut self, method: &'static str) -> Self {
+        self.method = Some(method);
+        self
+    }
+
+    /// Adds what the event is about, such as the name of a tool.
+    pub const fn subject(mut self, subject: &'static str) -> Self {
+        self.subject = Some(subject);
+        self
+    }
+
+    /// Adds how the work ended.
+    pub const fn outcome(mut self, outcome: Outcome) -> Self {
+        self.outcome = Some(outcome.as_str());
+        self
+    }
+
+    /// Adds how long the work took.
+    pub fn took(mut self, time: Duration) -> Self {
+        self.duration_ms = Some(u64::try_from(time.as_millis()).unwrap_or(u64::MAX));
+        self
+    }
+
+    /// Adds a number of things.
+    pub const fn count(mut self, count: u64) -> Self {
+        self.count = Some(count);
+        self
+    }
+
+    /// Writes it as an error.
+    pub fn error(self) {
+        write_event!(self, Level::ERROR);
+    }
+
+    /// Writes it as a warning.
+    pub fn warn(self) {
+        write_event!(self, Level::WARN);
+    }
+
+    /// Writes it as information.
+    pub fn info(self) {
+        write_event!(self, Level::INFO);
+    }
+
+    /// Writes it for someone who is looking for a fault.
+    pub fn debug(self) {
+        write_event!(self, Level::DEBUG);
+    }
+}
+
+/// Makes the receiver of the events. [`start`] uses it for the whole program.
+pub fn subscriber<W: Write + Send + 'static>(
+    level: LevelFilter,
+    out: W,
+    clock: Clock,
+) -> impl Subscriber + Send + Sync {
+    tracing_subscriber::registry().with(JsonLines {
+        level,
+        out: Mutex::new(out),
+        clock,
+    })
+}
+
+/// Starts logging for the whole program, and logs where a panic happened, but never its message.
+pub fn start<W: Write + Send + 'static>(
+    level: LevelFilter,
+    out: W,
+    clock: Clock,
+) -> Result<(), LogError> {
+    tracing::subscriber::set_global_default(subscriber(level, out, clock))
+        .map_err(|_| LogError::AlreadyStarted)?;
+    std::panic::set_hook(Box::new(log_panic));
+    Ok(())
+}
+
+fn log_panic(info: &PanicHookInfo<'_>) {
+    let place = info.location();
+    // Only the file's name: its full path can hold the name of whoever built the program.
+    let file = place
+        .and_then(|place| Path::new(place.file()).file_name())
+        .and_then(|name| name.to_str())
+        .unwrap_or("unknown");
+    let line = place.map(|place| u64::from(place.line()));
+    tracing::event!(target: TARGET, Level::ERROR, event = "panic", file, line);
+}
+
+struct JsonLines<W> {
+    level: LevelFilter,
+    out: Mutex<W>,
+    clock: Clock,
+}
+
+impl<S, W> Layer<S> for JsonLines<W>
+where
+    S: Subscriber + for<'a> LookupSpan<'a>,
+    W: Write + Send + 'static,
+{
+    fn enabled(&self, metadata: &tracing::Metadata<'_>, _: Context<'_, S>) -> bool {
+        metadata.target() == TARGET && *metadata.level() <= self.level
+    }
+
+    fn on_event(&self, event: &tracing::Event<'_>, _: Context<'_, S>) {
+        let mut line = Fields(Map::new());
+        line.0
+            .insert("at".to_owned(), Value::from((self.clock)().to_string()));
+        let level = event.metadata().level().as_str().to_ascii_lowercase();
+        line.0.insert("level".to_owned(), Value::from(level));
+        event.record(&mut line);
+        let mut text = Value::Object(line.0).to_string();
+        text.push('\n');
+        // A log that fails must not stop the server.
+        let mut out = self.out.lock().unwrap_or_else(PoisonError::into_inner);
+        let _ = out.write_all(text.as_bytes()).and_then(|()| out.flush());
+    }
+}
+
+struct Fields(Map<String, Value>);
+
+impl Visit for Fields {
+    fn record_str(&mut self, field: &Field, value: &str) {
+        self.0.insert(field.name().to_owned(), Value::from(value));
+    }
+
+    fn record_u64(&mut self, field: &Field, value: u64) {
+        self.0.insert(field.name().to_owned(), Value::from(value));
+    }
+
+    /// Free text arrives here, so it is dropped.
+    fn record_debug(&mut self, _: &Field, _: &dyn Debug) {}
+}
