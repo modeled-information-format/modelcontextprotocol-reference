@@ -3,6 +3,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use clap::builder::RangedU64ValueParser;
 use clap::{ArgMatches, Args, Command, FromArgMatches};
 use jiff::Timestamp;
 use mcpref_core::ServerBuilder;
@@ -27,8 +28,13 @@ struct ToolOptions {
     /// The longest result of a tool that only reads, in characters.
     #[arg(long, value_name = "NUMBER", default_value_t = Limits::default().characters)]
     max_result_characters: usize,
-    /// How many tool calls may run at once.
-    #[arg(long, value_name = "NUMBER", default_value_t = Limits::default().calls)]
+    /// How many tool calls may run at once, at least 1.
+    #[arg(
+        long,
+        value_name = "NUMBER",
+        default_value_t = Limits::default().calls,
+        value_parser = RangedU64ValueParser::<usize>::new().range(1..),
+    )]
     max_calls: usize,
 }
 
@@ -50,7 +56,7 @@ impl Feature for Tools {
         };
         let limits = Limits {
             characters: options.max_result_characters,
-            calls: options.max_calls.max(1),
+            calls: options.max_calls,
         };
         let tools = registry().offer(limits, audit).map_err(StartError::parts)?;
         Ok(builder.tools(Arc::new(tools)))

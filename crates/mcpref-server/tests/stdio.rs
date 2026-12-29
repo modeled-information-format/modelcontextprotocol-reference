@@ -120,6 +120,25 @@ mod stdio {
     }
 
     #[test]
+    fn a_server_that_could_run_no_calls_does_not_start() {
+        let output = run(&["stdio", "--max-calls", "0"], &[]);
+        assert_eq!(output.status.code(), Some(2));
+    }
+
+    #[test]
+    fn a_connected_client_can_wait_before_it_speaks() {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_mcpref"))
+            .args(["stdio", "--log-level", "off"])
+            .stdin(Stdio::piped())
+            .spawn()
+            .unwrap();
+        std::thread::sleep(Duration::from_millis(200));
+        assert_eq!(child.try_wait().unwrap(), None, "it stopped by itself");
+        drop(child.stdin.take());
+        assert_eq!(child.wait().unwrap().code(), Some(0));
+    }
+
+    #[test]
     fn a_first_message_that_is_not_a_request_is_a_connection_problem() {
         let odd = json!({"jsonrpc": "2.0", "method": "notifications/unknown"});
         let output = run(&["stdio"], &[odd]);
@@ -129,7 +148,14 @@ mod stdio {
 
     #[cfg(unix)]
     #[test]
-    fn a_signal_stops_the_program_while_a_client_is_connected() {
+    fn a_signal_stops_the_program_as_soon_as_it_has_started() {
+        for signal in ["-TERM", "-INT"] {
+            stops_on(signal);
+        }
+    }
+
+    #[cfg(unix)]
+    fn stops_on(signal: &str) {
         let mut child = Command::new(env!("CARGO_BIN_EXE_mcpref"))
             .arg("stdio")
             .stdin(Stdio::piped())
@@ -143,14 +169,8 @@ mod stdio {
         let mut first = String::new();
         std::io::BufRead::read_line(&mut log, &mut first).unwrap();
         assert!(first.contains("server_started"), "{first}");
-        std::thread::sleep(Duration::from_millis(200));
-        assert_eq!(
-            child.try_wait().unwrap(),
-            None,
-            "it stopped before the signal"
-        );
         let sent = Command::new("kill")
-            .arg(child.id().to_string())
+            .args([signal, &child.id().to_string()])
             .status()
             .unwrap();
         assert!(sent.success());
@@ -162,7 +182,11 @@ mod stdio {
         let _ = child.kill();
         assert_eq!(
             ended.expect("still running after 5 seconds").code(),
-            Some(0)
+            Some(0),
+            "{signal}"
         );
+        let mut rest = String::new();
+        std::io::Read::read_to_string(&mut log, &mut rest).unwrap();
+        assert!(rest.contains("server_stopped"), "{signal}: {rest}");
     }
 }

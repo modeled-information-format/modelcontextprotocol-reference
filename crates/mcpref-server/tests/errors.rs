@@ -12,7 +12,7 @@ mod errors {
 
     fn every_problem() -> Vec<Problem> {
         let source = || io::Error::other("no");
-        let errors: [StartError; 7] = [
+        let errors: [StartError; 8] = [
             StartError::File {
                 path: "x".into(),
                 source: source(),
@@ -20,6 +20,7 @@ mod errors {
             StartError::NoAuditFile,
             StartError::NoTransport,
             StartError::connection(source()),
+            StartError::fault(source()),
             StartError::parts(source()),
             log_error().into(),
             StartError::Runtime { source: source() },

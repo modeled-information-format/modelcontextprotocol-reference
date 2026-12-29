@@ -2,6 +2,7 @@
 
 use clap::ArgMatches;
 use mcpref_core::Server;
+use mcpref_stdio::StdioError;
 use tokio_util::sync::CancellationToken;
 
 use crate::{Serving, StartError, Transport};
@@ -27,7 +28,10 @@ impl Transport for Stdio {
         Box::pin(async {
             mcpref_stdio::serve(server, stop)
                 .await
-                .map_err(StartError::connection)
+                .map_err(|error| match error {
+                    StdioError::Stopped => StartError::fault(error),
+                    _ => StartError::connection(error),
+                })
         })
     }
 }

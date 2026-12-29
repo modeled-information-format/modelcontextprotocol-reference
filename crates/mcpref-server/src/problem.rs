@@ -33,6 +33,12 @@ pub enum StartError {
         /// The cause, from the transport.
         source: Box<dyn Error + Send + Sync>,
     },
+    /// The server stopped because of a mistake in the program.
+    #[error("{source}")]
+    Fault {
+        /// The cause, from the transport.
+        source: Box<dyn Error + Send + Sync>,
+    },
     /// The features do not fit together, or one of them is not valid.
     #[error("{source}")]
     Parts {
@@ -54,6 +60,13 @@ impl StartError {
     /// The connection to the client failed.
     pub fn connection(source: impl Error + Send + Sync + 'static) -> Self {
         Self::Connection {
+            source: Box::new(source),
+        }
+    }
+
+    /// The server stopped because of a mistake in the program.
+    pub fn fault(source: impl Error + Send + Sync + 'static) -> Self {
+        Self::Fault {
             source: Box::new(source),
         }
     }
@@ -129,6 +142,13 @@ impl From<&StartError> for Problem {
                 502,
                 5,
                 "check that the client speaks MCP 2026-07-28 over this transport",
+            ),
+            StartError::Fault { .. } => (
+                "server-fault",
+                "The server has a fault",
+                500,
+                70,
+                "start the server again, and report it with the last lines of the log",
             ),
             StartError::Parts { .. } => (
                 "parts-invalid",

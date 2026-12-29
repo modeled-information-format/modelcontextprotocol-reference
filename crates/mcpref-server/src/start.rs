@@ -41,7 +41,15 @@ pub fn run(matches: &ArgMatches) -> Result<(), StartError> {
         .map_err(|source| StartError::Runtime { source })?;
     let result = runtime.block_on(async {
         let stop = CancellationToken::new();
-        tokio::spawn(stop_on_signal(stop.clone()));
+        // From here on a signal is heard, so it cannot be lost before the task below runs.
+        let signal = signal().map_err(|source| StartError::Runtime { source })?;
+        tokio::spawn({
+            let stop = stop.clone();
+            async move {
+                signal.await;
+                stop.cancel();
+            }
+        });
         Event::new("server_started").method(transport.name()).info();
         transport.serve(matches, server, stop).await
     });
@@ -94,21 +102,26 @@ fn end_last_line(file: &mut File) -> io::Result<()> {
     file.write_all(b"\n")
 }
 
+/// Starts to listen for the signals that ask the program to stop, and gives a wait for the first one.
 /// In a container this program is process 1, which the system does not stop unless it listens.
-async fn stop_on_signal(stop: CancellationToken) {
-    #[cfg(unix)]
-    {
-        use tokio::signal::unix::{SignalKind, signal};
-        if let Ok(mut terminate) = signal(SignalKind::terminate()) {
-            tokio::select! {
-                _ = terminate.recv() => {}
-                _ = tokio::signal::ctrl_c() => {}
-            }
-            stop.cancel();
-            return;
+#[cfg(unix)]
+fn signal() -> io::Result<impl Future<Output = ()> + Send> {
+    use tokio::signal::unix::{SignalKind, signal};
+    let mut terminate = signal(SignalKind::terminate())?;
+    let mut interrupt = signal(SignalKind::interrupt())?;
+    Ok(async move {
+        tokio::select! {
+            _ = terminate.recv() => {}
+            _ = interrupt.recv() => {}
         }
-    }
-    if tokio::signal::ctrl_c().await.is_ok() {
-        stop.cancel();
-    }
+    })
+}
+
+/// Starts to listen for Ctrl-C, and gives a wait for it.
+#[cfg(windows)]
+fn signal() -> io::Result<impl Future<Output = ()> + Send> {
+    let mut interrupt = tokio::signal::windows::ctrl_c()?;
+    Ok(async move {
+        interrupt.recv().await;
+    })
 }

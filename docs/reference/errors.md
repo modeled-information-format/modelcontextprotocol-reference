@@ -40,6 +40,14 @@ address of a section on this page as its `type`.
 |---|---|---|
 | 502 | 5 | check that the client speaks MCP 2026-07-28 over this transport |
 
+## server-fault
+
+**The server has a fault.** It stopped while it served a client, because of a mistake in the program.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 500 | 70 | start the server again, and report it with the last lines of the log |
+
 ## parts-invalid
 
 **The parts of this server do not fit together.** Two tools or features have the same name, or the
