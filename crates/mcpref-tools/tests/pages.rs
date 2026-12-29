@@ -77,4 +77,13 @@ mod pages {
             assert!(page_items(whole(), first.next.as_deref(), 1).is_ok());
         }
     }
+
+    #[test]
+    fn only_the_exact_cursor_is_accepted() {
+        let next = page_text("abcd", None, 2).unwrap().next.unwrap();
+        for cursor in [format!("+{next}"), format!("0{next}")] {
+            assert!(page_text("abcd", Some(&cursor), 2).is_err(), "{cursor}");
+        }
+        assert!(page_text("abcd", Some(&next), 2).is_ok());
+    }
 }

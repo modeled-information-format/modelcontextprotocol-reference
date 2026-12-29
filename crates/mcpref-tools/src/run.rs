@@ -80,7 +80,7 @@ impl Tools {
             biased;
             ended = &mut task.handle => match ended {
                 Ok(Ok(result)) => return self.measure(entry, result),
-                Ok(Err(error)) => return (Outcome::Error, Err(error)),
+                Ok(Err(error)) => return (Outcome::Error, Err(self.shorten(error))),
                 Err(_) => (Outcome::Panicked, FAULT),
             },
             () = cancelled.cancelled() => (Outcome::Cancelled, "the call was cancelled"),
@@ -133,6 +133,18 @@ impl Tools {
             guard,
             stopped,
         })
+    }
+
+    /// An error counts towards the limit too, for example when it holds the answer of another system.
+    fn shorten(&self, error: ToolError) -> ToolError {
+        let length = error.to_string().chars().count();
+        let limit = self.limits.characters;
+        if length <= limit {
+            return error;
+        }
+        ToolError::new(format!(
+            "the tool failed, and its message has {length} characters where the limit is {limit}"
+        ))
     }
 
     /// Refuses a result that is too long. A tool that writes has already made its change, so its

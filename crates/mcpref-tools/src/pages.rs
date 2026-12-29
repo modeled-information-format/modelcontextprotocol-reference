@@ -77,7 +77,11 @@ impl Place {
         let start = cursor.map_or(Ok(0), |cursor| {
             let unknown = || ToolError::new("unknown cursor; start again without one");
             let (start, seen) = cursor.split_once('-').ok_or_else(unknown)?;
-            let start: usize = start.parse().map_err(|_| unknown())?;
+            let start = start
+                .parse::<usize>()
+                .ok()
+                .filter(|number| number.to_string() == start)
+                .ok_or_else(unknown)?;
             if seen != digest {
                 return Err(ToolError::new(
                     "the result changed since the last page; start again without a cursor",
