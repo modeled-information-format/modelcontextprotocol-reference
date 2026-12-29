@@ -30,8 +30,8 @@ uses.*
   methods with `-32601`.
 - 2.3 WHEN a feature is off, THE program SHALL NOT contain that crate.
 - 2.4 IF a feature needs another one, THEN Cargo SHALL turn on both.
-- 2.5 THE server SHALL build and pass its tests with no optional feature, with each one alone,
-  and with all of them.
+- 2.5 THE server SHALL build and pass its tests with no optional feature, with each one and
+  the features it needs, and with all of them.
 
 ## 3. Core protocol
 

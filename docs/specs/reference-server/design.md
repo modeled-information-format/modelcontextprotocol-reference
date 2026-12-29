@@ -14,36 +14,39 @@ crate, because it uses ordinary tools and resources.
 
 `mcpref` is a placeholder prefix. Generation replaces it with the project's name.
 
-| Crate | Cargo feature | Holds | Phase |
-|---|---|---|---|
-| `mcpref-core` | always on | Provider traits, server builder, request dispatch, errors, answer limits, pagination, caching hints, log events, audit log | 1 |
-| `mcpref-server` | the program | Command line, settings, start-up | 1 |
-| `mcpref-tools` | `tools` | Tool registry, argument checks, structured output | 1 |
-| `mcpref-stdio` | `stdio` | Standard input/output | 1 |
-| `mcpref-example` | `example` | The samples | 1 |
-| `mcpref-content` | through others | Safe reading of a mounted folder | 2 |
-| `mcpref-resources` | `resources` | Resources and templates | 2 |
-| `mcpref-prompts` | `prompts` | Prompts from files or code | 2 |
-| `mcpref-completion` | `completion` | Completion for prompt arguments and templates | 2 |
-| `mcpref-input` | `input` | Multi round-trip requests, elicitation, sealed `requestState` | 2 |
-| `mcpref-subscriptions` | `subscriptions` | `subscriptions/listen` | 2 |
-| `mcpref-http` | `http` | Streamable HTTP, `Origin` and `Host` checks, health checks | 3 |
-| `mcpref-telemetry` | `telemetry` | OpenTelemetry export and the metrics endpoint | 3 |
-| `mcpref-auth` | `auth` | Protected Resource Metadata, token and scope checks | 3 |
-| `mcpref-skills` | `skills` | The Skills extension | 4 |
-| `mcpref-tasks` | `tasks` | The Tasks extension | 4 |
-| `mcpref-apps` | `apps` | The Apps extension: `ui://` resources and tool links | 4 |
-| `mcpref-server-card` | `server-card` | The card and the AI Catalog | 5 |
-| `mcpref-events` | `events` | Poll and push delivery | 5 |
-| `mcpref-events-webhook` | `events-webhook` | Webhook delivery; needs `events`, `http`, and `auth` | 5 |
-| `mcpref-conformance` | not shipped | The server that the conformance suite tests | 3 |
+| Crate | Cargo feature | Needs | Holds | Phase |
+|---|---|---|---|---|
+| `mcpref-core` | always on | | Provider traits, server builder, request dispatch, errors, answer limits, pagination, caching hints, log events, audit log | 1 |
+| `mcpref-server` | the program | | Command line, settings, start-up | 1 |
+| `mcpref-tools` | `tools` | | Tool registry, argument checks, structured output | 1 |
+| `mcpref-stdio` | `stdio` | | Standard input/output | 1 |
+| `mcpref-example` | `example` | `tools` | The samples | 1 |
+| `mcpref-content` | through others | | Safe reading of a mounted folder | 2 |
+| `mcpref-resources` | `resources` | | Resources and templates | 2 |
+| `mcpref-prompts` | `prompts` | | Prompts from files or code | 2 |
+| `mcpref-completion` | `completion` | `prompts` | Completion for prompt arguments and templates | 2 |
+| `mcpref-input` | `input` | `tools` | Multi round-trip requests, elicitation, sealed `requestState` | 2 |
+| `mcpref-subscriptions` | `subscriptions` | `resources` | `subscriptions/listen` | 2 |
+| `mcpref-http` | `http` | | Streamable HTTP, `Origin` and `Host` checks, health checks | 3 |
+| `mcpref-telemetry` | `telemetry` | | OpenTelemetry export and the metrics endpoint | 3 |
+| `mcpref-auth` | `auth` | `http` | Protected Resource Metadata, token and scope checks | 3 |
+| `mcpref-skills` | `skills` | `resources` | The Skills extension | 4 |
+| `mcpref-tasks` | `tasks` | `tools` | The Tasks extension | 4 |
+| `mcpref-apps` | `apps` | `tools`, `resources` | The Apps extension: `ui://` resources and tool links | 4 |
+| `mcpref-server-card` | `server-card` | `http` | The card and the AI Catalog | 5 |
+| `mcpref-events` | `events` | | Poll and push delivery | 5 |
+| `mcpref-events-webhook` | `events-webhook` | `events`, `http`, `auth` | Webhook delivery | 5 |
+| `mcpref-conformance` | not shipped | | The server that the conformance suite tests | 3 |
 
 Default features: `stdio`, `tools`, `resources`, `prompts`, `skills`, and `example`.
 
 ## How crates join
 
-A feature crate depends on `mcpref-core` and never on another feature crate, except where the
-table says so. (2.3, 2.4)
+The "Needs" column lists the features that a feature turns on. Apart from those, a feature crate
+depends only on `mcpref-core` and, where it reads files, on `mcpref-content`. (2.3, 2.4)
+
+Skills and Apps serve their files as resources, so the `resources` capability is advertised whenever
+one of them is on. A program built with no transport stops at start-up and says so.
 
 `mcpref-core` defines one small trait for each group of methods, such as `ToolProvider`,
 `PromptProvider`, and `ResourceProvider`. The server builder has a slot for each. Several
