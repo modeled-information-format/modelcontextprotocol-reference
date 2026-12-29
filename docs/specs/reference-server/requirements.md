@@ -104,6 +104,7 @@ that I can sign, approve, and roll back each one.*
   SHALL refuse it, both when subscribing and on each delivery.
 - 6.6 THE server card SHALL be built from the same values as `server/discover`, and SHALL be valid
   against the published schema. IF it would not be, THEN THE server SHALL refuse to start.
+  Any web page SHALL be able to read the card without a token.
 - 6.7 THE server SHALL NOT deliver events to a webhook address until that address has confirmed that
   it wants them, or an operator has listed it as trusted.
 - 6.8 THE server SHALL sign each webhook delivery, and SHALL refuse a signing secret that does not

@@ -211,6 +211,10 @@ The card's schema is stricter than `server/discover`. Its `name` is `<namespace>
 as `com.example/weather`, and its description is required and has at most 100 characters. The same
 name and description are used in `server/discover`, so the two always agree. (6.6)
 
+The card is at `<MCP address>/server-card`, and the AI Catalog is at `/.well-known/ai-catalog.json`. Both
+are public, so they need no token, skip the `Origin` check, and send the CORS and caching headers that
+the specification gives. They hold only the public address, name, version, and description.
+
 ## Known gaps in the conformance suite
 
 Of the 37 server scenarios required for 2026-07-28, four pass only if the server requests Sampling
