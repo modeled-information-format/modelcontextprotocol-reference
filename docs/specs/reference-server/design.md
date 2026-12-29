@@ -259,7 +259,9 @@ protects `{{argument}}` in prompts and `${{ }}` in workflows. A hook script then
 
 - It replaces `mcpref-` with the project's name and a hyphen, and `mcpref_` with the name in
   underscores and an underscore, because Rust code cannot use a hyphen.
-- It writes the description and namespace into the project's settings and manifests.
+- It writes the description and namespace into the project's settings and manifests, escaped for each
+  file format. It first refuses a description that is empty or over 100 characters, and a namespace
+  that the server card's schema does not allow.
 - It removes the crates that were not chosen.
 - It removes `mcpref-conformance` and its step in `just check`. That suite tests the template, and
   needs features that a small project does not have.
@@ -276,7 +278,7 @@ The template stays a normal project that `just check` can test. (1.3, 1.4)
 - `just features` builds and tests no features, each alone, and all.
 - `just template` generates three projects (smallest, default, everything), each with a hyphen in its
   name, and runs each one's own checks. It also compares prompts and workflows with the originals,
-  and looks for any value left over from the template.
+  and looks for any value left over from the template. One description holds quotes and backslashes.
 - `just container` builds the `scratch` image and runs it with content mounted, with a read-only
   file system and a non-root user.
 
