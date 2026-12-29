@@ -39,6 +39,8 @@ refuse() {
     if [ -d "$work/$1" ]; then rmdir "$work/$1" || fail "it left files behind for: $*"; fi
 }
 
+cargo run --quiet -- --help >/dev/null || fail "'cargo run' does not start the server of the template itself"
+
 # Every feature is offered, and nothing else is. `content` and `https` come with the features that need them.
 known="$(sed -n '/^\[features\]/,/^$/s/^\([a-z-]*\) = .*/\1/p' crates/mcpref-server/Cargo.toml | grep -vxE 'default|content|https' | sort | xargs)"
 offered="$(sed -n 's/^choices = \[\(.*\)\]/\1/p' cargo-generate.toml | tr -d '" ' | tr ',' '\n' | sort | xargs)"

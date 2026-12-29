@@ -8,6 +8,8 @@ const LONGEST_DESCRIPTION: usize = 1024;
 /// Reads the header, with every field that the author wrote. `folder` is the name of the skill's folder.
 pub fn read(file: &[u8], folder: &str) -> Result<SkillFrontmatter, String> {
     let file = std::str::from_utf8(file).map_err(|_| "it is not UTF-8")?;
+    // Some editors put this mark first. The file is still served with it, because its digest covers it.
+    let file = file.strip_prefix('\u{feff}').unwrap_or(file);
     let yaml =
         between_lines(file).ok_or("it has to start with a header between two lines of '---'")?;
     // The empty line stands for the first `---`, so that a message gives the line in the file.

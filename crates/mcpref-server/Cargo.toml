@@ -10,6 +10,8 @@ readme = "../../README.md"
 keywords = ["mcp", "server", "protocol"]
 categories = ["network-programming"]
 publish = false
+# Another crate may have a program too. `cargo run` starts this one.
+default-run = "mcpref"
 
 [[bin]]
 name = "mcpref"

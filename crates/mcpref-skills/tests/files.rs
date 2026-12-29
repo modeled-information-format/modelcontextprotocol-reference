@@ -63,6 +63,14 @@ mod files {
         assert_eq!(skills.skill("skill://acme/pdf"), None);
     }
 
+    #[tokio::test]
+    async fn a_byte_order_mark_is_not_part_of_the_header_and_is_served() {
+        let text = "\u{feff}---\nname: pdf\ndescription: Reads PDF files\n---\n";
+        let (skills, refused) = load(&[File::new("pdf/SKILL.md", text)]);
+        assert_eq!(refused, Vec::<String>::new());
+        assert_eq!(read(&skills, "skill://pdf/SKILL.md").await["text"], text);
+    }
+
     const FORM: &str = "sha256:2e0e960ab3204127b1dce399c9984c81f52a79f4d85cb0c3afddcfcfe8a2b48c";
 
     #[tokio::test]

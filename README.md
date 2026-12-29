@@ -55,8 +55,8 @@ cargo run -- stdio
 ```
 
 This serves two sample tools to an MCP client on standard input and output. The one that writes stays
-off until you add `--allow-writes --audit-file PATH`. To serve the sample files too, add
-`--content content`. See the
+off until you add `--allow-writes --audit-file PATH`. To serve the sample files too, one of which
+is a skill, use `cargo run --features skills -- stdio --content content`. See the
 [command line](docs/reference/command-line.md).
 
 ## Development

@@ -110,6 +110,11 @@ cargo run --features http -- http --content content
    docker push registry.example.com/team/content:1.0.0
    ```
 
+<!-- only: template -->
+In this repository, the server needs the feature `skills` for these samples too. Build its image with
+`--build-arg FEATURES=` and a list that has `skills`, such as `stdio,tools,resources,prompts,skills`.
+<!-- end: template -->
+
 A tag can be moved to other content. A digest cannot, so use the digest wherever you mount the image.
 
 ## Mount it in Docker
