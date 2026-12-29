@@ -213,7 +213,7 @@ mod telemetry {
 
         let counted = metrics(shown, "localhost");
         assert!(metrics(shown, PRIVATE).starts_with("HTTP/1.1 403 "));
-        for here in ["127.0.0.2:9464", "[::1]", "LOCALHOST"] {
+        for here in ["127.0.0.2:9464", "[::1]", "[::ffff:127.0.0.1]", "LOCALHOST"] {
             assert!(metrics(shown, here).starts_with("HTTP/1.1 200 "), "{here}");
         }
         let log = server.stop();

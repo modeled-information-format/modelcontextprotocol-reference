@@ -7,6 +7,8 @@ use std::net::IpAddr;
 use std::time::Duration;
 
 use http::{Request, Response, Uri};
+use rustls::RootCertStore;
+use rustls::pki_types::CertificateDer;
 use serde::de::DeserializeOwned;
 use ureq::Agent;
 use ureq::tls::{Certificate, PemItem, RootCerts, TlsConfig, parse_pem};
@@ -91,7 +93,13 @@ fn read(pem: &[u8]) -> Result<Vec<Certificate<'static>>, CertificateError> {
     let mut found = Vec::new();
     for item in parse_pem(pem) {
         match item.map_err(|_| CertificateError::Invalid)? {
-            PemItem::Certificate(one) => found.push(one),
+            PemItem::Certificate(one) => {
+                // The client would leave out one that it cannot read, without a word.
+                let form = CertificateDer::from(one.der());
+                let mut roots = RootCertStore::empty();
+                roots.add(form).map_err(|_| CertificateError::Invalid)?;
+                found.push(one);
+            },
             _ => return Err(CertificateError::Invalid),
         }
     }
@@ -106,7 +114,7 @@ pub fn is_local(host: &str) -> bool {
     let host = host.trim_matches(['[', ']']);
     host.parse::<IpAddr>().map_or_else(
         |_| host.eq_ignore_ascii_case("localhost"),
-        |ip| ip.is_loopback(),
+        |ip| ip.to_canonical().is_loopback(),
     )
 }
 
