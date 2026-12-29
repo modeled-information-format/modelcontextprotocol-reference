@@ -1,0 +1,25 @@
+---
+diataxis_type: reference
+title: Documentation index
+description: Where to find the plan and the decisions of the MCP server template.
+---
+
+# Documentation
+
+## Plan
+
+| Page | Holds |
+|---|---|
+| [Requirements](specs/reference-server/requirements.md) | What the template must do |
+| [Design](specs/reference-server/design.md) | How it is built, and every decision with its source |
+| [Tasks](specs/reference-server/tasks.md) | Six phases, each with a gate |
+
+## Decisions
+
+| Record | Decision | Status |
+|---|---|---|
+| [ADR-001](adr/ADR-001-rust-on-rmcp.md) | Rust, built on `rmcp` | Accepted |
+| [ADR-002](adr/ADR-002-core-and-official-extensions.md) | The core and every Stable or Beta official extension | Accepted |
+| [ADR-003](adr/ADR-003-no-deprecated-features.md) | No deprecated features or older protocol versions | Accepted |
+| [ADR-004](adr/ADR-004-cargo-generate.md) | Projects are created with `cargo-generate` | Accepted |
+| [ADR-005](adr/ADR-005-private-with-local-checks.md) | Private, with local checks, until it is ready to be public | Accepted |
