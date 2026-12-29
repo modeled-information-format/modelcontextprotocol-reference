@@ -66,7 +66,7 @@ stated reason why it does not apply, or a known gap that the owner accepted.
 
 ## Phase 6: Ready to be public (v1.0.0)
 
-- [ ] 6.1 Traceability page (8.6)
+- [x] 6.1 Traceability page (8.6)
 - [ ] 6.2 Tutorial, how-to guides, and reference pages
 - [ ] 6.3 Ten evaluation questions, from the `mcp-builder` guide, run through a real client
 
