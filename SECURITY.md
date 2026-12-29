@@ -8,7 +8,8 @@ hours and agree on a fix and a disclosure date with you.
 
 ## What this project can touch
 
-The server is still being built. Today the code opens no file, no port, and no network connection.
+The server is still being built. Today the code writes only to the log and the audit log that it is
+given. It opens no port and no network connection.
 This section changes with each feature that does.
 
 ## Supported versions
