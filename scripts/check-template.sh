@@ -3,6 +3,7 @@
 #   smallest   only standard input and output
 #   small      with tools; then adds a tool, which has to answer from a container
 #   web-only   over HTTP alone, with files to serve
+#   by-auth    authorization alone, which turns HTTP on
 #   everything all features, with a description full of marks that mean something to a shell or to Rust
 # Also checks that an answer that cannot be used is refused.
 #
@@ -73,11 +74,11 @@ check() {
 }
 
 generate my-smallest "A server" com.example stdio || fail "$(cat "$work/log")"
-check my-smallest 'my[-_]smallest[-_](http|tools|custom|example|testkit|content|resources|prompts|completion|input|subscriptions)' \
-    'feature = "(http|tools|example|content|resources|prompts|completion|input|subscriptions)"' 'mount-content|content\.Dockerfile|ask-the-user|report-changes|serve-over-http'
+check my-smallest 'my[-_]smallest[-_](http|auth|tools|custom|example|testkit|content|resources|prompts|completion|input|subscriptions)' \
+    'feature = "(http|auth|tools|example|content|resources|prompts|completion|input|subscriptions)"' 'mount-content|content\.Dockerfile|ask-the-user|report-changes|serve-over-http|check-callers|test-issuer'
 
 generate my-small "A server" org.example.tools-team stdio,http,tools || fail "$(cat "$work/log")"
-check my-small 'my[-_]small[-_](example|content|resources|prompts|completion|input|subscriptions)' 'feature = "(example|content|resources|prompts|completion|input|subscriptions)"'
+check my-small 'my[-_]small[-_](auth|example|content|resources|prompts|completion|input|subscriptions)' 'feature = "(auth|example|content|resources|prompts|completion|input|subscriptions)"' 'check-callers|test-issuer'
 (
     cd "$work/my-small"
     just new tool say_hello
@@ -102,6 +103,10 @@ generate web-only "A server" com.example http,resources,prompts || fail "$(cat "
 check web-only 'web[-_]only[-_]stdio' '(web-only|--) stdio' 'FEATURES=[a-z,]*(stdio|tools)'
 (cd "$work/web-only" && just container)
 
+# This feature turns a transport on, so it is enough.
+generate by-auth "A server" com.example auth || fail "$(cat "$work/log")"
+check by-auth
+
 # None of this may run, and all of it has to come back as it was.
 # shellcheck disable=SC2016
 words='It'"'"'s "quick" \ `id` $(touch pwned) ${HOME} {name} %s <b> *x* #1 é 🦀; touch pwned & | end'
@@ -111,4 +116,4 @@ check everything-server
 cd "$work/everything-server"
 shown="$(cargo run --quiet -- --help | head -1)"
 [ "$shown" = "$words" ] || fail "the description became: $shown"
-echo "ok: four projects were generated and passed their own checks"
+echo "ok: five projects were generated and passed their own checks"

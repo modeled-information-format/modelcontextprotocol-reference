@@ -2,8 +2,9 @@
 
 use std::io;
 use std::net::{IpAddr, SocketAddr};
+use std::sync::Arc;
 
-use crate::{Host, Origin, PublicUrl};
+use crate::{Guard, Host, Origin, PublicUrl};
 
 /// Why the server cannot be reached over HTTP.
 #[derive(Debug, thiserror::Error)]
@@ -37,6 +38,8 @@ pub struct Settings {
     /// The web pages that may use the server. Every other one is refused, except a page that comes from the
     /// local address of the server itself.
     pub origins: Vec<Origin>,
+    /// Decides who may use the server. Without one, everyone who reaches it may.
+    pub guard: Option<Arc<dyn Guard>>,
     /// Accepts that anyone who reaches the server may use it.
     pub allow_no_authorization: bool,
     /// Accepts that nothing encrypts the requests.
@@ -51,6 +54,7 @@ impl Settings {
             public_url: None,
             hosts: Vec::new(),
             origins: Vec::new(),
+            guard: None,
             allow_no_authorization: false,
             allow_plain_http: false,
         }
@@ -68,7 +72,7 @@ impl Settings {
         if !self.is_open() {
             return Ok(());
         }
-        if !self.allow_no_authorization {
+        if self.guard.is_none() && !self.allow_no_authorization {
             return Err(HttpError::NoAuthorization);
         }
         // The server has no HTTPS of its own, so such an address can only be that of a proxy.

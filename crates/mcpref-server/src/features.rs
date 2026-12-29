@@ -5,6 +5,8 @@
 
 use crate::{Feature, Transport};
 
+#[cfg(feature = "auth")]
+mod auth;
 #[cfg(feature = "completion")]
 mod completion;
 #[cfg(feature = "content")]

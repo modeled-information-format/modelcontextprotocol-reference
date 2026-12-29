@@ -1,6 +1,6 @@
 //! What a provider knows about the request it answers.
 
-use rmcp::model::{ClientCapabilities, ProgressNotificationParam, ProgressToken};
+use rmcp::model::{ClientCapabilities, Extensions, ProgressNotificationParam, ProgressToken};
 use rmcp::service::{Peer, RequestContext, RoleServer};
 use tokio_util::sync::CancellationToken;
 
@@ -14,7 +14,8 @@ pub struct Caller {
 }
 
 impl Caller {
-    /// A caller whose token was checked. A transport puts this in the request's extensions.
+    /// A caller whose token was checked. A transport keeps this beside the request, and [`crate::Server::with_callers`] says
+    /// where.
     pub fn verified(name: impl Into<String>) -> Self {
         Self {
             name: name.into(),
@@ -91,18 +92,18 @@ impl CallContext {
         }
     }
 
-    pub(crate) fn new(number: u64, request: RequestContext<RoleServer>) -> Self {
-        let caller = request
-            .extensions
-            .get::<Caller>()
-            .cloned()
-            .unwrap_or_else(|| {
-                Caller::claimed(
-                    request
-                        .client_info()
-                        .map_or_else(String::new, |client| client.name),
-                )
-            });
+    pub(crate) fn new(
+        number: u64,
+        request: RequestContext<RoleServer>,
+        verified: fn(&Extensions) -> Option<Caller>,
+    ) -> Self {
+        let caller = verified(&request.extensions).unwrap_or_else(|| {
+            Caller::claimed(
+                request
+                    .client_info()
+                    .map_or_else(String::new, |client| client.name),
+            )
+        });
         let token = request.meta.get_progress_token();
         Self {
             number,

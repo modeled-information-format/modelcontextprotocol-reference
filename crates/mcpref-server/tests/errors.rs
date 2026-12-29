@@ -12,7 +12,7 @@ mod errors {
 
     fn every_problem() -> Vec<Problem> {
         let source = || io::Error::other("no");
-        let errors: [StartError; 16] = [
+        let errors: [StartError; 17] = [
             StartError::usage(&usage_error()),
             StartError::SameFile { path: "x".into() },
             StartError::File {
@@ -23,6 +23,7 @@ mod errors {
                 path: "x".into(),
                 reason: "no".to_owned(),
             },
+            StartError::certificates("x".as_ref(), &source()),
             StartError::Content {
                 folder: "x".into(),
                 files: vec![BadFile {

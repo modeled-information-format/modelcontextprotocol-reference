@@ -7,6 +7,8 @@ use std::str::FromStr;
 use axum::http::Uri;
 use axum::http::uri::Authority;
 
+use crate::routes::METADATA;
+
 /// Why a name or an address cannot be used.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
@@ -106,15 +108,32 @@ impl FromStr for Origin {
 /// The address at which clients reach the server, such as `https://mcp.example.com/mcp`. It is `https`,
 /// except on this computer.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PublicUrl(Uri);
+pub struct PublicUrl {
+    /// As the operator wrote it, because clients and tokens repeat it to the letter.
+    text: String,
+    uri: Uri,
+}
 
 impl PublicUrl {
+    /// The address, as the operator wrote it.
+    pub fn as_str(&self) -> &str {
+        &self.text
+    }
+
+    /// Where a client finds the Protected Resource Metadata of a server at this address.
+    pub fn metadata(&self) -> String {
+        let scheme = self.uri.scheme_str().unwrap_or("https");
+        let host = self.uri.authority().map_or("", Authority::as_str);
+        let path = self.uri.path().trim_end_matches('/');
+        format!("{scheme}://{host}{METADATA}{path}")
+    }
+
     pub(crate) fn host(&self) -> Option<Host> {
-        self.0.authority().cloned().map(Host)
+        self.uri.authority().cloned().map(Host)
     }
 
     pub(crate) fn is_https(&self) -> bool {
-        self.0.scheme_str() == Some("https")
+        self.uri.scheme_str() == Some("https")
     }
 }
 
@@ -125,11 +144,12 @@ impl FromStr for PublicUrl {
         let uri: Uri = text.parse().map_err(|_| AddressError::Url)?;
         let host = uri.authority().and_then(|whole| authority(whole.as_str()));
         // A fragment is dropped without a word when an address is read.
-        let host = host.filter(|_| !text.contains(['?', '#']));
+        let host = host.filter(|_| !text.contains(['?', '#', '"', '\\']));
         let host = host.ok_or(AddressError::Url)?;
+        let text = text.to_owned();
         match uri.scheme_str() {
-            Some("https") => Ok(Self(uri)),
-            Some("http") if is_local(host.host()) => Ok(Self(uri)),
+            Some("https") => Ok(Self { text, uri }),
+            Some("http") if is_local(host.host()) => Ok(Self { text, uri }),
             Some("http") => Err(AddressError::PlainHttp),
             _ => Err(AddressError::Url),
         }
@@ -138,6 +158,6 @@ impl FromStr for PublicUrl {
 
 impl fmt::Display for PublicUrl {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        self.0.fmt(f)
+        self.text.fmt(f)
     }
 }

@@ -41,6 +41,15 @@ than 32 bytes.
 |---|---|---|
 | 400 | 4 | make a new one, for example with `openssl rand -hex 32` |
 
+## certificates-invalid
+
+**The certificates cannot be used.** The file for `--ca-file` cannot be read, holds no certificate, or
+holds something else too, such as a private key.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 400 | 4 | give a PEM file that this user may read, with certificates and nothing else |
+
 ## content-invalid
 
 **Some of the content cannot be served.** The message names every bad file in the content folder, with
@@ -74,7 +83,7 @@ server on the network can get the answer, so all of them need the same key.
 
 | Status | Exit code | What to do |
 |---|---|---|
-| 400 | 2 | use only addresses of this computer, or add --allow-no-authorization to accept the risk |
+| 400 | 2 | use only addresses of this computer, turn authorization on, or add --allow-no-authorization to accept the risk |
 
 ## https-missing
 

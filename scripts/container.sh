@@ -11,7 +11,13 @@ features="${1:-}"
 image="local-check-$$"
 name="local-check-$$"
 work="$(mktemp -d)"
+mkdir "$work/public"
+helper=""
 clean() {
+    if [ -n "$helper" ]; then
+        kill "$helper" 2>/dev/null || true
+        wait "$helper" 2>/dev/null || true
+    fi
     docker rm -f "$name" >/dev/null 2>&1 || true
     docker image rm -f "$image:amd64" "$image:arm64" "$image:content" >/dev/null 2>&1 || true
     rm -rf "$work"
@@ -58,6 +64,33 @@ if [ -z "$features" ]; then
     content=(--mount "type=image,source=$image:content,destination=/content")
 fi
 # end: content
+
+# only: auth
+# An issuer on this computer, with a certificate that no public authority signed.
+public=https://mcp.example.com/mcp
+issuer=""
+docker run --rm --platform linux/arm64 --network none "$image:arm64" http --help >"$work/http" 2>/dev/null || true
+if grep -q -- --issuer "$work/http"; then
+    host=host.docker.internal
+    # Docker Desktop reaches the address of this computer itself, and Docker on Linux that of its own network.
+    address=127.0.0.1
+    [ "$(uname)" != Linux ] || address="$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')"
+    mkdir "$work/issuer"
+    (
+        cd "$work/issuer"
+        ec=(-newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes)
+        openssl req -x509 "${ec[@]}" -days 2 -subj "/CN=Test authority" -keyout ca.key -out ../public/ca.pem
+        openssl req "${ec[@]}" -subj "/CN=$host" -keyout issuer.key -out issuer.csr
+        printf 'subjectAltName=DNS:%s\n' "$host" >names
+        openssl x509 -req -in issuer.csr -CA ../public/ca.pem -CAkey ca.key -CAcreateserial -days 2 -extfile names -out issuer.pem
+    ) 2>"$work/log" || fail "no certificate for the test: $(cat "$work/log")"
+    chmod -R a+rX "$work/public"
+    node scripts/test-issuer.mjs "$work/issuer" "$address" "$host" "$public" &
+    helper=$!
+    for _ in $(seq 1 50); do [ -f "$work/issuer/address" ] || sleep 0.1; done
+    issuer="$(cat "$work/issuer/address")" || fail "the test issuer did not start"
+fi
+# end: auth
 
 for arch in amd64 arm64; do
     run=(docker run --rm --interactive --platform "linux/$arch" "${limits[@]}" --network none "$image:$arch")
@@ -124,8 +157,9 @@ for arch in amd64 arm64; do
         started server_started
         stops
     fi
-    if has http; then
-        options=(http --listen 0.0.0.0:8080 --allow-no-authorization --allow-plain-http)
+    # Starts it on the network, with these options, and finds where it can be reached.
+    serve() {
+        options=(http --listen 0.0.0.0:8080 "$@")
         key=()
         "${run[@]}" http --help >"$work/http"
         if grep -q -- --state-key-file "$work/http"; then
@@ -135,17 +169,36 @@ for arch in amd64 arm64; do
             options+=(--state-key-file /key)
         fi
         docker run --detach --name "$name" --platform "linux/$arch" "${limits[@]}" --network bridge \
+            --add-host host.docker.internal:host-gateway --volume "$work/public:/public:ro" \
             --publish 127.0.0.1::8080 ${key[@]+"${key[@]}"} "$image:$arch" "${options[@]}" >/dev/null
         started http_listening
         at="http://$(docker port "$name" 8080/tcp | head -1)"
         curl --silent --fail --max-time 10 "$at/readyz" || fail "$arch: it is not ready"
-        answer="$(curl --silent --max-time 10 "$at/mcp" --data "$discover" --header 'Content-Type: application/json' \
+    }
+    ask() {
+        curl --silent --max-time 20 "$at/mcp" --data "$discover" --header 'Content-Type: application/json' \
             --header 'Accept: application/json, text/event-stream' --header 'MCP-Protocol-Version: 2026-07-28' \
-            --header 'Mcp-Method: server/discover')" || fail "$arch: no answer over HTTP"
+            --header 'Mcp-Method: server/discover' "$@"
+    }
+    if has http; then
+        serve --allow-no-authorization --allow-plain-http
+        answer="$(ask --fail)" || fail "$arch: no answer over HTTP"
         expect "$answer"
         stops
         echo "ok: $arch answers over HTTP"
     fi
+    # only: auth
+    # To check a token, the program calls the issuer over HTTPS, and trusts only the added certificate.
+    if [ -n "$issuer" ]; then
+        serve --public-url "$public" --issuer "$issuer" --ca-file /public/ca.pem
+        status="$(ask --output /dev/null --write-out '%{http_code}')"
+        [ "$status" = 401 ] || fail "$arch: without a token, the answer has the status $status"
+        answer="$(ask --header "Authorization: Bearer $(cat "$work/issuer/token")")" || fail "$arch: no answer to a token"
+        expect "$answer"
+        stops
+        echo "ok: $arch checks a token with an issuer that has a private certificate"
+    fi
+    # end: auth
 
     size="$(wc -c <"$work/server" | xargs)"
     echo "ok: $arch, $((size / 1024)) KiB"

@@ -9,7 +9,9 @@ hours and agree on a fix and a disclosure date with you.
 ## What this project can touch
 
 The program reads standard input and writes standard output and standard error. It writes to the files
-that `--log-file` and `--audit-file` name, and to no other. It opens no port and no network connection.
+that `--log-file` and `--audit-file` name, and to no other. With the feature `http`, it opens the port that
+`--listen` names. With `auth`, it connects over HTTPS to the issuers that `--issuer` names, and to the address
+of the keys in their metadata.
 Your own tools can do more: each one runs with all the rights of the program.
 This section changes with each feature that adds to it.
 

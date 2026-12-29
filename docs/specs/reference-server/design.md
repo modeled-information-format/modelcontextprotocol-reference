@@ -151,7 +151,13 @@ webhooks are on. (3.4, 6.3)
   there. The conformance suite asks for that. (4.4, D25)
 - `rmcp` checks `Origin` only at the path of the protocol, and not at all when no origins are set. So `mcpref-http`
   checks it itself, at every path. (4.4)
-- Tokens are checked for signature, issuer, audience, expiry, and scope. They are never passed on. (4.6)
+- Tokens are checked for signature, issuer, audience, expiry, and scope. They are never passed on: what a
+  tool gets holds no headers. (4.6)
+- `mcpref-auth` decides, and `mcpref-http` asks it through the trait `Guard`, before anything reads the
+  request's body. (4.6, 4.7)
+- The HTTP headers say which tool is called, and so which scope the request needs. `rmcp` refuses a request whose
+  body says something else. A tool that is not marked as only reading counts as one that writes. (4.7, D26)
+- Nobody can make the server flood an issuer: it asks for keys at most once in 10 seconds. (D28)
 - `rmcp`'s `TaskManager` finds a task by its ID alone, so `mcpref-tasks` keeps the caller with each task
   and checks it on every task method. Another caller gets the same answer as for an unknown ID. (6.3)
 - A webhook address is checked again at each delivery, and the server connects to the address that it
@@ -255,8 +261,8 @@ that a small project does not have.
   fails for any other result, also for one that is better than listed. (8.3)
 - `just features` builds and tests no features, each alone, and all.
 - `just check-new` adds a tool and a feature to a copy of the project, and runs the copy's checks.
-- `just template` generates four projects (smallest, small, HTTP alone, everything), each with a hyphen in its
-  name, and runs each one's own checks.
+- `just template` generates five projects (smallest, small, HTTP alone, authorization alone, everything), each
+  with a hyphen in its name, and runs each one's own checks.
 - `just container` builds the `scratch` image and runs it with content mounted, with a read-only
   file system and a non-root user.
 
@@ -328,3 +334,7 @@ result. The status says that it came from a local run.
 | D23 | Every type inside a tool's input carries `deny_unknown_fields`, except a struct that keeps any name in a map. No choice is `untagged`. Both are checked at the start | Derived from 3.9 in the Phase 1 review: three checks from outside the type each refused valid calls or missed wrong names. Three exceptions to 3.9, because the schema looks the same: a variant without fields, written `All` and not `All {}`, ignores other names; an untagged choice between one struct and nothing refuses a wrong name without naming it; and a flattened `Option` takes a wrong name deeper inside as no value |
 | D24 | A server at a local address counts as open to others when it accepts a public address or a host that is not this computer | Derived from 4.5 and 4.9 while building 3.1: a proxy on the same computer would otherwise open it with no decision |
 | D25 | The origin of the local address that the server listens on is allowed, with exactly that address and port | Derived from 4.4 and 8.2 while building 3.2 |
+| D26 | Two scopes: one that every request needs, if the operator names it, and one for tools that write | Derived from 4.7 while building 3.3: it follows the split between tools that read and tools that write (10.4) |
+| D27 | Only signed JSON Web Tokens count, with a key that the issuer publishes | Derived from 4.6: asking the issuer about every token would need credentials for it in the server |
+| D28 | The issuer's keys are read when the first token comes. They count as new for an hour, and for a day if the issuer is away | Derived from 4.6: the server starts and goes on without the issuer, and a withdrawn key stops counting |
+| D29 | A caller's name holds the issuer and the user | Derived from 6.3: two issuers can give the same name to different people |

@@ -11,13 +11,13 @@ use rmcp::handler::server::ServerHandler;
 use rmcp::model::{
     CacheScope, CallToolRequestMethod, CallToolRequestParams, CallToolResponse,
     CompleteRequestMethod, CompleteRequestParams, CompleteResult, ConstString, CustomRequest,
-    CustomResult, DiscoverRequestMethod, DiscoverResult, ErrorCode, GetPromptRequestMethod,
-    GetPromptRequestParams, GetPromptResponse, Implementation, InitializeRequestParams,
-    InitializeResult, InputResponses, ListPromptsRequestMethod, ListPromptsResult,
-    ListResourceTemplatesRequestMethod, ListResourceTemplatesResult, ListResourcesRequestMethod,
-    ListResourcesResult, ListToolsRequestMethod, ListToolsResult, PaginatedRequestParams,
-    ProtocolVersion, ReadResourceRequestMethod, ReadResourceRequestParams, ReadResourceResponse,
-    Reference, ServerCapabilities, ServerConfig, SubscriptionFilter,
+    CustomResult, DiscoverRequestMethod, DiscoverResult, ErrorCode, Extensions,
+    GetPromptRequestMethod, GetPromptRequestParams, GetPromptResponse, Implementation,
+    InitializeRequestParams, InitializeResult, InputResponses, ListPromptsRequestMethod,
+    ListPromptsResult, ListResourceTemplatesRequestMethod, ListResourceTemplatesResult,
+    ListResourcesRequestMethod, ListResourcesResult, ListToolsRequestMethod, ListToolsResult,
+    PaginatedRequestParams, ProtocolVersion, ReadResourceRequestMethod, ReadResourceRequestParams,
+    ReadResourceResponse, Reference, ServerCapabilities, ServerConfig, SubscriptionFilter,
     SubscriptionsListenRequestMethod, Tool,
 };
 use rmcp::service::{RequestContext, RoleServer, SubscriptionContext};
@@ -26,7 +26,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::log::{Event, Outcome};
 use crate::{
-    BuildError, CallContext, Changes, CompletionProvider, ExtensionProvider, Identity,
+    BuildError, CallContext, Caller, Changes, CompletionProvider, ExtensionProvider, Identity,
     InputProvider, PROTOCOL_VERSION, Page, PromptProvider, ResourceProvider, Round,
     SubscriptionProvider, ToolProvider, UserInput, page,
 };
@@ -224,6 +224,7 @@ impl ServerBuilder {
                 count: AtomicU64::new(0),
             }),
             CancellationToken::new(),
+            |_| None,
         ))
     }
 }
@@ -294,7 +295,10 @@ struct Parts {
 
 /// A server that is ready for a transport. A copy shares everything with the original.
 #[derive(Clone)]
-pub struct Server(Arc<Parts>, CancellationToken);
+pub struct Server(Arc<Parts>, CancellationToken, FindCaller);
+
+/// Finds the caller that a transport has verified, in what it keeps beside each request.
+type FindCaller = fn(&Extensions) -> Option<Caller>;
 
 impl Server {
     /// The transport cancels this when no more requests can come, so that subscriptions end with a result.
@@ -307,7 +311,15 @@ impl Server {
     /// subscriptions of the others, and is cancelled with that of the original.
     #[must_use]
     pub fn connection(&self) -> Self {
-        Self(Arc::clone(&self.0), self.1.child_token())
+        Self(Arc::clone(&self.0), self.1.child_token(), self.2)
+    }
+
+    /// Tells the server where a transport keeps the caller that it has verified. Without this, a caller is
+    /// only who it says it is.
+    #[must_use]
+    pub fn with_callers(mut self, find: FindCaller) -> Self {
+        self.2 = find;
+        self
     }
 
     /// Runs one request and logs how it ended.
@@ -322,7 +334,7 @@ impl Server {
     {
         let number = self.0.count.fetch_add(1, Ordering::Relaxed).wrapping_add(1);
         let started = Instant::now();
-        let result = work(CallContext::new(number, request)).await;
+        let result = work(CallContext::new(number, request, self.2)).await;
         let outcome = if result.is_ok() {
             Outcome::Ok
         } else {

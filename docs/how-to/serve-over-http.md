@@ -47,8 +47,11 @@ The server refuses to start in a way that opens it to others until you have made
 
    An `https` address says that the proxy encrypts the requests. Only `--allow-plain-http` accepts a network
    without encryption.
-2. **Authorization.** This version cannot check who a client is. `--allow-no-authorization` accepts that anyone
-   who reaches the server can use everything it offers. Use it only on a network that you trust.
+2. **Authorization.** `--allow-no-authorization` accepts that anyone who reaches the server can use everything
+   it offers. Use it only on a network that you trust.
+   <!-- only: auth -->
+   Otherwise, let the server [check who calls](check-callers.md).
+   <!-- end: auth -->
 
 This also applies to a server at a local address that you give a public address or another host with
 `--allow-host`, because a proxy on the same computer can open it too.
