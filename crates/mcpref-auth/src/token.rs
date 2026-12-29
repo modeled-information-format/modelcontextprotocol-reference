@@ -282,8 +282,8 @@ impl Guard for Tokens {
 
 #[cfg(test)]
 mod tests {
-    use super::{ErrorKind, Fault, Tokens};
-    use crate::{Https, Settings};
+    use super::{ErrorKind, Fault, Https, Tokens};
+    use crate::Settings;
 
     #[tokio::test]
     async fn the_log_says_that_a_token_names_no_issuer() {
