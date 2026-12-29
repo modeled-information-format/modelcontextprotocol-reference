@@ -19,6 +19,9 @@ description: Where to find each page about this server.
 <!-- only: content -->
 - [Mount content](how-to/mount-content.md): serve files from an image of their own
 <!-- end: content -->
+<!-- only: subscriptions -->
+- [Tell clients what changed](how-to/report-changes.md): report a change while the server runs
+<!-- end: subscriptions -->
 
 ## Reference
 
