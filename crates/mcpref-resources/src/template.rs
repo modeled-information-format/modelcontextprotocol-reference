@@ -2,6 +2,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use mcpref_content::encode;
+
 use crate::uri;
 
 /// A part of a template.
@@ -40,14 +42,14 @@ impl Template {
             }
             parts.push(literal(text)?);
             parts.push(Part::Name(name.to_owned()));
-            shown.extend([&uri::encode(text), "{", name, "}"]);
+            shown.extend([&encode(text), "{", name, "}"]);
             rest = after;
         }
         if names.is_empty() {
             return Err("it has no name in braces, such as {topic}");
         }
         parts.push(literal(rest)?);
-        shown.push_str(&uri::encode(rest));
+        shown.push_str(&encode(rest));
         Ok(Self {
             uri: format!("{}{shown}", uri::of("")),
             parts,

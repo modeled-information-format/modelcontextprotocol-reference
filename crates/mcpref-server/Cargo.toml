@@ -10,6 +10,8 @@ readme = "../../README.md"
 keywords = ["mcp", "server", "protocol"]
 categories = ["network-programming"]
 publish = false
+# Another crate may have a program too. `cargo run` starts this one.
+default-run = "mcpref"
 
 [[bin]]
 name = "mcpref"
@@ -42,7 +44,7 @@ required-features = ["subscriptions", "example", "stdio"]
 
 [[test]]
 name = "own_content"
-required-features = ["content", "stdio"]
+required-features = ["content", "skills", "stdio"]
 
 [[test]]
 name = "prompts"
@@ -55,6 +57,10 @@ required-features = ["tools"]
 [[test]]
 name = "samples"
 required-features = ["example", "stdio"]
+
+[[test]]
+name = "skills"
+required-features = ["skills", "stdio"]
 
 [[test]]
 name = "start"
@@ -82,6 +88,7 @@ https = ["dep:mcpref-https"]
 tools = ["dep:mcpref-custom", "dep:mcpref-tools"]
 resources = ["content", "dep:mcpref-resources"]
 prompts = ["content", "dep:mcpref-prompts"]
+skills = ["resources", "dep:mcpref-skills"]
 completion = ["prompts", "dep:mcpref-completion"]
 input = ["tools", "dep:mcpref-input"]
 subscriptions = ["resources", "dep:mcpref-subscriptions"]
@@ -108,6 +115,7 @@ mcpref-https = { workspace = true, optional = true }
 mcpref-input = { workspace = true, optional = true }
 mcpref-prompts = { workspace = true, optional = true }
 mcpref-resources = { workspace = true, optional = true }
+mcpref-skills = { workspace = true, optional = true }
 mcpref-stdio = { workspace = true, optional = true }
 mcpref-subscriptions = { workspace = true, optional = true }
 mcpref-telemetry = { workspace = true, optional = true }

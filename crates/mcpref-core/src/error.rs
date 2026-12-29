@@ -34,6 +34,21 @@ pub enum BuildError {
         /// The URI.
         uri: String,
     },
+    /// Two skills have the same URI.
+    #[error("the skill '{uri}' is offered twice; change one of the two")]
+    SkillTwice {
+        /// The URI of its `SKILL.md`.
+        uri: String,
+    },
+    /// A client could not read a skill that it finds in the list.
+    #[error("no resource provider owns the skill '{uri}'; add one that serves its files")]
+    SkillNotOwned {
+        /// The URI of its `SKILL.md`.
+        uri: String,
+    },
+    /// Skills were given, and no resources.
+    #[error("the skills need a resource provider that serves their files; add one")]
+    SkillsWithoutResources,
     /// Two extensions have the same identifier.
     #[error("the extension '{identifier}' was added twice; remove one")]
     ExtensionTwice {

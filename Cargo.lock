@@ -803,9 +803,11 @@ version = "0.1.0"
 dependencies = [
  "jiff",
  "mcpref-completion",
+ "mcpref-content",
  "mcpref-core",
  "mcpref-http",
  "mcpref-input",
+ "mcpref-skills",
  "mcpref-stdio",
  "mcpref-subscriptions",
  "mcpref-tools",
@@ -953,6 +955,7 @@ dependencies = [
  "mcpref-input",
  "mcpref-prompts",
  "mcpref-resources",
+ "mcpref-skills",
  "mcpref-stdio",
  "mcpref-subscriptions",
  "mcpref-telemetry",
@@ -965,6 +968,19 @@ dependencies = [
  "tokio",
  "tokio-util",
  "tracing",
+]
+
+[[package]]
+name = "mcpref-skills"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "mcpref-content",
+ "mcpref-core",
+ "rmcp",
+ "serde_json",
+ "tokio",
+ "yaml_serde",
 ]
 
 [[package]]

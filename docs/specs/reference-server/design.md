@@ -114,9 +114,9 @@ need to know where it came from, so local development uses plain folders. (5.1, 
   not one of the folders the server can serve. That finds a misspelled folder. (5.3, 5.4)
 - Use an OCI **image** built `FROM scratch`, not a generic artifact, because an image keeps its
   folder structure on the platforms we checked.
-- Skills use `rmcp`'s `SkillCatalog`, which skips a bad skill and gives the reason only as a log
-  warning. So `mcpref-skills` first checks each skill itself and names the file and the reason. It
-  then compares the folders with what the catalog loaded, and stops on any difference left. (5.4)
+- `mcpref-skills` makes each skill from the files that `mcpref-content` read, with the types, digests, and
+  checks of `rmcp`. It does not use `rmcp`'s `SkillCatalog`, which reads the folder again by rules of its own
+  (D33). A skill is served whole or not at all. (5.3, 5.4)
 - A prompt is Markdown with `{{argument}}` placeholders. Values are inserted once and never read
   again as a template, so a value cannot add a placeholder.
 - Content is read once, at start-up. To change it, replace the container.
@@ -344,3 +344,4 @@ result. The status says that it came from a local run.
 | D30 | Traces and metrics are made from the events of the log. The core passes each event on, whatever the level of the log | Derived from 9.2 while building 3.5: a second set of signals would need its own proof that it holds nothing private |
 | D31 | One crate, `mcpref-https`, makes every request to another system, and `--ca-file` counts for all of them | Derived from 7.3 while building 3.5: two features now make requests |
 | D32 | The headers for a collector come from the variables of OpenTelemetry, and need `https`, except on this computer | Derived from 9.2: they can hold a credential, which has no place in a command line |
+| D33 | Skills are built from the files that the server already read, and not by `SkillCatalog` as first planned | Derived from 5.3 and 5.4 while building 4.1: the catalog could serve a file that this server refused, gives its reasons only to a log, and brings a second reader of folders into the program |

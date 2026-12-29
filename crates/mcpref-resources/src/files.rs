@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
-use mcpref_content::{File, Refused};
+use mcpref_content::{File, Refused, mime_type};
 use mcpref_core::{Answer, CallContext, ResourceProvider};
 use rmcp::ErrorData;
 use rmcp::model::{
@@ -13,7 +13,7 @@ use rmcp::model::{
 };
 use serde_json::json;
 
-use crate::about::{About, Notes, guess};
+use crate::about::{About, Notes};
 use crate::template::Template;
 use crate::uri;
 
@@ -75,20 +75,20 @@ impl Resources {
         let uri = uri::of(&file.path);
         let size = u64::try_from(file.bytes.len()).unwrap_or(u64::MAX);
         let text = String::from_utf8(file.bytes);
-        let mime_type = about
+        let kind = about
             .mime_type
-            .unwrap_or_else(|| guess(&file.path, text.is_ok()).to_owned());
+            .unwrap_or_else(|| mime_type(&file.path, text.is_ok()).to_owned());
         let contents = match text {
             Ok(text) => ResourceContents::text(text, &uri),
             Err(error) => ResourceContents::blob(BASE64_STANDARD.encode(error.as_bytes()), &uri),
         };
         let mut resource = Resource::new(&uri, file.path)
-            .with_mime_type(&mime_type)
+            .with_mime_type(&kind)
             .with_size(size);
         resource.title = about.title;
         resource.description = about.description;
         self.files
-            .insert(uri, (resource, contents.with_mime_type(mime_type)));
+            .insert(uri, (resource, contents.with_mime_type(kind)));
     }
 }
 

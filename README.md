@@ -36,6 +36,7 @@ The rest of the protocol is not there yet.** The
 | The official conformance suite | 33 of the 37 required scenarios pass. The other four need Sampling or Roots, which are left out |
 | Authorization: metadata, tokens, scopes, and its two official extensions | Built |
 | Telemetry: traces and metrics, both off by default | Built |
+| Skills from a mounted content image, off by default | Built |
 | The other extensions | Planned |
 
 ## Create a server
@@ -54,8 +55,8 @@ cargo run -- stdio
 ```
 
 This serves two sample tools to an MCP client on standard input and output. The one that writes stays
-off until you add `--allow-writes --audit-file PATH`. To serve the sample files too, add
-`--content content`. See the
+off until you add `--allow-writes --audit-file PATH`. To serve the sample files too, one of which
+is a skill, use `cargo run --features skills -- stdio --content content`. See the
 [command line](docs/reference/command-line.md).
 
 ## Development

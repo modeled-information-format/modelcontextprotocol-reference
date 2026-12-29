@@ -9,7 +9,8 @@ mod server {
     use mcpref_core::{
         Answer, AskError, BuildError, CallContext, Change, Changes, CompletionProvider,
         ExtensionProvider, Identity, InputProvider, Listener, PromptProvider, Questions,
-        ResourceProvider, Round, Server, ServerBuilder, SubscriptionProvider, ToolProvider,
+        ResourceProvider, Round, Server, ServerBuilder, SkillProvider, SubscriptionProvider,
+        ToolProvider,
     };
     use rmcp::ErrorData;
     use rmcp::model::{
@@ -17,7 +18,8 @@ mod server {
         ElicitRequestParams, ElicitResult, GetPromptRequestParams, GetPromptResponse,
         GetPromptResult, InputRequiredResult, JsonObject, Prompt, PromptArgument,
         ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult, Resource,
-        ResourceContents, ResourceTemplate, SubscriptionFilter, Tool,
+        ResourceContents, ResourceTemplate, Skill, SkillFrontmatter, SkillResources,
+        SubscriptionFilter, Tool,
     };
     use rmcp::service::SubscriptionContext;
     use serde_json::{Value, json};
@@ -92,6 +94,28 @@ mod server {
         ) -> Answer<'_, ReadResourceResponse> {
             let text = ResourceContents::text(self.0, request.uri);
             Box::pin(async move { Ok(ReadResourceResult::new(vec![text]).into()) })
+        }
+    }
+
+    /// Two skills whose files are on a shelf, one of which is not in the list.
+    struct Skills(&'static str);
+
+    impl SkillProvider for Skills {
+        fn skills(&self) -> Vec<Skill> {
+            self.skill(self.0).into_iter().collect()
+        }
+
+        fn skill(&self, uri: &str) -> Option<Skill> {
+            let name = uri.strip_suffix("/SKILL.md")?.rsplit('/').next()?;
+            let about = SkillFrontmatter::new(name, "Test");
+            uri.starts_with("skill://")
+                .then(|| Skill::new(uri, about, SkillResources::Dynamic))
+        }
+
+        fn folder(&self, uri: &str) -> Option<Vec<Resource>> {
+            let names = ["b", "a"].into_iter();
+            let inside = names.map(|name| Resource::new(format!("{uri}/{name}"), name));
+            uri.starts_with("skill://").then(|| inside.collect())
         }
     }
 
@@ -259,6 +283,8 @@ mod server {
             ("subscriptions/listen", json!({"notifications": {}})),
             ("tasks/get", json!({"taskId": "x"})),
             ("skills/list", json!({})),
+            ("skills/get", json!({"uri": "skill://a/SKILL.md"})),
+            ("resources/directory/read", json!({"uri": "skill://a"})),
             ("logging/setLevel", json!({"level": "info"})),
             ("events/list", json!({})),
             ("ping", json!({})),
@@ -452,6 +478,55 @@ mod server {
         let error = client.ask("resources/read", json!({"uri": "c:1"})).await;
         assert_eq!(error["error"]["code"], -32602);
         assert_eq!(error["error"]["data"]["uri"], "c:1");
+    }
+
+    #[tokio::test]
+    async fn skills_are_listed_found_by_their_uri_and_read_as_folders() {
+        let server = builder()
+            .resources(Arc::new(Shelf("skill://", &[])))
+            .skills(Arc::new(Skills("skill://b/SKILL.md")))
+            .skills(Arc::new(Skills("skill://a/SKILL.md")))
+            .build();
+        let mut client = Client::connect(server.unwrap());
+        let about = client.ask("server/discover", json!({})).await;
+        assert_eq!(
+            about["result"]["capabilities"],
+            json!({"resources": {}, "extensions": {"io.modelcontextprotocol/skills": {"directoryRead": true}}})
+        );
+        let list = client.ask("skills/list", json!({})).await["result"].clone();
+        assert_eq!(list["skills"][0]["uri"], "skill://a/SKILL.md");
+        assert_eq!(list["skills"][1]["uri"], "skill://b/SKILL.md");
+        let uri = json!({"uri": "skill://hidden/SKILL.md"});
+        let one = client.ask("skills/get", uri).await["result"].clone();
+        assert_eq!(one["skill"]["frontmatter"]["name"], "hidden");
+        let uri = json!({"uri": "skill://a"});
+        let inside = client.ask("resources/directory/read", uri).await["result"].clone();
+        assert_eq!(inside["resources"][0]["uri"], "skill://a/a");
+        for result in [list, one, inside] {
+            assert_eq!(result["resultType"], "complete");
+            assert_eq!(result["cacheScope"], "private");
+            assert!(result["ttlMs"].is_u64());
+        }
+        for method in ["skills/get", "resources/directory/read"] {
+            let uri = json!({"uri": "other://a/SKILL.md"});
+            assert_eq!(client.ask(method, uri).await["error"]["code"], -32602);
+        }
+    }
+
+    #[test]
+    fn a_skill_that_nobody_can_read_or_that_is_there_twice_stops_the_server() {
+        let uri = || "skill://a/SKILL.md".to_owned();
+        let skills = || builder().skills(Arc::new(Skills("skill://a/SKILL.md")));
+        let without = skills().build().err();
+        assert_eq!(without, Some(BuildError::SkillsWithoutResources));
+        let other = skills().resources(Arc::new(Shelf("file:///", &[])));
+        let unread = Some(BuildError::SkillNotOwned { uri: uri() });
+        assert_eq!(other.build().err(), unread);
+        let twice = skills()
+            .skills(Arc::new(Skills("skill://a/SKILL.md")))
+            .resources(Arc::new(Shelf("skill://", &[])));
+        let twice = twice.build().err();
+        assert_eq!(twice, Some(BuildError::SkillTwice { uri: uri() }));
     }
 
     #[test]

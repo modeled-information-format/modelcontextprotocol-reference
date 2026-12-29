@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use clap::{ArgMatches, Args, Command, FromArgMatches};
-use mcpref_content::{File, Refused};
+use mcpref_content::{File, Reading, Refused};
 use mcpref_core::ServerBuilder;
 use mcpref_core::log::Event;
 
@@ -81,6 +81,17 @@ pub fn load<T>(
     kind: &'static str,
     serve: impl FnOnce(&str, Vec<File>) -> (T, Vec<Refused>),
 ) -> Result<T, StartError> {
+    load_all(options, kind, |kind, reading| {
+        serve(kind, reading.files.clone())
+    })
+}
+
+/// Like [`load`], for a feature that also has to know what could not be read.
+pub fn load_all<T>(
+    options: &ArgMatches,
+    kind: &'static str,
+    serve: impl FnOnce(&str, &Reading) -> (T, Vec<Refused>),
+) -> Result<T, StartError> {
     let options = ContentOptions::from_arg_matches(options).map_err(StartError::parts)?;
     let reading = options
         .content
@@ -88,7 +99,7 @@ pub fn load<T>(
         .map_or_else(Default::default, |folder| {
             mcpref_content::read(folder, kind)
         });
-    let (served, more) = serve(kind, reading.files);
+    let (served, more) = serve(kind, &reading);
     let mut refused = reading.refused;
     refused.extend(more);
     options.settle(kind, refused, false)?;

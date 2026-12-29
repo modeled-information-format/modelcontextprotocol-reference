@@ -49,17 +49,29 @@ files_of() {
     docker export "$name" | tar -tf - | grep -vE '^(\.dockerenv|dev/.*|proc/|sys/|etc/.*)$|/$' | sort >"$work/files" || true
 }
 
+meta='"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"check","version":"1"},"io.modelcontextprotocol/clientCapabilities":{}}'
+discover="$(printf '{"jsonrpc":"2.0","id":1,"method":"server/discover","params":{%s}}' "$meta")"
+# What the program offers when it runs over standard input and output, with nothing else.
+ask_first() {
+    docker run --rm --interactive --platform "linux/$1" "${limits[@]}" --network none "$image:$1" stdio <<<"$discover" 2>"$work/log"
+}
+
 # only: content
-# With the default features, the server has to serve each file in the folder content.
+# The server has to serve each file in the folder content, of every kind that is built in.
 content=()
-if [ -z "$features" ]; then
+docker run --rm --platform linux/arm64 --network none "$image:arm64" stdio --help >"$work/stdio" 2>/dev/null || true
+if grep -q -- --content "$work/stdio"; then
     # Some people's files can be read by nobody else, and the server runs as another user.
     cp -R content "$work/content"
+    offered="$(ask_first arm64)" || fail "arm64: the program failed: $(cat "$work/log")"
+    for folder in "$work"/content/*; do
+        case "$offered" in *"\"${folder##*/}\":{"* | *"/${folder##*/}\":{"*) ;; *) rm -r "$folder" ;; esac
+    done
     chmod -R go= "$work/content"
     docker buildx build --quiet --load --file content.Dockerfile --tag "$image:content" "$work/content" >/dev/null
     files_of "$image:content" none
     docker rm "$name" >/dev/null
-    (cd content && find . -type f | sed 's|^\./||' | sort) | diff - "$work/files" ||
+    (cd "$work/content" && find . -type f | sed 's|^\./||' | sort) | diff - "$work/files" ||
         fail "the content image does not hold the files of the folder content, and only those"
     content=(--mount "type=image,source=$image:content,destination=/content")
 fi
@@ -107,21 +119,25 @@ for arch in amd64 arm64; do
     # `scratch` has no loader and no libraries, so a program that starts is static.
     "${run[@]}" --help >"$work/help" || fail "$arch: the program does not start"
     has() { grep -qE "^  $1( |$)" "$work/help"; }
-    meta='"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"check","version":"1"},"io.modelcontextprotocol/clientCapabilities":{}}'
-    discover="$(printf '{"jsonrpc":"2.0","id":1,"method":"server/discover","params":{%s}}' "$meta")"
     expect() {
         case "$1" in *'"supportedVersions":["2026-07-28"]'*) ;; *) fail "$arch: unexpected answer: $1" ;; esac
     }
     if has stdio; then
-        answer="$("${run[@]}" stdio <<<"$discover" 2>"$work/log")" || fail "$arch: the program failed: $(cat "$work/log")"
+        answer="$(ask_first "$arch")" || fail "$arch: the program failed: $(cat "$work/log")"
         expect "$answer"
     fi
 
     # only: content
     # A file that cannot be served would stop the server, and one that is lost would change the number.
-    for kind in resources prompts; do
-        if ! has stdio || [ ${#content[@]} -eq 0 ] || [ ! -d "content/$kind" ]; then continue; fi
-        want="$(find "content/$kind" -type f ! -path content/resources/resources.toml | wc -l | xargs)"
+    for kind in resources prompts skills; do
+        if [ ${#content[@]} -eq 0 ] || [ ! -d "$work/content/$kind" ]; then continue; fi
+        want="$(cd "$work/content" && find "$kind" -type f ! -path resources/resources.toml ! -path 'skills/*' | wc -l | xargs)"
+        # The list of resources has the main file of each skill too.
+        # only: skills
+        if [ "$kind" != prompts ] && [ -d "$work/content/skills" ]; then
+            want=$((want + $(find "$work/content/skills" -name SKILL.md | wc -l)))
+        fi
+        # end: skills
         got=0
         cursor=""
         while :; do

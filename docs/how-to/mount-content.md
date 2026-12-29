@@ -53,8 +53,32 @@ nothing when it is not given. Braces around anything but a name, as in `${{ gith
 The server offers the `suggestions` while a person types. Any other value is accepted too.
 <!-- end: completion -->
 
+<!-- only: skills -->
+**Skills.** Every folder below `skills` with a `SKILL.md` becomes a skill: steps that a model follows, with the
+files that it needs for them. The header needs a `name`, which is also the name of the folder, and a
+`description` of what the skill does and when to use it:
+
+```markdown
+---
+name: review-text
+description: Reviews a text against the style guide. Use when someone asks for a review of a document.
+---
+Read the text, and compare it with [the style guide](references/style.md).
+```
+
+A client finds the skill as `skill://review-text/SKILL.md`, and loads the other files only when it needs them. It
+asks the person before it uses one. Skills can also be in folders of their own, such as
+`skills/billing/refunds/SKILL.md`. The [specification of Agent Skills](https://agentskills.io/specification) lists
+the other fields of the header.
+<!-- end: skills -->
+
 The folder `content` in this repository holds samples. Replace them with your own. `just check` fails
 when a file there cannot be served.
+
+<!-- only: template -->
+In this repository, add `--features skills` to `cargo run`, because the samples include a skill and that feature is off
+by default.
+<!-- end: template -->
 
 Try it without an image:
 
@@ -85,6 +109,11 @@ cargo run --features http -- http --content content
    ```bash
    docker push registry.example.com/team/content:1.0.0
    ```
+
+<!-- only: template -->
+In this repository, the server needs the feature `skills` for these samples too. Build its image with
+`--build-arg FEATURES=` and a list that has `skills`, such as `stdio,tools,resources,prompts,skills`.
+<!-- end: template -->
 
 A tag can be moved to other content. A digest cannot, so use the digest wherever you mount the image.
 
@@ -166,10 +195,20 @@ the reason. It refuses:
 - a prompt with a mistake in its header, with no text, or whose header and text name different arguments;
 <!-- end: prompts -->
 <!-- only: resources -->
-- a mistake in `resources.toml`, such as a file that does not exist.
+- a mistake in `resources.toml`, such as a file that does not exist;
 <!-- end: resources -->
+<!-- only: skills -->
+- a skill with a mistake in its header, a name that is not that of its folder, more than 512 files, or more than
+  16 MiB;
+- a file in `skills` that belongs to no skill;
+<!-- end: skills -->
+- a file that this user may not read.
 
 To start anyway, add `--skip-bad-content`. A file that cannot be served is left out, and what
-`resources.toml` says wrongly is not used. The log then says how many problems of each kind there were.
+`resources.toml` says wrongly is not used.
+<!-- only: skills -->
+If one file of a skill cannot be served, the whole skill is left out.
+<!-- end: skills -->
+The log then says how many problems of each kind there were.
 
 The server holds all of the content in memory. To change it, start a new container.

@@ -46,27 +46,3 @@ impl About {
         bad.then_some("its type is not a MIME type, such as text/markdown")
     }
 }
-
-/// The MIME type of a file that `resources.toml` gives no type.
-pub fn guess(path: &str, is_text: bool) -> &'static str {
-    let end = path.rsplit_once('.').map_or("", |(_, end)| end);
-    match end.to_ascii_lowercase().as_str() {
-        "css" => "text/css",
-        "csv" => "text/csv",
-        "gif" => "image/gif",
-        "htm" | "html" => "text/html",
-        "jpeg" | "jpg" => "image/jpeg",
-        "js" | "mjs" => "text/javascript",
-        "json" => "application/json",
-        "md" => "text/markdown",
-        "pdf" => "application/pdf",
-        "png" => "image/png",
-        "svg" => "image/svg+xml",
-        "toml" => "application/toml",
-        "webp" => "image/webp",
-        "xml" => "application/xml",
-        "yaml" | "yml" => "application/yaml",
-        _ if is_text => "text/plain",
-        _ => "application/octet-stream",
-    }
-}
