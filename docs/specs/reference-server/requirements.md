@@ -111,8 +111,8 @@ that I can sign, approve, and roll back each one.*
   it wants them, or an operator has listed it as trusted.
 - 6.8 THE server SHALL sign each webhook delivery, and SHALL refuse a signing secret that does not
   meet the Events specification.
-- 6.9 WHERE authorization is on, THE server SHALL let a caller subscribe only to an event type and
-  arguments that the caller may see, and SHALL check this again while it delivers.
+- 6.9 WHERE authorization is on, THE server SHALL let a caller poll or subscribe only to an event
+  type and arguments that the caller may see, and SHALL check this again while it delivers.
 
 ## 7. Container
 

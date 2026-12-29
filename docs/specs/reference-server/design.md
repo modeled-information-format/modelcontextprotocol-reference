@@ -167,8 +167,9 @@ webhooks are on. (3.4, 6.3)
   to return. Without this, a caller could flood someone else's address. An operator can also list
   trusted addresses, which skip the challenge. The result is kept for each caller and address. (6.7)
 - The event provider trait has a function that says whether a caller may see an event type with given
-  arguments. It has no default, so an author has to decide. It runs when a caller subscribes and at a
-  set interval after that. When access ends, so does the subscription. (6.9)
+  arguments. It has no default, so an author has to decide. It runs on every
+  poll, when a push stream or webhook subscription starts, and at a set interval while that lasts. When
+  access ends, so does the subscription. (6.9)
 - Each delivery is signed as the Events specification describes, and signed again on each retry. (6.8)
 - `rmcp`'s `TaskManager` finds a task by its ID alone. So `mcpref-tasks` stores the caller with each
   task and checks it before `tasks/get`, `tasks/update`, and `tasks/cancel`. Another caller gets the same answer as for an unknown ID. A test uses two callers. (6.3)
