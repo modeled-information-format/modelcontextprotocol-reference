@@ -27,6 +27,7 @@ libraries are left out, because some hold whole requests.
 |---|---|
 | `server_started`, `server_stopped` | The program starts to serve, and stops |
 | `request_finished` | A request was answered |
+| `request_refused` | An older client sent `initialize` or `ping`, which this version of the protocol does not have |
 | `tool_finished` | A tool call was answered. `refused` means that the tool did not run |
 | `audit_failed` | The second record of a change could not be written |
 | `panic` | Code failed. The fields `file` and `line` say where. Its message is left out |
@@ -49,4 +50,5 @@ disk before the change is made. If it cannot be written, the call is refused.
 
 An `ended` record comes when the work really ends. A tool that cannot be stopped can answer
 `timed_out` first and get its record later. If the program is killed, a change can have no `ended`
-record: treat its outcome as unknown.
+record: treat its outcome as unknown. If the disk fails, a record can appear twice, or a line can hold half
+a record: ignore both.

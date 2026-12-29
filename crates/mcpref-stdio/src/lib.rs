@@ -4,6 +4,7 @@ use std::borrow::Cow;
 use std::io;
 use std::pin::Pin;
 
+use mcpref_core::log::Event;
 use mcpref_core::{PROTOCOL_VERSION, Server};
 use rmcp::ErrorData;
 use rmcp::model::{
@@ -113,15 +114,20 @@ fn refuse(message: &ClientJsonRpcMessage) -> Option<ServerJsonRpcMessage> {
     let ClientJsonRpcMessage::Request(request) = message else {
         return None;
     };
-    let error = match &request.request {
-        ClientRequest::InitializeRequest(old) => ErrorData::unsupported_protocol_version(
-            old.params.protocol_version.clone(),
-            &[PROTOCOL_VERSION],
+    let (method, error) = match &request.request {
+        ClientRequest::InitializeRequest(old) => (
+            "initialize",
+            ErrorData::unsupported_protocol_version(
+                old.params.protocol_version.clone(),
+                &[PROTOCOL_VERSION],
+            ),
         ),
-        ClientRequest::PingRequest(_) => {
-            ErrorData::new(ErrorCode::METHOD_NOT_FOUND, PingRequestMethod::VALUE, None)
-        },
+        ClientRequest::PingRequest(_) => (
+            PingRequestMethod::VALUE,
+            ErrorData::new(ErrorCode::METHOD_NOT_FOUND, PingRequestMethod::VALUE, None),
+        ),
         _ => return None,
     };
+    Event::new("request_refused").method(method).info();
     Some(ServerJsonRpcMessage::error(error, Some(request.id.clone())))
 }
