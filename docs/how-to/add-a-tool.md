@@ -16,6 +16,8 @@ You need the tools that [CONTRIBUTING.md](../../CONTRIBUTING.md) lists.
 2. Open `crates/mcpref-custom/src/get_forecast.rs`. Change:
    - `DESCRIPTION`, to say when to use the tool and what it returns. A model reads it to choose the tool.
    - `Input`, to the arguments. The comment of each field becomes its description.
+     Every struct and enum inside it needs `#[serde(deny_unknown_fields)]`, so that a misspelled name is
+     refused. The server does not start without it, and names the type.
    - `sample`, to arguments that give a result. The safety tests use them.
    - `run`, to the work itself. In an error, say what was wrong and what to do next.
    - `OPEN_WORLD`, to `true` if the tool reaches other systems.
