@@ -176,18 +176,27 @@ conformant". The suite has no Events or Server Cards scenarios, so this project 
 ## Template
 
 `cargo-generate` normally fills in `{{ placeholders }}`, but those would stop the template itself
-from compiling. Instead, a hook script replaces the `mcpref` prefix and removes the crates that
-were not chosen. The template stays a normal project that `just check` can test. (1.3, 1.4)
+from compiling. Instead, `cargo-generate.toml` excludes every file from filling in, which also
+protects `{{argument}}` in prompts and `${{ }}` in workflows. A hook script then does the work:
+
+- It replaces `mcpref-` with the project's name and a hyphen, and `mcpref_` with the name in
+  underscores and an underscore, because Rust code cannot use a hyphen.
+- It removes the crates that were not chosen.
+- It removes `mcpref-conformance` and its step in `just check`. That suite tests the template, and
+  needs features that a small project does not have.
+
+The template stays a normal project that `just check` can test. (1.3, 1.4)
 
 `cargo-generate` cannot bring later fixes into a project it created. The README says so.
 
 ## Testing
 
 - Unit tests in each crate; behavior tests against the real program over both transports.
-- The official conformance suite, at a pinned version, in `just check`. It needs Node.
+- The official conformance suite, at a pinned version, in the template's own `just check`. It needs
+  Node.
 - `just features` builds and tests no features, each alone, and all.
-- `just template` generates three projects (smallest, default, everything) and runs each one's
-  own checks.
+- `just template` generates three projects (smallest, default, everything), each with a hyphen in its
+  name, and runs each one's own checks. It also compares prompts and workflows with the originals.
 - `just container` builds the `scratch` image and runs it with content mounted, with a read-only
   file system and a non-root user.
 
