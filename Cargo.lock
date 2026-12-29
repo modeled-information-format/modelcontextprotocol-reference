@@ -1086,6 +1086,7 @@ dependencies = [
  "mcpref-completion",
  "mcpref-content",
  "mcpref-core",
+ "mcpref-events",
  "mcpref-http",
  "mcpref-input",
  "mcpref-skills",
@@ -1134,6 +1135,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcpref-custom-events"
+version = "0.1.0"
+dependencies = [
+ "mcpref-core",
+ "mcpref-events",
+ "schemars",
+ "serde",
+ "tokio",
+]
+
+[[package]]
+name = "mcpref-events"
+version = "0.1.0"
+dependencies = [
+ "jiff",
+ "jsonschema",
+ "mcpref-core",
+ "rmcp",
+ "schemars",
+ "serde",
+ "serde_json",
+ "serde_path_to_error",
+ "sha2",
+ "thiserror",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "mcpref-example"
 version = "0.1.0"
 dependencies = [
@@ -1153,6 +1183,7 @@ name = "mcpref-http"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "base64",
  "hyper",
  "hyper-util",
  "mcpref-core",
@@ -1233,6 +1264,8 @@ dependencies = [
  "mcpref-content",
  "mcpref-core",
  "mcpref-custom",
+ "mcpref-custom-events",
+ "mcpref-events",
  "mcpref-example",
  "mcpref-http",
  "mcpref-https",

@@ -42,6 +42,9 @@ description: Where to find each page about this server.
 <!-- only: subscriptions -->
 - [Tell clients what changed](how-to/report-changes.md): report a change while the server runs
 <!-- end: subscriptions -->
+<!-- only: events -->
+- [Tell clients about events](how-to/publish-events.md): let them hear what happens in another system
+<!-- end: events -->
 
 ## Reference
 

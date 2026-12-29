@@ -13,6 +13,8 @@ pub mod auth;
 mod completion;
 #[cfg(feature = "content")]
 pub mod content;
+#[cfg(feature = "events")]
+mod events;
 #[cfg(feature = "http")]
 mod http;
 #[cfg(feature = "https")]
@@ -75,6 +77,8 @@ pub(crate) const FEATURES: &[&dyn Feature] = &[
     &apps::Apps,
     #[cfg(feature = "subscriptions")]
     &subscriptions::Subscriptions,
+    #[cfg(feature = "events")]
+    &events::Events,
     #[cfg(feature = "auth")]
     &auth::Extensions,
 ];

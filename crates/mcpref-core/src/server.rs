@@ -31,8 +31,9 @@ use tokio_util::sync::CancellationToken;
 use crate::log::{Event, Outcome};
 use crate::{
     Background, BuildError, CallContext, Caller, Changes, CompletionProvider, ExtensionProvider,
-    Identity, InputProvider, PROTOCOL_VERSION, Page, PromptProvider, ResourceProvider, Round,
-    SkillProvider, SubscriptionProvider, TaskProvider, ToolProvider, TraceParent, UserInput, page,
+    Identity, InputProvider, NameHeader, PROTOCOL_VERSION, Page, PromptProvider, ResourceProvider,
+    Round, SkillProvider, SubscriptionProvider, TaskProvider, ToolProvider, TraceParent, UserInput,
+    page,
 };
 
 /// How many items one page of a list holds.
@@ -262,7 +263,10 @@ impl ServerBuilder {
                 count: AtomicU64::new(0),
             }),
             CancellationToken::new(),
-            |_| None,
+            Find {
+                caller: |_| None,
+                name: |_| None,
+            },
         ))
     }
 }
@@ -375,10 +379,14 @@ struct Parts {
 
 /// A server that is ready for a transport. A copy shares everything with the original.
 #[derive(Clone)]
-pub struct Server(Arc<Parts>, CancellationToken, FindCaller);
+pub struct Server(Arc<Parts>, CancellationToken, Find);
 
-/// Finds the caller that a transport has verified, in what it keeps beside each request.
-type FindCaller = fn(&Extensions) -> Option<Caller>;
+/// Finds what a transport keeps beside each request.
+#[derive(Clone, Copy)]
+struct Find {
+    caller: fn(&Extensions) -> Option<Caller>,
+    name: fn(&Extensions) -> Option<NameHeader>,
+}
 
 impl Server {
     /// The transport cancels this when no more requests can come, so that subscriptions end with a result.
@@ -409,8 +417,15 @@ impl Server {
     /// Tells the server where a transport keeps the caller that it has verified. Without this, a caller is
     /// only who it says it is.
     #[must_use]
-    pub fn with_callers(mut self, find: FindCaller) -> Self {
-        self.2 = find;
+    pub const fn with_callers(mut self, find: fn(&Extensions) -> Option<Caller>) -> Self {
+        self.2.caller = find;
+        self
+    }
+
+    /// Tells the server where a transport keeps the header `Mcp-Name`. Without this, there is none to check.
+    #[must_use]
+    pub const fn with_names(mut self, find: fn(&Extensions) -> Option<NameHeader>) -> Self {
+        self.2.name = find;
         self
     }
 
@@ -428,7 +443,13 @@ impl Server {
         let started = Instant::now();
         let trace = request.meta.get_traceparent();
         let trace = trace.and_then(TraceParent::parse);
-        let result = work(CallContext::new(number, request, self.2)).await;
+        let result = work(CallContext::new(
+            number,
+            request,
+            self.2.caller,
+            self.1.clone(),
+        ))
+        .await;
         let outcome = if result.is_ok() {
             Outcome::Ok
         } else {
@@ -501,6 +522,19 @@ impl Parts {
             _ => None,
         }
     }
+}
+
+/// Whoever passes a request on decides by its header, so the header has to name what the request names.
+fn check_name(header: Option<NameHeader>, params: Option<&Value>) -> Result<(), ErrorData> {
+    let name = params.and_then(|params| params["name"].as_str());
+    let message = match (header, name) {
+        (None, _) | (Some(NameHeader::Missing), None) => return Ok(()),
+        (Some(NameHeader::Is(header)), Some(name)) if header == name => return Ok(()),
+        (Some(NameHeader::Missing), Some(_)) => "the header Mcp-Name is missing",
+        (Some(NameHeader::Unreadable), _) => "the header Mcp-Name cannot be read",
+        (Some(NameHeader::Is(_)), _) => "the header Mcp-Name does not match the request",
+    };
+    Err(ErrorData::header_mismatch(message, None))
 }
 
 /// The page of a list that a request asks for.
@@ -702,7 +736,9 @@ impl ServerHandler for Server {
                 })
                 .await;
         };
+        let header = (self.2.name)(&context.extensions).filter(|_| provider.named(method));
         self.answer(method, context, |call| async {
+            check_name(header, request.params.as_ref())?;
             let mut result = provider.handle(method, request.params, call).await?;
             result
                 .entry("resultType")

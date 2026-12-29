@@ -26,7 +26,7 @@ gate: check features container
 features:
     node scripts/features.mjs
 
-# Add a working sample, with a test: `just new tool NAME` or `just new feature NAME`
+# Add a working sample, with a test: `just new tool NAME`, `just new event NAME`, or `just new feature NAME`
 new KIND NAME:
     node scripts/new.mjs {{quote(KIND)}} {{quote(NAME)}}
 
@@ -35,7 +35,7 @@ container FEATURES="":
     scripts/container.sh {{quote(FEATURES)}}
 
 # only: template
-# Add a tool and a feature to a copy of this project, and check the copy
+# Add a tool, an event, and a feature to a copy of this project, and check the copy
 check-new:
     scripts/check-new.sh
 

@@ -47,5 +47,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
   settings name it, and clients without pages get the text.
 - A server card and an AI Catalog, off by default, tell a client about the server before it connects. A test
   compares the card with the published schema.
+- Events, off by default: a client polls for what happened in another system, or keeps a stream open. The author
+  has to say who may hear of each event. `just new event NAME` adds one with a test.
 - The official conformance suite runs in `just check`. A result that is not the listed one fails it.
 - A sample content image that holds only files, and a guide to mount it in Docker and Kubernetes.

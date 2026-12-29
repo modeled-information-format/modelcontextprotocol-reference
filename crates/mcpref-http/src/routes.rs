@@ -11,8 +11,10 @@ use axum::http::{HeaderMap, HeaderValue, Method, StatusCode};
 use axum::middleware::{Next, from_fn, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
+use base64::Engine;
+use base64::prelude::BASE64_STANDARD;
 use mcpref_core::log::Event;
-use mcpref_core::{Caller, Server};
+use mcpref_core::{Caller, NameHeader, Server};
 use rmcp::ServerHandler;
 use rmcp::transport::streamable_http_server::session::never::NeverSessionManager;
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
@@ -52,10 +54,12 @@ pub fn routes(
         guard: settings.guard.clone(),
         server: server.clone(),
     };
-    let server = server.with_callers(|request| {
-        let parts = request.get::<Parts>()?;
-        parts.extensions.get::<Caller>().cloned()
-    });
+    let server = server
+        .with_callers(|request| {
+            let parts = request.get::<Parts>()?;
+            parts.extensions.get::<Caller>().cloned()
+        })
+        .with_names(|request| Some(name(&request.get::<Parts>()?.headers)));
     let service = StreamableHttpService::new(
         move || Ok(server.connection()),
         Arc::new(NeverSessionManager::default()),
@@ -86,6 +90,23 @@ pub fn routes(
         // Any web page may read these.
         .merge(documents)
         .layer(from_fn(log_refusals))
+}
+
+/// The name in a header, which can also be in Base64.
+fn name(headers: &HeaderMap) -> NameHeader {
+    let mut sent = headers.get_all("mcp-name").iter();
+    let Some(header) = sent.next() else {
+        return NameHeader::Missing;
+    };
+    let text = header.to_str().ok().filter(|_| sent.next().is_none());
+    let name = text.and_then(|text| {
+        let coded = text.strip_prefix("=?base64?");
+        match coded.and_then(|text| text.strip_suffix("?=")) {
+            Some(coded) => String::from_utf8(BASE64_STANDARD.decode(coded).ok()?).ok(),
+            None => Some(text.to_owned()),
+        }
+    });
+    name.map_or(NameHeader::Unreadable, NameHeader::Is)
 }
 
 fn readiness(stopping: &CancellationToken) -> StatusCode {

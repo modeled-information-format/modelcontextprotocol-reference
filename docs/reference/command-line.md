@@ -116,6 +116,14 @@ This option is for questions to the user:
 | `--state-key-file PATH` | A new key at each start. `http` needs one | The file with the key that signs what a client keeps while the user answers. It needs at least 32 bytes, for example from `openssl rand -hex 32` |
 <!-- end: input -->
 
+<!-- only: events -->
+This option is for events. [Tell clients about events](../how-to/publish-events.md) explains them:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--max-event-streams NUMBER` | 64 | How many streams of events may be open at once, from 1 to 1024. One caller with a token may have a quarter of them. The next one is told to try again |
+<!-- end: events -->
+
 <!-- only: tasks -->
 These options are for tasks. [Run long work as a task](../how-to/run-long-work.md) explains them:
 

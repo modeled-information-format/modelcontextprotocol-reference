@@ -1,7 +1,11 @@
 //! What a provider knows about the request it answers.
 
-use rmcp::model::{ClientCapabilities, Extensions, ProgressNotificationParam, ProgressToken};
+use rmcp::model::{
+    ClientCapabilities, CustomNotification, Extensions, JsonObject, ProgressNotificationParam,
+    ProgressToken, RequestId, ServerNotification,
+};
 use rmcp::service::{Peer, RequestContext, RoleServer};
+use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use crate::{Background, UserInput};
@@ -60,6 +64,46 @@ impl Progress {
     }
 }
 
+/// The key in `_meta` that names the request that a notification belongs to.
+const SUBSCRIPTION_ID: &str = "io.modelcontextprotocol/subscriptionId";
+
+/// Sends the notifications of an extension while it answers a request, such as the news of a subscription.
+/// Over HTTP, the first one turns the answer into a stream.
+#[derive(Debug, Clone, Default)]
+pub struct Notices {
+    to: Option<(Peer<RoleServer>, RequestId)>,
+}
+
+impl Notices {
+    /// The `_meta` of each notification, and of the result, which names the request.
+    pub fn meta(&self) -> JsonObject {
+        let id = self.to.as_ref().map(|(_, id)| id);
+        JsonObject::from_iter(id.map(|id| (SUBSCRIPTION_ID.to_owned(), json!(id))))
+    }
+
+    /// Sends one notification. It waits for a slow client, and is false when the client is gone.
+    pub async fn send(&self, method: &'static str, mut params: JsonObject) -> bool {
+        let Some((peer, _)) = &self.to else {
+            return false;
+        };
+        params.insert("_meta".to_owned(), Value::Object(self.meta()));
+        let notice = CustomNotification::new(method, Some(Value::Object(params)));
+        let notice = ServerNotification::CustomNotification(notice);
+        peer.send_notification(notice).await.is_ok()
+    }
+}
+
+/// The header `Mcp-Name` of a request, which repeats a name in it for whoever passes the request on.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NameHeader {
+    /// It was not sent.
+    Missing,
+    /// It was sent twice, or is not text.
+    Unreadable,
+    /// The name.
+    Is(String),
+}
+
 /// What a provider knows about the request it answers. It never holds the caller's token.
 #[derive(Debug, Clone)]
 #[non_exhaustive]
@@ -79,6 +123,10 @@ pub struct CallContext {
     pub input: UserInput,
     /// Runs work that goes on after the call.
     pub background: Background,
+    /// Sends the notifications of an extension.
+    pub notices: Notices,
+    /// Is cancelled when the server stops. An answer that has no end of its own then ends.
+    pub closing: CancellationToken,
 }
 
 impl CallContext {
@@ -92,6 +140,8 @@ impl CallContext {
             capabilities: ClientCapabilities::default(),
             input: UserInput::default(),
             background: Background::default(),
+            notices: Notices::default(),
+            closing: CancellationToken::new(),
         }
     }
 
@@ -99,6 +149,7 @@ impl CallContext {
         number: u64,
         request: RequestContext<RoleServer>,
         verified: fn(&Extensions) -> Option<Caller>,
+        closing: CancellationToken,
     ) -> Self {
         let caller = verified(&request.extensions).unwrap_or_else(|| {
             Caller::claimed(
@@ -115,6 +166,10 @@ impl CallContext {
             cancelled: request.ct,
             input: UserInput::default(),
             background: Background::default(),
+            notices: Notices {
+                to: Some((request.peer.clone(), request.id)),
+            },
+            closing,
             progress: Progress {
                 to: token.map(|token| (request.peer, token)),
             },

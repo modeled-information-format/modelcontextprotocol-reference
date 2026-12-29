@@ -10,6 +10,7 @@ members = [
     "crates/mcpref-tasks",
     "crates/mcpref-apps",
     "crates/mcpref-server-card",
+    "crates/mcpref-events",
     "crates/mcpref-completion",
     "crates/mcpref-input",
     "crates/mcpref-subscriptions",
@@ -21,6 +22,7 @@ members = [
     "crates/mcpref-telemetry",
     "crates/mcpref-example",
     "crates/mcpref-custom",
+    "crates/mcpref-custom-events",
     "crates/mcpref-testkit",
     "crates/mcpref-server",
     # only: template
@@ -106,6 +108,10 @@ version = "0.1.0"
 path = "crates/mcpref-server-card"
 version = "0.1.0"
 
+[workspace.dependencies.mcpref-events]
+path = "crates/mcpref-events"
+version = "0.1.0"
+
 [workspace.dependencies.mcpref-completion]
 path = "crates/mcpref-completion"
 version = "0.1.0"
@@ -148,6 +154,10 @@ version = "0.1.0"
 
 [workspace.dependencies.mcpref-custom]
 path = "crates/mcpref-custom"
+version = "0.1.0"
+
+[workspace.dependencies.mcpref-custom-events]
+path = "crates/mcpref-custom-events"
 version = "0.1.0"
 
 [workspace.dependencies.mcpref-testkit]

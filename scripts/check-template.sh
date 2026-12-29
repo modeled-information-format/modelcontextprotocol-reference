@@ -3,7 +3,7 @@
 #   smallest   only standard input and output
 #   small      with tools and tasks; then adds a tool, which has to answer from a container
 #   web-only   over HTTP alone, with skills and other files
-#   by-auth    authorization, which turns HTTP on, and pages without tasks
+#   by-auth    authorization, which turns HTTP on, pages without tasks, a server card, and events
 #   everything all features, with a description full of marks that mean something to a shell or to Rust
 # Also checks that an answer that cannot be used is refused.
 #
@@ -76,11 +76,11 @@ check() {
 }
 
 generate my-smallest "A server" com.example stdio || fail "$(cat "$work/log")"
-check my-smallest 'my[-_]smallest[-_](https?|auth|tools|custom|example|testkit|content|resources|prompts|skills|completion|input|tasks|apps|subscriptions|server-card|telemetry)' \
-    'feature = "(https?|auth|tools|example|content|resources|prompts|skills|completion|input|tasks|apps|subscriptions|server-card|telemetry)"' 'mount-content|content\.Dockerfile|ask-the-user|run-long-work|show-a-page|publish-a-card|report-changes|serve-over-http|check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
+check my-smallest 'my[-_]smallest[-_](https?|auth|tools|custom(-events)?|example|testkit|content|resources|prompts|skills|completion|input|tasks|apps|subscriptions|events|server-card|telemetry)' \
+    'feature = "(https?|auth|tools|example|content|resources|prompts|skills|completion|input|tasks|apps|subscriptions|events|server-card|telemetry)"' 'mount-content|content\.Dockerfile|ask-the-user|run-long-work|show-a-page|publish-a-card|publish-events|report-changes|serve-over-http|check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
 
 generate my-small "A server" org.example.tools-team stdio,http,tools,tasks || fail "$(cat "$work/log")"
-check my-small 'my[-_]small[-_](https|auth|example|content|resources|prompts|skills|completion|input|apps|subscriptions|server-card|telemetry)' 'feature = "(https|auth|example|content|resources|prompts|skills|completion|input|apps|subscriptions|server-card|telemetry)"' 'publish-a-card|check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
+check my-small 'my[-_]small[-_](https|auth|example|content|resources|prompts|skills|completion|input|apps|subscriptions|events|server-card|telemetry)' 'feature = "(https|auth|example|content|resources|prompts|skills|completion|input|apps|subscriptions|events|server-card|telemetry)"' 'publish-a-card|publish-events|check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
 (
     cd "$work/my-small"
     just new tool say_hello
@@ -106,7 +106,7 @@ check web-only 'web[-_]only[-_]stdio' '(web-only|--) stdio' 'FEATURES=[a-z,]*(st
 (cd "$work/web-only" && just container)
 
 # The first feature turns a transport on, so no other is needed.
-generate by-auth "A server" com.example auth,apps,server-card || fail "$(cat "$work/log")"
+generate by-auth "A server" com.example auth,apps,server-card,events || fail "$(cat "$work/log")"
 check by-auth
 
 # None of this may run, and all of it has to come back as it was.
