@@ -90,8 +90,11 @@ until it ends, and its second audit record is written then.
 
 **The safety tests find the tools themselves.** `mcpref-testkit` reads the registry itself, so it
 also finds tools that are switched off. It fails if it tested fewer tools than are registered. It tests
-each for an unknown argument, its annotations, its name, the size limit, and private text
-in logs. A new tool is covered from its first build. (10.7)
+each definition for a name, a description, and annotations.
+
+It also calls each tool, to test unknown arguments, the size limit, and private text in logs. A
+read-only tool runs with a sample input from its author. A tool that writes never runs for real here:
+its author supplies a stand-in for whatever it changes, and the build fails without one. A new tool is covered from its first build. (10.7)
 
 **A new feature crate** implements a provider trait. It is added in two places: `Cargo.toml` and the
 one file in `mcpref-server` that lists the features. `just new feature` writes both. (10.2, 10.8)

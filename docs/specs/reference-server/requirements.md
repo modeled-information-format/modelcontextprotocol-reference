@@ -177,7 +177,7 @@ the safe way is also the easy way.*
 - 10.6 IF a tool fails, panics, or passes its time limit, THEN THE server SHALL answer that call with
   an error and keep serving the others.
 - 10.7 THE project SHALL run one set of safety tests against every registered tool, with no list to
-  keep up to date.
+  keep up to date. They SHALL NOT make a real change.
 - 10.8 WHEN a developer adds a feature crate, THE change SHALL NOT edit `mcpref-core` or another
   feature crate.
 
