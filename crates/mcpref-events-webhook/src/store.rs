@@ -1,7 +1,7 @@
 //! Every subscription of this server.
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 
 use mcpref_events::fault;
 use rmcp::ErrorData;
@@ -23,6 +23,8 @@ const ASKS_ON_HOST: usize = 60;
 #[derive(Default)]
 struct Kept {
     lines: BTreeMap<String, Arc<Line>>,
+    /// The places of each caller. They stay as long as a subscription or a request holds them.
+    places: BTreeMap<String, Weak<Semaphore>>,
     asks: Pace,
 }
 
@@ -48,16 +50,20 @@ impl Kept {
         Ok(())
     }
 
-    fn add(
-        &mut self,
-        limits: Limits,
-        owner: &str,
-        make: impl FnOnce(Arc<Semaphore>) -> Line,
-    ) -> Result<Arc<Line>, ErrorData> {
-        self.room(owner, limits)?;
-        let places = self.of(owner).next().map(|line| Arc::clone(&line.places));
-        let places = places.unwrap_or_else(|| Arc::new(Semaphore::new(EACH_AT_ONCE)));
-        let line = Arc::new(make(places));
+    fn places(&mut self, owner: &str) -> Arc<Semaphore> {
+        self.places.retain(|_, places| places.strong_count() > 0);
+        let known = self.places.get(owner).and_then(Weak::upgrade);
+        known.unwrap_or_else(|| {
+            let places = Arc::new(Semaphore::new(EACH_AT_ONCE));
+            self.places
+                .insert(owner.to_owned(), Arc::downgrade(&places));
+            places
+        })
+    }
+
+    fn add(&mut self, limits: Limits, line: Line) -> Result<Arc<Line>, ErrorData> {
+        self.room(&line.owner, limits)?;
+        let line = Arc::new(line);
         let old = self.lines.insert(line.id.clone(), Arc::clone(&line));
         // The same request came twice at the same moment. Only one of them may deliver.
         if let Some(old) = old {
@@ -111,12 +117,13 @@ impl Store {
         self.kept().room(owner, self.limits)
     }
 
-    pub fn add(
-        &self,
-        owner: &str,
-        make: impl FnOnce(Arc<Semaphore>) -> Line,
-    ) -> Result<Arc<Line>, ErrorData> {
-        self.kept().add(self.limits, owner, make)
+    /// How much this caller may have on its way at once, for all of its subscriptions together.
+    pub fn places(&self, owner: &str) -> Arc<Semaphore> {
+        self.kept().places(owner)
+    }
+
+    pub fn add(&self, line: Line) -> Result<Arc<Line>, ErrorData> {
+        self.kept().add(self.limits, line)
     }
 
     /// Whether the address already gets events of this caller, so that it has said that it wants them.

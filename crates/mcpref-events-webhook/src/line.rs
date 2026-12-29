@@ -19,7 +19,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::address::Address;
 use crate::message::Message;
-use crate::post::{Office, reason};
+use crate::post::{Office, Places, reason};
 use crate::secret::{Secret, Secrets};
 use crate::store::Store;
 
@@ -153,12 +153,7 @@ impl Line {
     }
 
     /// Sends a message once. Says whether it is settled, so that it must not be sent again.
-    async fn attempt(
-        &self,
-        office: &Office,
-        message: &Message,
-        places: impl Send + 'static,
-    ) -> bool {
+    async fn attempt(&self, office: &Office, message: &Message, places: Places) -> bool {
         let at = (office.now)().as_second();
         let signature = self.state().secrets.sign(&message.id, at, &message.body);
         let Some(signature) = signature else {
@@ -187,9 +182,7 @@ impl Line {
     async fn send(self: Arc<Self>, office: Arc<Office>, message: Message) -> Fate {
         for wait in WAITS {
             tokio::time::sleep(wait).await;
-            // In this order, so that a caller with a slow address does not take the places of the others.
-            let own = Arc::clone(&self.places).acquire_owned().await;
-            let place = office.place().await;
+            let places = office.places(&self.places).await;
             // Last, because the waiting may have taken long.
             match tokio::time::timeout(CHECK, self.reader.access()).await {
                 Ok(Access::Allowed) => {},
@@ -197,7 +190,7 @@ impl Line {
                 // Nobody knows whether the caller may, so nothing is sent, and the next attempt asks again.
                 Err(_) => continue,
             }
-            if self.attempt(&office, &message, (own, place)).await {
+            if self.attempt(&office, &message, places).await {
                 return Fate::Settled;
             }
         }
@@ -340,7 +333,7 @@ impl Courier {
         let message = Message::terminated(&self.office.names, &error);
         let office = &self.office;
         self.line
-            .attempt(office, &message, office.place().await)
+            .attempt(office, &message, office.places(&self.line.places).await)
             .await;
     }
 }

@@ -11,6 +11,7 @@ use rmcp::ErrorData;
 use rmcp::model::JsonObject;
 use serde::Deserialize;
 use serde_json::{Value, json};
+use tokio::sync::Semaphore;
 use tokio::time::Instant;
 
 use crate::address::{Address, Trusted};
@@ -131,17 +132,17 @@ impl Webhooks {
             return Ok(answer);
         }
         self.store.room(owner)?;
-        self.confirm(owner, &address, &id, &secret).await?;
+        let places = self.store.places(owner);
+        self.confirm(owner, &places, &address, &id, &secret).await?;
         // The same request may have come twice, and the other one was faster.
         if let Some(answer) = self.renew(&id, &secret, time) {
             return Ok(answer);
         }
         let (before, until) = self.until(time);
         let reader = Arc::from(asked.reader);
-        let line = self.store.add(owner, |places| {
-            let who = (id, owner.to_owned(), address);
-            Line::new(who, reader, places, secret, (asked.place.at, until))
-        })?;
+        let who = (id, owner.to_owned(), address);
+        let line = Line::new(who, reader, places, secret, (asked.place.at, until));
+        let line = self.store.add(line)?;
         let answer = json!({
             "id": line.id,
             "refreshBefore": before,
@@ -186,6 +187,7 @@ impl Webhooks {
     async fn confirm(
         &self,
         owner: &str,
+        places: &Arc<Semaphore>,
         address: &Address,
         id: &str,
         secret: &Secret,
@@ -193,18 +195,22 @@ impl Webhooks {
         let failed = |fault| fault::callback(reason(fault));
         let is_trusted = self.trusted.iter().any(|one| one.holds(address));
         if is_trusted || self.store.has_asked(owner, address) {
-            return self.office.check(address).await.map_err(failed);
+            let office = &self.office;
+            let checked = office.check(address, office.places(places).await).await;
+            return checked.map_err(failed);
         }
         self.store.may_ask(owner, address)?;
         let names = &self.office.names;
         let challenge = names.next();
         let message = Message::verification(names, &challenge);
         let sent = {
-            let place = self.office.place().await;
+            let places = self.office.places(places).await;
             let at = (self.office.now)().as_second();
             let signature = Secrets::new(secret.clone()).sign(&message.id, at, &message.body);
             let signed = (at, signature.unwrap_or_default());
-            self.office.send(address, id, &message, signed, place).await
+            self.office
+                .send(address, id, &message, signed, places)
+                .await
         };
         let reply = sent.map_err(failed)?;
         let said: Option<Value> = serde_json::from_slice(&reply.body).ok();

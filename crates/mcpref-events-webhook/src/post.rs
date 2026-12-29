@@ -43,6 +43,12 @@ pub const fn reason(fault: Fault) -> &'static str {
     }
 }
 
+/// What one request holds while it is on its way: a place of its caller, and one that all callers share.
+pub struct Places {
+    _own: Option<OwnedSemaphorePermit>,
+    _shared: Option<OwnedSemaphorePermit>,
+}
+
 /// What every subscription needs to send something.
 pub struct Office {
     post: Arc<dyn Post>,
@@ -62,15 +68,24 @@ impl Office {
         }
     }
 
-    /// Waits until one more request may be on its way.
-    pub async fn place(&self) -> Option<OwnedSemaphorePermit> {
-        Arc::clone(&self.places).acquire_owned().await.ok()
+    /// Waits until one more request of this caller may be on its way. First for a place of its own, so that a
+    /// caller with a slow address does not take the places of the others.
+    pub async fn places(&self, own: &Arc<Semaphore>) -> Places {
+        let own = Arc::clone(own).acquire_owned().await.ok();
+        let shared = Arc::clone(&self.places).acquire_owned().await.ok();
+        Places {
+            _own: own,
+            _shared: shared,
+        }
     }
 
-    pub async fn check(&self, address: &Address) -> Result<(), Fault> {
-        let _place = self.place().await;
+    /// Checks where an address leads. It keeps `places` as `send` does.
+    pub async fn check(&self, address: &Address, places: Places) -> Result<(), Fault> {
         let (post, uri) = (Arc::clone(&self.post), address.uri.clone());
-        let work = tokio::task::spawn_blocking(move || post.check(&uri));
+        let work = tokio::task::spawn_blocking(move || {
+            let _places = places;
+            post.check(&uri)
+        });
         work.await.unwrap_or(Err(Fault::Unreachable))
     }
 
@@ -82,7 +97,7 @@ impl Office {
         subscription: &str,
         message: &Message,
         signed: (i64, String),
-        places: impl Send + 'static,
+        places: Places,
     ) -> Result<Reply, Fault> {
         let (at, signature) = signed;
         let request = Request::post(&to.uri)

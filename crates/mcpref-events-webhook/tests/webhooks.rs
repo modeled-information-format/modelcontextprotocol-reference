@@ -131,6 +131,12 @@ mod webhooks {
 
     impl Post for World {
         fn check(&self, address: &Uri) -> Result<(), Fault> {
+            if address.path() == "/crowded" {
+                let here = self.here.fetch_add(1, Ordering::SeqCst) + 1;
+                self.most.fetch_max(here, Ordering::SeqCst);
+                std::thread::sleep(Duration::from_millis(50));
+                self.here.fetch_sub(1, Ordering::SeqCst);
+            }
             let is_inside = address.host() == Some("inside.example");
             (!is_inside).then_some(()).ok_or(Fault::Unreachable)
         }
@@ -163,12 +169,6 @@ mod webhooks {
                     "/unsafe" => Err(Fault::Tls),
                     _ => Ok(reply(200, echo)),
                 };
-            }
-            if head.uri.path() == "/crowded" {
-                let here = self.here.fetch_add(1, Ordering::SeqCst) + 1;
-                self.most.fetch_max(here, Ordering::SeqCst);
-                std::thread::sleep(Duration::from_millis(20));
-                self.here.fetch_sub(1, Ordering::SeqCst);
             }
             self.answer(&body["eventId"])
                 .map(|status| reply(status, json!(null)))
@@ -762,6 +762,59 @@ mod webhooks {
         sleep(Duration::from_secs(60)).await;
         assert_eq!(sky.world.ids().len(), 24);
         assert_eq!(sky.world.most.load(Ordering::SeqCst), 8);
+    }
+
+    /// Subscribes to all of these at the same moment.
+    async fn crowd(sky: &Arc<Sky>, all: impl Iterator<Item = Value>) {
+        let mut asks = tokio::task::JoinSet::new();
+        for params in all {
+            let sky = Arc::clone(sky);
+            asks.spawn(async move { sky.subscribe(params).await });
+        }
+        assert_eq!(asks.join_all().await.len(), 20);
+        assert_eq!(sky.world.most.load(Ordering::SeqCst), 8);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_caller_who_subscribes_often_takes_only_some_of_the_places() {
+        let hosts = (0..20).map(|number| at(&format!("https://h{number}.example/crowded")));
+        crowd(&Arc::new(Sky::new()), hosts).await;
+        // The host is trusted, so nobody asks it.
+        let known = at("https://friend.example/crowded");
+        let towns = (0..20).map(|number| format!("town {number}"));
+        let towns = towns.map(|town| with(known.clone(), "arguments", json!({"town": town})));
+        crowd(&Arc::new(Sky::new()), towns).await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_new_subscription_gives_no_new_places() {
+        let sky = Sky::new();
+        let address = || at("https://friend.example/crowded");
+        let start = sky.subscribe(address()).await["cursor"].clone();
+        for number in 0..8 {
+            sky.rain(&number.to_string());
+        }
+        while sky.world.here.load(Ordering::SeqCst) < 8 {
+            tokio::task::yield_now().await;
+        }
+        let ended = sky.ask("events/unsubscribe", "ana", address()).await;
+        assert!(ended.is_ok());
+        sky.subscribe(with(address(), "cursor", start)).await;
+        sleep(Duration::from_mins(1)).await;
+        assert_eq!(sky.world.most.load(Ordering::SeqCst), 8);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn one_caller_can_ask_only_some_addresses() {
+        let sky = Sky::new();
+        for number in 0..30 {
+            sky.subscribe(at(&format!("https://h{number}.example/x")))
+                .await;
+        }
+        let one_more = || at("https://more.example/x");
+        let error = sky.refused("events/subscribe", "ana", one_more()).await;
+        assert_eq!(error["data"]["max"], 30, "{error}");
+        assert!(sky.ask("events/subscribe", "bo", one_more()).await.is_ok());
     }
 
     #[tokio::test(start_paused = true)]
