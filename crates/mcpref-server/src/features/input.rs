@@ -40,12 +40,14 @@ impl Feature for Input {
     }
 }
 
-/// Reads the key. An editor may have added the end of the line, so that does not count.
+/// Reads the key. An editor may have added the end of the line to a text, so that does not count. Random
+/// bytes are no text, and each of them counts.
 fn read(path: &Path) -> Result<SignedInput, StartError> {
     let unusable = |reason: String| StartError::Key {
         path: path.to_owned(),
         reason,
     };
     let key = fs::read(path).map_err(|error| unusable(error.to_string()))?;
-    SignedInput::new(key.trim_ascii_end().to_vec()).map_err(|error| unusable(error.to_string()))
+    let key = std::str::from_utf8(&key).map_or(key.as_slice(), |text| text.trim_end().as_bytes());
+    SignedInput::new(key.to_vec()).map_err(|error| unusable(error.to_string()))
 }

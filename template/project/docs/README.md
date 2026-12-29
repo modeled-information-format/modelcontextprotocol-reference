@@ -13,6 +13,9 @@ description: Where to find each page about this server.
 <!-- only: tools -->
 - [Add a tool](how-to/add-a-tool.md): give the server something new to do
 <!-- end: tools -->
+<!-- only: input -->
+- [Ask the user](how-to/ask-the-user.md): let a tool ask a question while it works
+<!-- end: input -->
 <!-- only: content -->
 - [Mount content](how-to/mount-content.md): serve files from an image of their own
 <!-- end: content -->
