@@ -1,0 +1,34 @@
+---
+diataxis_type: reference
+---
+
+# Command line
+
+```text
+mcpref stdio [OPTIONS]
+```
+
+`stdio` serves one client over standard input and output, and stops when the input ends or the program
+gets an interrupt or terminate signal. Calls that are running when the input ends are finished first,
+if that takes at most ten minutes.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--log-level LEVEL` | `info` | The least serious events to log: `off`, `error`, `warn`, `info`, or `debug` |
+| `--log-file PATH` | Standard error | Add the log to this file |
+| `--allow-writes` | Off | Turn on the tools that change something. Needs `--audit-file` |
+| `--audit-file PATH` | None | Add a record of every change to this file |
+| `--max-result-characters NUMBER` | 25000 | The longest result of a tool that only reads. A longer one is refused, never shortened. An error of under about 70 characters is always kept |
+| `--max-calls NUMBER` | 32 | How many tool calls may run at once. The next one is told to try again |
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | The client left, or the system asked the program to stop |
+| 2 | An option is wrong or missing |
+| 4 | A file cannot be used |
+| 5 | The connection failed |
+| 70 | A mistake in the program |
+
+[Errors](errors.md) describes each problem and what to do.

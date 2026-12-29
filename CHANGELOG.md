@@ -11,3 +11,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `mcpref-core`, with the server's identity and the limits that the Server Cards schema sets for it.
 - `mcpref-core` answers `server/discover`, refuses older protocol versions, and passes requests to the
   features that are built in. It also holds the log and the audit log.
+- Tools: an author writes one type for the arguments and one function, and the server derives the schema,
+  checks the arguments, and limits the time, the size, and how many calls run at once.
+- Tools that change something are off until `--allow-writes` and `--audit-file` are given.
+- The `mcpref stdio` program, two sample tools, and safety tests that run on every tool.

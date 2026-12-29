@@ -8,9 +8,10 @@ hours and agree on a fix and a disclosure date with you.
 
 ## What this project can touch
 
-The server is still being built. Today the code writes only to the log and the audit log that it is
-given. It opens no port and no network connection.
-This section changes with each feature that does.
+The program reads standard input and writes standard output and standard error. It writes to the files
+that `--log-file` and `--audit-file` name, and to no other. It opens no port and no network connection.
+Your own tools can do more: each one runs with all the rights of the program.
+This section changes with each feature that adds to it.
 
 ## Supported versions
 

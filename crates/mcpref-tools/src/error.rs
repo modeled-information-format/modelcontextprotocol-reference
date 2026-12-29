@@ -1,0 +1,36 @@
+//! What can go wrong in this crate.
+
+/// Why a tool could not do its work. The client and its model read the message, and the log does
+/// not hold it.
+///
+/// Say what was wrong and what to do next, as in `no note 7; list the notes first`.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{0}")]
+pub struct ToolError(String);
+
+impl ToolError {
+    /// An error with this message.
+    pub fn new(message: impl Into<String>) -> Self {
+        Self(message.into())
+    }
+}
+
+/// Why the tools could not be offered.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum RegistryError {
+    /// Two tools have the same name.
+    #[error("two tools are named '{name}'; rename one")]
+    NameTwice {
+        /// The name.
+        name: &'static str,
+    },
+    /// The input type is not a struct with named fields, or it flattens an enum.
+    #[error("the input of the tool '{name}' cannot be used: {reason}")]
+    Input {
+        /// The tool.
+        name: &'static str,
+        /// What is wrong with it.
+        reason: String,
+    },
+}

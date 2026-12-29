@@ -1,0 +1,5 @@
+//! This project's own tools: one file for each, and one line in the list below.
+//!
+//! `just new tool <name>` adds both.
+
+mcpref_tools::tools! {}
