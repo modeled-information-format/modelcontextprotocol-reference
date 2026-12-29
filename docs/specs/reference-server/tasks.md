@@ -7,7 +7,7 @@ and holds its own tests and documentation. It also settles the parts that "Settl
 Every phase ends with the same gate:
 
 1. `just gate` passes on the top of the stack.
-2. The owner starts `health-review` on the phase, and closes it.
+2. `health-review` runs on the phase, with a pass limit from the owner, and the owner closes it.
 3. The owner approves the merge, and then, separately, the version tag.
 
 If a gate fails, stop and report. Do not start the next phase.
