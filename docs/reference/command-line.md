@@ -73,6 +73,9 @@ This option is for every request that the server itself makes to another system:
 | Option | Default | Meaning |
 |---|---|---|
 | `--ca-file PATH` | None | Also trust the certificate authorities in this PEM file |
+
+If the environment names a proxy, such as in `HTTPS_PROXY`, these requests use it. Those to this computer never
+do.
 <!-- end: https -->
 
 <!-- only: tools -->

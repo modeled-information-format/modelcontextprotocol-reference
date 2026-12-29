@@ -213,6 +213,9 @@ mod telemetry {
 
         let counted = metrics(shown, "localhost");
         assert!(metrics(shown, PRIVATE).starts_with("HTTP/1.1 403 "));
+        for here in ["127.0.0.2:9464", "[::1]", "LOCALHOST"] {
+            assert!(metrics(shown, here).starts_with("HTTP/1.1 200 "), "{here}");
+        }
         let log = server.stop();
         let traces = traces.lock().unwrap().clone();
 
@@ -232,6 +235,28 @@ mod telemetry {
         assert!(!log.contains(PRIVATE), "{log}");
         assert!(!counted.contains(PRIVATE), "{counted}");
         assert!(!holds(&traces, PRIVATE.as_bytes()));
+    }
+
+    #[test]
+    fn a_trace_says_that_a_tool_failed_and_uses_no_proxy_on_this_computer() {
+        for (text, fails) in [("A note", false), (" ", true)] {
+            let (address, traces) = collector();
+            let audit = concat!(env!("CARGO_TARGET_TMPDIR"), "/telemetry-failed.log");
+            let options = ["--trace-export", &address, "--allow-writes"];
+            let options = [&options[..], &["--audit-file", audit]].concat();
+            let mut command = program("failed", &options);
+            for name in ["ALL_PROXY", "HTTP_PROXY", "http_proxy"] {
+                command.env(name, "http://127.0.0.1:1");
+            }
+            let mut server = Running::start(command);
+            let port = server.port("http_listening");
+            let call = json!({"name": "mcpref_save_note", "arguments": {"text": text}});
+            ask(port, "tools/call", "mcpref_save_note", call);
+            server.stop();
+            let traces = traces.lock().unwrap();
+            assert!(holds(&traces, b"tools/call mcpref_save_note"));
+            assert_eq!(holds(&traces, b"error.type"), fails);
+        }
     }
 
     #[test]

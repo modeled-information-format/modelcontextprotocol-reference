@@ -16,6 +16,7 @@ use hyper::server::conn::http1;
 use hyper_util::rt::TokioIo;
 use hyper_util::service::TowerToHyperService;
 use mcpref_core::log::Event;
+use mcpref_https::is_local;
 use prometheus_client::encoding::EncodeLabelSet;
 use prometheus_client::encoding::text::encode;
 use prometheus_client::metrics::counter::Counter;
@@ -221,7 +222,7 @@ async fn show(State(shown): State<Shown>, headers: HeaderMap) -> Response {
 
 fn is_here(host: &[u8]) -> bool {
     let host = Authority::try_from(host);
-    host.is_ok_and(|host| matches!(host.host(), "localhost" | "127.0.0.1" | "[::1]"))
+    host.is_ok_and(|host| is_local(host.host()))
 }
 
 async fn serve(listener: TcpListener, routes: Router) {

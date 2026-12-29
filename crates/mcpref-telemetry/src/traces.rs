@@ -71,12 +71,18 @@ impl FromStr for Collector {
     }
 }
 
+/// A tool, and how its work ended. A tool that fails still answers its request.
+struct Called {
+    tool: &'static str,
+    outcome: Option<&'static str>,
+}
+
 /// Sends the spans in the background, in batches.
 pub struct Traces {
     provider: SdkTracerProvider,
     tracer: SdkTracer,
-    /// The tool that each request called. It is known before the request is finished.
-    tools: Mutex<BTreeMap<u64, &'static str>>,
+    /// What each request called. It is known before the request is finished.
+    tools: Mutex<BTreeMap<u64, Called>>,
 }
 
 impl Traces {
@@ -122,22 +128,24 @@ impl Traces {
         let mut tools = self.tools.lock().unwrap_or_else(PoisonError::into_inner);
         match (event.name, event.subject) {
             ("tool_finished", Some(tool)) => {
-                tools.insert(request, tool);
+                let outcome = event.outcome;
+                tools.insert(request, Called { tool, outcome });
                 if tools.len() > MOST_TOOLS {
                     tools.pop_first();
                 }
             },
             ("request_finished", _) => {
-                let tool = tools.remove(&request);
+                let called = tools.remove(&request);
                 drop(tools);
-                self.span(event, tool);
+                self.span(event, called.as_ref());
             },
             _ => {},
         }
     }
 
     /// Adds the span of a request that just ended.
-    fn span(&self, event: &Event, tool: Option<&'static str>) {
+    fn span(&self, event: &Event, called: Option<&Called>) {
+        let tool = called.map(|called| called.tool);
         let method = event.method.unwrap_or("unknown");
         let name = tool.map_or_else(|| method.to_owned(), |tool| format!("{method} {tool}"));
         let mut about = vec![KeyValue::new("mcp.method.name", method)];
@@ -152,8 +160,11 @@ impl Traces {
             .with_start_time(start)
             .with_attributes(about)
             .start_with_context(&self.tracer, &parent);
-        let outcome = event.outcome.filter(|one| *one != Outcome::Ok.as_str());
-        if let Some(outcome) = outcome {
+        // A question to the user is no failure.
+        let fine = [Outcome::Ok.as_str(), Outcome::InputRequired.as_str()];
+        let outcomes = [event.outcome, called.and_then(|called| called.outcome)];
+        let mut failures = outcomes.into_iter().flatten();
+        if let Some(outcome) = failures.find(|one| !fine.contains(one)) {
             span.set_attribute(KeyValue::new("error.type", outcome));
             span.set_status(Status::error(outcome));
         }
