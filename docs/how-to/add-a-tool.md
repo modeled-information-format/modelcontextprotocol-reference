@@ -17,7 +17,9 @@ You need the tools that [CONTRIBUTING.md](../../CONTRIBUTING.md) lists.
    - `DESCRIPTION`, to say when to use the tool and what it returns. A model reads it to choose the tool.
    - `Input`, to the arguments. The comment of each field becomes its description.
      Every struct and enum inside it needs `#[serde(deny_unknown_fields)]`, so that a misspelled name is
-     refused. The server does not start without it, and names the type.
+     refused. The server does not start without it, and names the type. In an enum with a tag, write a
+     variant without fields as `All {}`: `All` ignores other names, and the server cannot see that. The
+     comment of `Input` in `mcpref-tools` lists the other cases.
    - `sample`, to arguments that give a result. The safety tests use them.
    - `run`, to the work itself. In an error, say what was wrong and what to do next.
    - `OPEN_WORLD`, to `true` if the tool reaches other systems.
