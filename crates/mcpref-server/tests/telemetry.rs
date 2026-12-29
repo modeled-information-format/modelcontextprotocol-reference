@@ -338,6 +338,20 @@ mod telemetry {
     }
 
     #[test]
+    fn the_metrics_count_what_happens_at_the_start() {
+        let folder = concat!(env!("CARGO_TARGET_TMPDIR"), "/telemetry-bad");
+        std::fs::create_dir_all(format!("{folder}/unknown")).unwrap();
+        let options = ["--content", folder, "--skip-bad-content"];
+        let options = [&options[..], &["--metrics", "127.0.0.1:0"]].concat();
+        let mut server = Running::start(program("early", &options));
+        let port = server.port("metrics_listening");
+        server.port("http_listening");
+        let counted = metrics(port, "localhost");
+        assert!(counted.contains(r#"event="content_skipped""#), "{counted}");
+        server.stop();
+    }
+
+    #[test]
     fn an_option_opens_the_metrics() {
         let options = ["--metrics", "0.0.0.0:0", "--allow-open-metrics"];
         let mut server = Running::start(program("open", &options));
