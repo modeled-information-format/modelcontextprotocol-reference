@@ -330,7 +330,7 @@ mod server {
                 method: "x/y"
             })
         );
-        for method in ["tools/call", "tasks/get", "server/discover"] {
+        for method in ["tools/call", "tasks/get", "server/discover", "ping"] {
             let taken = Extension("a/a", Box::leak(Box::new([method])));
             let error = builder().extension(Arc::new(taken)).build().err();
             assert_eq!(
@@ -341,5 +341,7 @@ mod server {
                 })
             );
         }
+        let near = Extension("a/a", &["pings/list"]);
+        assert!(builder().extension(Arc::new(near)).build().is_ok());
     }
 }

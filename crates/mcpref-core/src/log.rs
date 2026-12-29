@@ -170,7 +170,7 @@ pub fn subscriber<W: Write + Send + 'static>(
 ) -> impl Subscriber + Send + Sync {
     tracing_subscriber::registry().with(JsonLines {
         level,
-        out: Mutex::new(out),
+        out: Mutex::new(Lines { out, torn: false }),
         clock,
     })
 }
@@ -200,8 +200,24 @@ fn log_panic(info: &PanicHookInfo<'_>) {
 
 struct JsonLines<W> {
     level: LevelFilter,
-    out: Mutex<W>,
+    out: Mutex<Lines<W>>,
     clock: Clock,
+}
+
+struct Lines<W> {
+    out: W,
+    /// Whether the last write failed, and may have left half a line.
+    torn: bool,
+}
+
+impl<W: Write> Lines<W> {
+    /// A log that fails must not stop the server, so a line that cannot be written is lost.
+    fn write(&mut self, line: &str) {
+        let start = if self.torn { "\n" } else { "" };
+        let text = format!("{start}{line}\n");
+        let written = self.out.write_all(text.as_bytes());
+        self.torn = written.and_then(|()| self.out.flush()).is_err();
+    }
 }
 
 impl<S, W> Layer<S> for JsonLines<W>
@@ -220,11 +236,11 @@ where
         let level = event.metadata().level().as_str().to_ascii_lowercase();
         line.0.insert("level".to_owned(), Value::from(level));
         event.record(&mut line);
-        let mut text = Value::Object(line.0).to_string();
-        text.push('\n');
-        // A log that fails must not stop the server.
-        let mut out = self.out.lock().unwrap_or_else(PoisonError::into_inner);
-        let _ = out.write_all(text.as_bytes()).and_then(|()| out.flush());
+        let text = Value::Object(line.0).to_string();
+        self.out
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .write(&text);
     }
 }
 

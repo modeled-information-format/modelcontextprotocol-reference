@@ -126,4 +126,37 @@ mod log {
         assert!(line["line"].is_u64());
         assert!(!out.text().contains("planted-9f3c"));
     }
+
+    /// Fails once, after half of the line.
+    struct FullOnce(Out, bool);
+
+    impl Write for FullOnce {
+        fn write(&mut self, bytes: &[u8]) -> Result<usize> {
+            if self.1 {
+                return self.0.write(bytes);
+            }
+            self.1 = true;
+            self.0.write(&bytes[..bytes.len() / 2])?;
+            Err(Error::other("the disk is full"))
+        }
+
+        fn flush(&mut self) -> Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn half_a_line_does_not_spoil_the_next_one() {
+        let out = Out::default();
+        let disk = FullOnce(out.clone(), false);
+        let receiver = subscriber(LevelFilter::INFO, disk, || Timestamp::UNIX_EPOCH);
+        tracing::subscriber::with_default(receiver, || {
+            Event::new("lost").info();
+            Event::new("kept").info();
+        });
+        let text = out.text();
+        let last: Value = serde_json::from_str(text.lines().last().unwrap()).unwrap();
+        assert_eq!(last["event"], "kept");
+        assert_eq!(text.lines().count(), 2);
+    }
 }

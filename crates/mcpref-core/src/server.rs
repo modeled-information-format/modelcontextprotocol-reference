@@ -142,7 +142,9 @@ type Methods = BTreeMap<&'static str, Arc<dyn ExtensionProvider>>;
 /// Gives each of an extension's methods to it, unless the method already has an owner.
 fn claim(methods: &mut Methods, provider: &Arc<dyn ExtensionProvider>) -> Result<(), BuildError> {
     for method in provider.methods().iter().copied() {
-        let taken = TAKEN.iter().any(|start| method.starts_with(start));
+        let taken = TAKEN
+            .iter()
+            .any(|taken| method == *taken || (taken.ends_with('/') && method.starts_with(taken)));
         if taken || methods.insert(method, Arc::clone(provider)).is_some() {
             return Err(BuildError::MethodTaken {
                 identifier: provider.identifier(),
@@ -221,6 +223,7 @@ impl ServerHandler for Server {
         _context: RequestContext<RoleServer>,
     ) -> impl Future<Output = Result<InitializeResult, ErrorData>> + Send + '_ {
         let version = request.protocol_version;
+        Event::new("request_refused").method("initialize").info();
         std::future::ready(Err(ErrorData::unsupported_protocol_version(
             version,
             &[PROTOCOL_VERSION],
