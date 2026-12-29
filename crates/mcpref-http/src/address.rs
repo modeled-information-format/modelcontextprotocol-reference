@@ -20,7 +20,10 @@ pub enum AddressError {
     #[error("use an origin such as https://app.example.com, with no path")]
     Origin,
     /// It is not an address on the web.
-    #[error("use an address such as https://mcp.example.com/mcp, with no user, query, or fragment")]
+    #[error(
+        "use an address such as https://mcp.example.com/mcp, with 'https' in small letters and no user, query, \
+         fragment, or braces"
+    )]
     Url,
     /// It has no HTTPS.
     #[error("use https, because the address is not on this computer")]
