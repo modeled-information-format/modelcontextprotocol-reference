@@ -30,6 +30,7 @@ mod calls {
     }
 
     #[derive(Default, Serialize, Deserialize, JsonSchema)]
+    #[serde(deny_unknown_fields)]
     struct Detail {
         /// A number.
         #[serde(default)]
@@ -40,6 +41,7 @@ mod calls {
     }
 
     #[derive(Serialize, Deserialize, JsonSchema)]
+    #[serde(deny_unknown_fields)]
     struct Inner {}
 
     async fn obey(order: Order) -> Result<Text, ToolError> {
@@ -209,11 +211,11 @@ mod calls {
             ),
             (
                 json!({"how": "work", "detail": {"siez": 1}}),
-                "unknown argument 'detail.siez'; this tool takes how, detail",
+                "invalid arguments: unknown field `siez`, expected `size` or `inner`",
             ),
             (
                 json!({"how": "work", "detail": {"inner": {"siez": 1}}}),
-                "unknown argument 'detail.inner.siez'; this tool takes how, detail",
+                "invalid arguments: unknown field `siez`, there are no fields",
             ),
             (json!({}), "invalid arguments: missing field `how`"),
         ] {

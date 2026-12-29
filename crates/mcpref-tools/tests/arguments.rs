@@ -2,7 +2,7 @@
 
 #[cfg(test)]
 mod arguments {
-    use std::collections::{BTreeMap, BTreeSet, HashSet};
+    use std::collections::{BTreeMap, BTreeSet};
     use std::marker::PhantomData;
     use std::net::Ipv6Addr;
 
@@ -70,11 +70,23 @@ mod arguments {
         Field<T>: Input,
     {
         let error = error::<T>(value.clone()).await.unwrap_or_default();
-        let start = format!("unknown argument 'field.{name}';");
-        assert!(error.starts_with(&start), "{value}: {error}");
+        let found = error.starts_with("invalid arguments: unknown field") && error.contains(name);
+        assert!(found, "{value}: {error}");
+    }
+
+    /// Why the server does not start with a field of this type.
+    fn refusal<T>() -> String
+    where
+        Field<T>: Input,
+    {
+        let mut registry = Registry::new();
+        registry.read(Takes::<T>(PhantomData));
+        let refused = registry.offer(Limits::default(), None).err();
+        refused.map(|error| error.to_string()).unwrap_or_default()
     }
 
     #[derive(Serialize, Deserialize, JsonSchema)]
+    #[serde(deny_unknown_fields)]
     struct Size {
         width: u8,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -82,14 +94,16 @@ mod arguments {
     }
 
     #[derive(Serialize, Deserialize, JsonSchema)]
-    #[serde(tag = "kind")]
+    #[serde(tag = "kind", deny_unknown_fields)]
     enum Tagged {
         Round { size: u8 },
         Sized(Size),
-        Raw(Value),
+        Raw { data: Value },
+        All {},
     }
 
     #[derive(Serialize, Deserialize, JsonSchema)]
+    #[serde(deny_unknown_fields)]
     enum Named {
         Plain,
         Round { size: u8 },
@@ -97,20 +111,15 @@ mod arguments {
     }
 
     #[derive(Serialize, Deserialize, JsonSchema)]
-    #[serde(untagged)]
+    #[serde(untagged, deny_unknown_fields)]
     enum Untagged {
-        Sized { name: Size },
-        Any(BTreeMap<String, Value>),
-    }
-
-    #[derive(Serialize, Deserialize, JsonSchema)]
-    #[serde(untagged)]
-    enum Loose {
         Known(Size),
-        Other(Value),
+        Any(BTreeMap<Ipv6Addr, u8>),
+        Text(String),
     }
 
     #[derive(Serialize, Deserialize, JsonSchema)]
+    #[serde(deny_unknown_fields)]
     struct Flat {
         #[serde(flatten)]
         size: Size,
@@ -119,49 +128,40 @@ mod arguments {
     }
 
     #[derive(Serialize, Deserialize, JsonSchema)]
-    struct Open {
-        #[serde(flatten)]
-        named: Tagged,
+    struct Extra {
+        size: u8,
         #[serde(flatten)]
         extra: BTreeMap<String, Value>,
     }
 
     #[derive(Serialize, Deserialize, JsonSchema)]
-    #[serde(tag = "kind")]
+    #[serde(tag = "kind", deny_unknown_fields)]
     enum Tree {
         And { items: Vec<Self> },
         Or { items: Vec<Self> },
-        Group(Box<Field<Self>>),
         Leaf { text: String },
     }
 
-    #[derive(Serialize, Deserialize, JsonSchema)]
-    struct Free {
-        #[schemars(extend("type" = "object"))]
-        options: Value,
+    #[tokio::test]
+    async fn a_name_that_the_type_does_not_have_is_refused_at_any_depth() {
+        refuses::<Size>(json!({"width": 1, "x": 1}), "`x`").await;
+        refuses::<Tagged>(json!({"kind": "Round", "size": 1, "x": 1}), "`x`").await;
+        refuses::<Tagged>(json!({"kind": "Round", "sise": 1}), "`sise`").await;
+        refuses::<Tagged>(json!({"kind": "Sized", "width": 1, "x": null}), "`x`").await;
+        refuses::<Tagged>(json!({"kind": "All", "x": 1}), "`x`").await;
+        refuses::<Named>(json!({"Round": {"size": 1, "x": 1}}), "`x`").await;
+        refuses::<Named>(json!({"Sized": {"width": 1, "x": 1}}), "`x`").await;
+        refuses::<Flat>(json!({"width": 1, "x": 1}), "`x`").await;
+        let list = json!({"width": 1, "list": [{"kind": "Round", "size": 1, "x": 1}]});
+        refuses::<Flat>(list, "`x`").await;
+        let map = json!({"a": {"kind": "Round", "size": 1, "x": 1}});
+        refuses::<BTreeMap<String, Tagged>>(map, "`x`").await;
     }
 
     #[tokio::test]
-    async fn a_name_that_the_type_drops_is_refused_at_any_depth() {
-        refuses::<Size>(json!({"width": 1, "x": 1}), "x").await;
-        refuses::<Tagged>(json!({"kind": "Round", "size": 1, "x": 1}), "x").await;
-        refuses::<Tagged>(json!({"kind": "Sized", "width": 1, "x": null}), "x").await;
-        refuses::<Named>(json!({"Round": {"size": 1, "x": 1}}), "Round.x").await;
-        refuses::<Named>(json!({"Sized": {"width": 1, "x": 1}}), "Sized.x").await;
-        refuses::<Untagged>(json!({"name": {"width": 1, "x": 1}}), "name.x").await;
-        refuses::<Flat>(json!({"width": 1, "x": 1}), "x").await;
-        let list = json!({"width": 1, "list": [{"kind": "Round", "size": 1, "x": 1}]});
-        refuses::<Flat>(list, "list.0.x").await;
-        refuses::<BTreeMap<String, Tagged>>(
-            json!({"a": {"kind": "Round", "size": 1, "x": 1}}),
-            "a.x",
-        )
-        .await;
-        refuses::<Tree>(
-            json!({"kind": "And", "items": [{"kind": "Leaf", "text": "a", "x": 1}]}),
-            "items.0.x",
-        )
-        .await;
+    async fn a_name_of_another_form_is_refused() {
+        refuses::<Tagged>(json!({"kind": "Round", "size": 1, "width": 1}), "`width`").await;
+        refuses::<Tagged>(json!({"kind": "Sized", "width": 1, "size": 1}), "`size`").await;
     }
 
     #[tokio::test]
@@ -169,108 +169,94 @@ mod arguments {
         accepts::<Size>(json!({"width": 1, "notes": []})).await;
         accepts::<Size>(Value::Null).await;
         accepts::<Tagged>(json!({"kind": "Sized", "width": 1, "notes": []})).await;
-        accepts::<Tagged>(json!({"kind": "Raw", "x": {"y": [1]}})).await;
+        accepts::<Tagged>(json!({"kind": "Raw", "data": {"y": [1]}})).await;
         accepts::<Named>(json!("Plain")).await;
-        accepts::<Untagged>(json!({"name": {"other": 1}, "x": {"y": 1}})).await;
-        accepts::<Loose>(json!({"other": {"y": 1}})).await;
-        accepts::<Open>(json!({"kind": "Round", "size": 1, "note": "x"})).await;
-        accepts::<Free>(json!({"options": {"a": {"b": 1}}})).await;
-        accepts::<Tree>(json!({"kind": "Group", "field": {"kind": "Leaf", "text": "a"}})).await;
+        accepts::<Untagged>(json!({"0:0:0:0:0:0:0:1": 1})).await;
+        accepts::<Untagged>(json!("text")).await;
+        accepts::<Extra>(json!({"size": 1, "note": {"y": 1}})).await;
+        accepts::<Value>(json!({"a": {"b": 1}})).await;
+        accepts::<BTreeSet<BTreeMap<String, u8>>>(json!([{"b": 1}, {"a": 1}])).await;
+        let sizes = vec![json!({"width": 1, "notes": []}); 20_000];
+        accepts::<Vec<Size>>(json!(sizes)).await;
+        let leaf = json!({"kind": "Leaf", "text": "a"});
+        let tree = (0..55).fold(leaf, |tree, _| json!({"kind": "And", "items": [tree]}));
+        accepts::<Tree>(tree).await;
     }
 
-    #[derive(Default, PartialEq, Serialize, Deserialize, JsonSchema)]
-    struct Filter {
-        limit: Option<u8>,
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    struct Forgot {
+        width: u8,
     }
 
     #[derive(Serialize, Deserialize, JsonSchema)]
     #[serde(tag = "kind")]
-    enum Quiet {
-        Search {
-            #[serde(default, skip_serializing_if = "is_default")]
-            filter: Filter,
-            #[serde(default)]
-            tags: HashSet<String>,
-        },
+    enum ForgotTag {
+        Round { size: u8 },
     }
 
-    fn is_default(filter: &Filter) -> bool {
-        *filter == Filter::default()
-    }
-
-    /// Has a field with the name of a keyword of JSON Schema.
     #[derive(Serialize, Deserialize, JsonSchema)]
-    struct Keyword {
-        properties: Vec<String>,
-        shape: Tagged,
+    #[serde(deny_unknown_fields)]
+    struct FlatEnum {
+        #[serde(flatten)]
+        tagged: Tagged,
     }
 
-    #[tokio::test]
-    async fn a_name_of_another_form_is_refused() {
-        refuses::<Tagged>(json!({"kind": "Round", "size": 1, "width": 1}), "width").await;
-        refuses::<Tagged>(json!({"kind": "Sized", "width": 1, "size": 1}), "size").await;
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    #[serde(tag = "kind", deny_unknown_fields)]
+    enum AnyData {
+        Raw(Value),
     }
 
-    #[tokio::test]
-    async fn a_name_is_found_where_the_type_writes_less_or_in_another_order() {
-        let tags: Vec<String> = (0..20).map(|tag| tag.to_string()).collect();
-        let quiet = json!({"kind": "Search", "filter": {"limt": 5}, "tags": tags});
-        refuses::<Quiet>(quiet, "filter.limt").await;
-        let shape = json!({"kind": "Round", "size": 1, "type": "x"});
-        let keyword = json!({"properties": [], "shape": shape});
-        refuses::<Keyword>(keyword, "shape.type").await;
+    #[test]
+    fn a_type_that_would_ignore_a_name_is_refused_at_the_start() {
+        for (name, refusal) in [
+            ("Forgot", refusal::<Forgot>()),
+            ("Forgot", refusal::<Vec<Option<Forgot>>>()),
+            ("Forgot", refusal::<BTreeMap<String, Forgot>>()),
+            ("ForgotTag", refusal::<ForgotTag>()),
+            ("FlatEnum", refusal::<FlatEnum>()),
+            ("AnyData", refusal::<AnyData>()),
+        ] {
+            let found = refusal.contains(&format!("the type '{name}' would ignore"));
+            assert!(
+                found && refusal.contains("deny_unknown_fields"),
+                "{name}: {refusal}"
+            );
+        }
+        assert_eq!(refusal::<Tagged>(), "");
     }
 
-    #[tokio::test]
-    async fn values_that_the_type_writes_in_another_way_are_accepted() {
-        accepts::<BTreeMap<Ipv6Addr, u8>>(json!({"0:0:0:0:0:0:0:1": 1})).await;
-        accepts::<BTreeSet<BTreeMap<String, u8>>>(json!([{"b": 1}, {"a": 1}])).await;
-        accepts::<Quiet>(json!({"kind": "Search", "filter": {"limit": null}})).await;
+    /// An input that holds itself, where only the top would be checked.
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    struct Loop {
+        next: Option<Box<Self>>,
     }
 
-    #[tokio::test]
-    async fn arguments_that_cannot_be_read_name_the_likely_mistake() {
-        let error = error::<Tagged>(json!({"kind": "Round", "sise": 1})).await;
-        let error = error.unwrap();
-        assert!(error.contains("missing field `size`"), "{error}");
+    struct TakesLoop;
+
+    impl ReadTool for TakesLoop {
+        const NAME: &'static str = "test_loop";
+        const DESCRIPTION: &'static str = "Takes itself.";
+        type Input = Loop;
+        type Output = Text;
+
+        fn sample() -> Loop {
+            Loop { next: None }
+        }
+
+        async fn run(&self, _: Loop, _: CallContext) -> Result<Text, ToolError> {
+            Ok(Text(String::new()))
+        }
+    }
+
+    #[test]
+    fn an_input_that_holds_itself_needs_the_attribute_too() {
+        let mut registry = Registry::new();
+        registry.read(TakesLoop);
+        let refused = registry.offer(Limits::default(), None).err().unwrap();
         assert!(
-            error.ends_with("the schema has no name 'field.sise'"),
-            "{error}"
+            refused.to_string().contains("which holds itself"),
+            "{refused}"
         );
-    }
-
-    /// The error for a tree of 55 levels, which has to come quickly.
-    async fn deep(end: Value, level: fn(Value) -> Value) -> Option<String> {
-        let tree = (0..55).fold(end, |tree, _| level(tree));
-        let work = tokio::task::spawn_blocking(move || {
-            let runtime = tokio::runtime::Builder::new_current_thread()
-                .enable_time()
-                .build()
-                .unwrap();
-            runtime.block_on(error::<Tree>(tree))
-        });
-        let error = tokio::time::timeout(std::time::Duration::from_secs(20), work);
-        error.await.unwrap().unwrap()
-    }
-
-    #[tokio::test]
-    async fn a_deep_argument_is_checked_quickly() {
-        let leaf = json!({"kind": "Leaf", "text": "a"});
-        let odd = json!({"kind": "Leaf", "text": "a", "x": 1});
-        let and = |tree| json!({"kind": "And", "items": [tree]});
-        assert_eq!(deep(leaf.clone(), and).await, None);
-        assert!(deep(odd, and).await.unwrap().contains("items.0.x'"));
-        let error = deep(leaf, |tree| json!({"items": [tree]})).await;
-        assert!(error.unwrap().contains("kind"));
-    }
-
-    #[tokio::test]
-    async fn a_large_argument_is_checked_quickly() {
-        let sizes: Vec<Value> = (0..20_000)
-            .map(|_| json!({"width": 1, "notes": []}))
-            .collect();
-        let started = std::time::Instant::now();
-        accepts::<Vec<Size>>(json!(sizes)).await;
-        assert!(started.elapsed().as_secs() < 20);
     }
 }
