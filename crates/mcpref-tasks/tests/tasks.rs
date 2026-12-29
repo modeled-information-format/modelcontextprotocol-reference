@@ -98,6 +98,18 @@ mod tasks {
             },
             "fail long" => return Err(ToolError::new("é".repeat(30_000))),
             "page" => task.ask(page).await?,
+            "both" => {
+                let both = task.ask(|context| {
+                    let (a, b) = (number(context, "a"), page(context));
+                    Ok((a?, b?))
+                });
+                both.await?;
+            },
+            // The client cancels, and then the work fails by itself.
+            "break" => {
+                let answer = task.ask(|context| number(context, "a")).await;
+                answer.map_err(|_| ToolError::new("changed 3 of 5; the disk is full"))?;
+            },
             "sure" => {
                 let work = task.ask(|context| {
                     let _ = number(context, "a");
@@ -527,6 +539,32 @@ mod tasks {
             let is_refused = task.to_string().contains("cannot show");
             assert_eq!(is_refused, status == "completed", "{task}");
         }
+    }
+
+    #[tokio::test]
+    async fn nothing_is_asked_if_the_client_cannot_show_every_question() {
+        let host = Host::new(Limits::default());
+        let id = host.start("test_read", "both").await;
+        let task = host.once(&id, "completed").await;
+        assert!(task.to_string().contains("cannot show"), "{task}");
+    }
+
+    #[tokio::test]
+    async fn a_change_that_fails_after_a_cancel_says_what_it_did() {
+        let host = Host::new(Limits::default());
+        let id = host.start("test_write", "break").await;
+        host.once(&id, "input_required").await;
+        host.cancel(&id).await;
+        // Holds up this thread until the work has ended, so that the server looks after that.
+        let start = Instant::now();
+        while host.records.outcomes().is_empty() {
+            assert!(start.elapsed() < CALL * 10, "the work goes on");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        std::thread::sleep(Duration::from_millis(100));
+        let task = host.once(&id, "completed").await;
+        assert!(task.to_string().contains("changed 3 of 5"), "{task}");
+        assert_eq!(host.records.outcome().await, "error");
     }
 
     #[tokio::test]

@@ -2,7 +2,6 @@
 
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
-use std::task::{Context, Waker};
 use std::time::{Duration, Instant};
 
 use mcpref_core::audit::Change;
@@ -145,16 +144,15 @@ async fn run(
     let stopped = Arc::new(OnceLock::new());
     let guard = Guard::new(records.change.take(), Arc::clone(&stopped), given.place);
     let with: Arc<dyn TaskControl> = Arc::clone(&control) as _;
-    let asked = Arc::clone(&control);
     let mut thread = start(
         move || work(context, with),
         guard,
         stopped,
-        // The audit log and the task have to say the same.
-        move |result, guard| {
+        // The audit log and the task look at the same error, so they say the same.
+        |result, guard| {
             guard.ended = Some(match result {
                 Ok(_) => Outcome::Ok,
-                Err(_) if is_cancelled(&*asked) => Outcome::Cancelled,
+                Err(error) if error.is_cancelled() => Outcome::Cancelled,
                 Err(_) => Outcome::Error,
             });
         },
@@ -170,8 +168,8 @@ async fn run(
                 finished.outcome = made.as_ref().map_or(Outcome::Error, |_| Outcome::Ok);
                 return JobEnd::Done(made.unwrap_or_else(|error| failure(&shorten(limits, error))));
             },
-            // Work that waited for the user ends with an error when the task is cancelled.
-            Ok(Err(_)) if is_cancelled(&*control) => (Outcome::Cancelled, CANCELLED),
+            // Work that waited for the user. Any other error may say what was changed, so it is shown.
+            Ok(Err(error)) if error.is_cancelled() => (Outcome::Cancelled, CANCELLED),
             Ok(Err(error)) => {
                 finished.outcome = Outcome::Error;
                 // The message of a tool that writes may say what was already changed.
@@ -256,12 +254,6 @@ impl Questions for NotHere {
     fn result(&self) -> Result<InputRequiredResult, ErrorData> {
         Err(ErrorData::internal_error("nothing to ask", None))
     }
-}
-
-/// Whether the task is cancelled at this moment.
-fn is_cancelled(control: &dyn TaskControl) -> bool {
-    let mut context = Context::from_waker(Waker::noop());
-    control.cancelled().as_mut().poll(&mut context).is_ready()
 }
 
 /// The result that shows an error to the model.

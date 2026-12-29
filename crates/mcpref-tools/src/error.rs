@@ -12,6 +12,8 @@ pub struct ToolError {
     message: String,
     /// Whether the tool stopped at a question to the user.
     is_waiting: bool,
+    /// Whether the client cancelled the task that the tool asked in.
+    is_cancelled: bool,
 }
 
 impl ToolError {
@@ -23,7 +25,20 @@ impl ToolError {
         Self {
             message: message.into(),
             is_waiting: false,
+            is_cancelled: false,
         }
+    }
+
+    /// The work of a task stops, because the client cancelled the task instead of giving an answer.
+    pub fn cancelled() -> Self {
+        Self {
+            is_cancelled: true,
+            ..Self::new("the task was cancelled")
+        }
+    }
+
+    pub(crate) const fn is_cancelled(&self) -> bool {
+        self.is_cancelled
     }
 
     /// Whether the tool stopped at a question to the user, and goes on when there is an answer.
@@ -35,8 +50,8 @@ impl ToolError {
 impl From<AskError> for ToolError {
     fn from(error: AskError) -> Self {
         Self {
-            message: error.to_string(),
             is_waiting: error == AskError::Waiting,
+            ..Self::new(error.to_string())
         }
     }
 }

@@ -22,6 +22,9 @@ pub type Checked<'a> = Pin<Box<dyn Future<Output = Result<Caller, Refusal>> + Se
 pub trait Guard: Debug + Send + Sync {
     /// Says who the caller is, or why it may not go on. `writes` is false only for a request that is known
     /// to change nothing.
+    ///
+    /// A request can come here twice: a reply to a task first without `writes`, to find the caller, and then
+    /// with it, if the task may change something. So do not refuse the same credentials the second time.
     fn check<'a>(&'a self, headers: &'a HeaderMap, writes: bool) -> Checked<'a>;
 
     /// The Protected Resource Metadata, in JSON. Anyone may read it.

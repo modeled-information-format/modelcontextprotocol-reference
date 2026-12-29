@@ -27,6 +27,8 @@ struct Talk {
     used: bool,
     /// Why no answer can help.
     fault: Option<AskError>,
+    /// A question of this round that the client cannot show.
+    hidden: Option<AskError>,
 }
 
 impl Asked {
@@ -44,6 +46,11 @@ impl Asked {
     /// Why it makes no sense to go on, if that is so.
     pub fn fault(&self) -> Option<AskError> {
         self.talk().fault.clone()
+    }
+
+    /// Forgets the question of this round that the client cannot show, and gives it.
+    pub fn hidden(&self) -> Option<AskError> {
+        self.talk().hidden.take()
     }
 
     /// Ends a round, and gives the questions that have no answer.
@@ -79,7 +86,9 @@ impl Questions for Asked {
     ) -> Result<ElicitResult, AskError> {
         let name = key.to_owned();
         if !self.shows(&question) {
-            return Err(AskError::NotShown { key: name });
+            let error = AskError::NotShown { key: name };
+            self.talk().hidden = Some(error.clone());
+            return Err(error);
         }
         let shown = json!(question).to_string();
         let mut talk = self.talk();

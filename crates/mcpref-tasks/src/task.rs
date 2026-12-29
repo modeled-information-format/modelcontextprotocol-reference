@@ -145,11 +145,16 @@ impl TaskContext {
             if let Some(fault) = asked.fault() {
                 return Err(fault.into());
             }
+            let hidden = asked.hidden();
             let waiting = asked.waiting();
             // An error of another kind is certain already, so no answer is needed.
             let is_waiting = matches!(&result, Err(error) if error.is_waiting());
             if !is_waiting || waiting.is_empty() {
                 return result;
+            }
+            // The answers to the others would be of no use.
+            if let Some(hidden) = hidden {
+                return Err(hidden.into());
             }
             // All at once, and not one after the other, so that the user sees them together.
             let mut replies = Vec::new();
@@ -159,8 +164,7 @@ impl TaskContext {
                 replies.push((key, self.control.ask(shown, question)));
             }
             for (key, reply) in crate::ask::all(replies).await {
-                let stopped = || ToolError::new("the task was cancelled");
-                asked.answer(key, reply.ok_or_else(stopped)?);
+                asked.answer(key, reply.ok_or_else(ToolError::cancelled)?);
             }
         }
     }

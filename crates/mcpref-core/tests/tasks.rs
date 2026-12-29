@@ -31,6 +31,9 @@ mod tasks {
         ) -> Result<T, ErrorData> {
             let text = format!("{what} {id} {}", caller.name());
             self.0.lock().unwrap().push(text);
+            if id == "broken" {
+                return Err(ErrorData::internal_error("no connection", None));
+            }
             let unknown = || ErrorData::invalid_params("unknown task", None);
             (id == "one").then_some(answer).ok_or_else(unknown)
         }
@@ -194,6 +197,8 @@ mod tasks {
         let server = server.build().unwrap();
         assert!(server.task_writes("one", &ana).await);
         assert!(!server.task_writes("two", &ana).await);
+        // Nobody can tell, so it needs the right to write.
+        assert!(server.task_writes("broken", &ana).await);
         let without = builder().build().unwrap();
         assert!(!without.task_writes("one", &ana).await);
     }

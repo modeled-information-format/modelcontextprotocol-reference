@@ -378,10 +378,13 @@ impl Server {
     }
 
     /// Whether this is a task of the caller whose work may change something. A transport asks before it passes
-    /// on a reply to the task.
+    /// on a reply to the task. If the provider cannot tell, this says yes, so that a fault lets nobody in.
     pub async fn task_writes(&self, id: &str, caller: &Caller) -> bool {
         match &self.0.tasks {
-            Some(provider) => provider.writes(id, caller).await.unwrap_or(false),
+            Some(provider) => match provider.writes(id, caller).await {
+                Ok(writes) => writes,
+                Err(error) => error.code != ErrorCode::INVALID_PARAMS,
+            },
             None => false,
         }
     }

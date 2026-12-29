@@ -55,6 +55,10 @@ These options are for `http` too. [Check who calls](../how-to/check-callers.md) 
 | `--enterprise-managed` | Off | List Enterprise-Managed Authorization in `server/discover`. [Let a company decide](../how-to/let-a-company-decide.md) explains it |
 
 Each of the others needs `--issuer`. With it, `--allow-no-authorization` is not needed, and has no effect.
+
+<!-- only: tasks -->
+A reply to a question of a task needs the scope that the task's tool needs.
+<!-- end: tasks -->
 <!-- end: auth -->
 
 <!-- only: telemetry -->

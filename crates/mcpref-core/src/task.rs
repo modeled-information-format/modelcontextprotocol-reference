@@ -85,7 +85,7 @@ pub struct Job {
 }
 
 /// Runs work as tasks, and answers for them. For an ID that is unknown, or that belongs to another caller,
-/// every method gives the same error.
+/// every method gives the same error, with the code for invalid parameters.
 pub trait TaskProvider: Send + Sync {
     /// Starts the work. There is no task if too many are running. When this gives a task, [`Self::get`]
     /// finds it.
