@@ -100,7 +100,7 @@ fn close(open: &watch::Sender<HashSet<RequestId>>, id: Option<&RequestId>) {
 async fn all_answered(mut open: watch::Receiver<HashSet<RequestId>>, latest: Instant) {
     let answered = open.wait_for(HashSet::is_empty);
     if tokio::time::timeout_at(latest, answered).await.is_err() {
-        Event::new("calls_stopped").warn();
+        Event::new("calls_unfinished").warn();
     }
 }
 

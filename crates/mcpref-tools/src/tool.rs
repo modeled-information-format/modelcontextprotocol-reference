@@ -16,7 +16,8 @@ pub trait ReadTool: Send + Sync + Sized + 'static {
     const DESCRIPTION: &'static str;
     /// Whether it reaches systems outside this server.
     const OPEN_WORLD: bool = true;
-    /// How long one call may take.
+    /// How long one call may take. Over standard input and output, a call also ends about ten minutes
+    /// after the client has closed its input.
     const TIME_LIMIT: Duration = HALF_A_MINUTE;
     /// The arguments.
     type Input: Input;
@@ -46,7 +47,8 @@ pub trait WriteTool: Send + Sync + Sized + 'static {
     const IDEMPOTENT: bool = false;
     /// Whether it reaches systems outside this server.
     const OPEN_WORLD: bool = true;
-    /// How long one call may take.
+    /// How long one call may take. Over standard input and output, a call also ends about ten minutes
+    /// after the client has closed its input.
     const TIME_LIMIT: Duration = HALF_A_MINUTE;
     /// The arguments.
     type Input: Input;
