@@ -53,9 +53,10 @@ special cases.*
 - 3.8 THE server SHALL list items in the same order each time.
 - 3.9 IF a tool call has an argument the tool does not define, THEN THE server SHALL refuse the
   call and name the argument.
-- 3.10 THE server SHALL limit the text of each tool result, to 25,000 characters by default, and
-  give a cursor for the rest. All pages joined SHALL equal the whole text. It SHALL NOT shorten a
-  resource, a prompt, a skill file, or the result of a tool that writes.
+- 3.10 THE server SHALL limit the size of a read-only tool's result, to 25,000 characters by default.
+  IF a result is larger, THEN THE server SHALL answer with an error that says how to ask for less. It
+  SHALL never shorten a result, a resource, a prompt, or a skill file.
+- 3.11 WHERE a tool returns its result in pages, all pages joined SHALL equal the whole result.
 
 ## 4. Transports and authorization
 

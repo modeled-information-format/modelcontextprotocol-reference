@@ -96,11 +96,12 @@ in logs. A new tool is covered from its first build. (10.7)
 **A new feature crate** implements a provider trait. It is added in two places: `Cargo.toml` and the
 one file in `mcpref-server` that lists the features. `just new feature` writes both. (10.2, 10.8)
 
-**Long results come in pages.** MCP has no cursor for tool results, so the core adds an optional
-`cursor` argument to the schema of each read-only tool. The cursor holds the position and a hash of
-the whole text. The server keeps nothing: it runs the tool again and returns the next page. If the
-text has changed, it says so and asks the client to start again. A tool that writes is never run a
-second time for a page, so its result is returned whole. (3.4, 3.10)
+**Long results come in pages, and the tool's author decides how.** MCP has no cursor for tool results,
+so a tool that can return a lot has a `cursor` field in its own input type. The core supplies a helper
+that splits a list or a text and makes the cursor, and the sample tool uses it. The limit counts text
+and structured output together. The result of a tool that writes, or that asked the user for input, is
+returned whole at any size, because running it again could repeat the change or the question. (3.10,
+3.11, 10.3)
 
 ## Older clients
 
@@ -315,3 +316,4 @@ result. The status says that it came from a local run.
 | D15 | A call that writes is refused when its first audit record cannot be written | Derived from 9.3 |
 | D16 | The result must allow safe, rapid extension and implementation | Owner, 2026-12-28 |
 | D17 | The release build unwinds on a panic, unlike the owner's usual `abort` | Derived from 10.6 |
+| D18 | A tool's author designs its pages; the server refuses a result that is too long and never cuts it | Derived from 3.10 |
