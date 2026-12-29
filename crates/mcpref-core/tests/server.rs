@@ -7,9 +7,9 @@ mod server {
     use std::time::Duration;
 
     use mcpref_core::{
-        Answer, AskError, BuildError, CallContext, CompletionProvider, ExtensionProvider, Identity,
-        InputProvider, PromptProvider, Questions, ResourceProvider, Round, Server, ServerBuilder,
-        ToolProvider,
+        Answer, AskError, BuildError, CallContext, Change, Changes, CompletionProvider,
+        ExtensionProvider, Identity, InputProvider, Listener, PromptProvider, Questions,
+        ResourceProvider, Round, Server, ServerBuilder, SubscriptionProvider, ToolProvider,
     };
     use rmcp::ErrorData;
     use rmcp::model::{
@@ -17,12 +17,15 @@ mod server {
         ElicitRequestParams, ElicitResult, GetPromptRequestParams, GetPromptResponse,
         GetPromptResult, InputRequiredResult, JsonObject, Prompt, PromptArgument,
         ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult, Resource,
-        ResourceContents, ResourceTemplate, Tool,
+        ResourceContents, ResourceTemplate, SubscriptionFilter, Tool,
     };
+    use rmcp::service::SubscriptionContext;
     use serde_json::{Value, json};
+    use std::pin::Pin;
     use tokio::io::{
         AsyncBufReadExt, AsyncWriteExt, BufReader, DuplexStream, Lines, ReadHalf, WriteHalf,
     };
+    use tokio_util::sync::CancellationToken;
 
     use tokio::sync::Notify;
 
@@ -655,5 +658,127 @@ mod server {
             .input(Arc::new(Desk::default()))
             .input(Arc::new(Desk::default()));
         assert_eq!(twice.build().err(), Some(BuildError::InputTwice));
+    }
+
+    /// Resources that can change while the server runs.
+    #[derive(Clone, Default)]
+    struct Live(Changes);
+
+    impl ResourceProvider for Live {
+        fn resources(&self) -> Vec<Resource> {
+            Vec::new()
+        }
+
+        fn owns(&self, uri: &str) -> bool {
+            uri.starts_with("live:")
+        }
+
+        fn read(
+            &self,
+            _: ReadResourceRequestParams,
+            _: CallContext,
+        ) -> Answer<'_, ReadResourceResponse> {
+            Box::pin(async { Err(ErrorData::internal_error("not used", None)) })
+        }
+
+        fn changes(&self) -> Option<Changes> {
+            Some(self.0.clone())
+        }
+    }
+
+    /// Keeps the changes that it hears of.
+    #[derive(Default)]
+    struct Ear(Mutex<Vec<Change>>);
+
+    impl Listener for Ear {
+        fn changed(&self, change: &Change) {
+            self.0.lock().unwrap().push(change.clone());
+        }
+    }
+
+    fn listen(changes: &Changes) -> Arc<Ear> {
+        let ear = Arc::new(Ear::default());
+        let weak = Arc::downgrade(&ear);
+        changes.listen(weak);
+        ear
+    }
+
+    /// Listens from the moment that it is prepared, and sends nothing.
+    #[derive(Default)]
+    struct Hall(Mutex<Vec<Arc<Ear>>>);
+
+    impl SubscriptionProvider for Hall {
+        fn prepare(&self, _: &SubscriptionFilter, sources: &[Changes]) {
+            self.0.lock().unwrap().extend(sources.iter().map(listen));
+        }
+
+        fn listen<'a>(
+            &'a self,
+            _: &'a [Changes],
+            _: SubscriptionContext,
+            closing: CancellationToken,
+        ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
+            Box::pin(async move { closing.cancelled().await })
+        }
+    }
+
+    #[test]
+    fn every_copy_reports_to_those_that_still_listen() {
+        let changes = Changes::default();
+        let copy = changes.clone();
+        let (stays, leaves) = (listen(&changes), listen(&copy));
+        copy.report(&Change::Tools);
+        assert_eq!(*leaves.0.lock().unwrap(), [Change::Tools]);
+        let gone = Arc::downgrade(&leaves);
+        drop(leaves);
+        assert!(gone.upgrade().is_none());
+        changes.report(&Change::Prompts);
+        assert_eq!(*stays.0.lock().unwrap(), [Change::Tools, Change::Prompts]);
+    }
+
+    #[tokio::test]
+    async fn a_subscription_covers_only_what_can_change_and_ends_with_the_server() {
+        let (live, hall) = (Live::default(), Arc::new(Hall::default()));
+        let subscriptions: Arc<dyn SubscriptionProvider> = Arc::<Hall>::clone(&hall);
+        let server = builder()
+            .tools(Arc::new(Tools::default()))
+            .resources(Arc::new(live.clone()))
+            .resources(Arc::new(Shelf("a:", &[])))
+            .subscriptions(subscriptions)
+            .build()
+            .unwrap();
+        let closing = server.closing().clone();
+        let mut client = Client::connect(server);
+        let about = client.ask("server/discover", json!({})).await;
+        let can = json!({"tools": {}, "resources": {"listChanged": true, "subscribe": true}});
+        assert_eq!(about["result"]["capabilities"], can);
+
+        let wanted = json!({"toolsListChanged": true, "resourceSubscriptions": ["live:1", "a:1"]});
+        let open = client
+            .ask("subscriptions/listen", json!({"notifications": wanted}))
+            .await;
+        let accepted = json!({"resourceSubscriptions": ["live:1"]});
+        assert_eq!(open["params"]["notifications"], accepted, "{open}");
+        // Only what can change is listened to, and before the client knows that it can rely on it.
+        live.0.report(&Change::Resources);
+        let ears = hall.0.lock().unwrap().clone();
+        assert_eq!(ears.len(), 1);
+        assert_eq!(*ears[0].0.lock().unwrap(), [Change::Resources]);
+
+        closing.cancel();
+        assert_eq!(client.next().await["result"]["resultType"], "complete");
+    }
+
+    #[tokio::test]
+    async fn a_change_that_nobody_can_hear_of_is_not_offered() {
+        let server = builder().resources(Arc::new(Live::default()));
+        let mut client = Client::connect(server.build().unwrap());
+        let about = client.ask("server/discover", json!({})).await;
+        assert_eq!(about["result"]["capabilities"], json!({"resources": {}}));
+
+        let twice = builder()
+            .subscriptions(Arc::new(Hall::default()))
+            .subscriptions(Arc::new(Hall::default()));
+        assert_eq!(twice.build().err(), Some(BuildError::SubscriptionsTwice));
     }
 }
