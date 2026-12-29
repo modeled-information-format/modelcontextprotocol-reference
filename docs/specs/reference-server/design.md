@@ -20,7 +20,7 @@ crate, because it uses ordinary tools and resources.
 | `mcpref-server` | the program | | Command line, settings, start-up | 1 |
 | `mcpref-tools` | `tools` | | Tool registry, argument checks, structured output | 1 |
 | `mcpref-stdio` | `stdio` | | Standard input/output | 1 |
-| `mcpref-custom` | `tools` | | The project's own tools. Always kept, and empty in the template | 1 |
+| `mcpref-custom` | `tools` | | The project's own tools, built on `mcpref-tools`. Kept whenever `tools` is chosen, even without the samples, and empty in the template | 1 |
 | `mcpref-testkit` | tests only | | The safety tests that every tool goes through | 1 |
 | `mcpref-example` | `example` | `tools` | The samples | 1 |
 | `mcpref-content` | through others | | Safe reading of a mounted folder | 2 |
@@ -31,7 +31,7 @@ crate, because it uses ordinary tools and resources.
 | `mcpref-subscriptions` | `subscriptions` | `resources` | `subscriptions/listen` | 2 |
 | `mcpref-http` | `http` | | Streamable HTTP, `Origin` and `Host` checks, health checks | 3 |
 | `mcpref-telemetry` | `telemetry` | | OpenTelemetry export and the metrics endpoint | 3 |
-| `mcpref-auth` | `auth` | `http` | Protected Resource Metadata, token and scope checks | 3 |
+| `mcpref-auth` | `auth` | `http` | Protected Resource Metadata, token and scope checks, and the two authorization extensions | 3 |
 | `mcpref-skills` | `skills` | `resources` | The Skills extension | 4 |
 | `mcpref-tasks` | `tasks` | `tools` | The Tasks extension | 4 |
 | `mcpref-apps` | `apps` | `tools`, `resources` | The Apps extension: `ui://` resources and tool links | 4 |
@@ -72,7 +72,8 @@ The core does the safety work, so that the author of a tool writes only what the
 | The author writes | The server supplies |
 |---|---|
 | One Rust type for the input | The JSON Schema, and refusal of unknown or invalid arguments (3.9, 10.3) |
-| A description, and `ReadOnly` or `Writes` | The four annotations, and a build error if either is missing. A tool that writes is marked destructive, not repeatable, and open to the outside unless its author says otherwise (10.4) |
+| A description, and `ReadOnly` or `Writes` | The four annotations, and a build error if either is missing. A tool that writes is marked destructive, and not repeatable, and every tool is marked open to the outside, unless its author says otherwise (10.4) |
+| A lifetime, for a tool that can return a task | A build error if it is missing, and the end of the task on time (6.11) |
 | The audit target, for a tool that writes | The audit records, and a switch that starts off (9.3, 10.5) |
 | A sample input for a read-only tool, or a stand-in for what a writing tool changes | The safety tests (10.7) |
 | The work itself, returning a result or an error | The time limit, size limit, logs, traces, and error format (3.10, 10.6) |
@@ -138,11 +139,10 @@ webhooks are on. (3.4, 6.3)
 
 - The program refuses to listen beyond this computer without authorization. (4.5)
 - A proxy in front of the server supplies HTTPS. The operator has to say so in the settings, so that
-  tokens do not cross a network in clear text by accident. (4.9)
+  tokens do not cross a network in clear text by accident. A separate option accepts plain HTTP, for
+  example in a local container with no proxy. (4.9)
 - `rmcp` does not check `Origin` when no origins are set, so `mcpref-http` always turns the check on. (4.4)
 - Tokens are checked for signature, issuer, audience, expiry, and scope. They are never passed on. (4.6)
-- The two authorization extensions change how a client gets a token, not how this server checks it.
-  They need tests and documentation here, not crates. (4.8)
 - `rmcp`'s `TaskManager` finds a task by its ID alone, so `mcpref-tasks` keeps the caller with each task
   and checks it on every task method. Another caller gets the same answer as for an unknown ID. (6.3)
 - A webhook address is checked again at each delivery, and the server connects to the address that it
@@ -150,6 +150,19 @@ webhooks are on. (3.4, 6.3)
 - The server sends a new webhook address a signed, single-use challenge. The address confirms by
   sending the plain value back, unless an operator has listed it as trusted. (6.7)
 - An event provider has to say who may see an event. There is no default. (6.9)
+
+## Authorization extensions
+
+Both are in `mcpref-auth`. They change how a client gets a token, not how this server checks it. (4.8)
+
+| Extension | Who does the work | What this server does |
+|---|---|---|
+| [OAuth Client Credentials](https://modelcontextprotocol.io/extensions/auth/oauth-client-credentials) | A program with no user present gets its token from the authorization server | Checks the token as usual, and treats the program as the caller (4.11) |
+| [Enterprise-Managed Authorization](https://modelcontextprotocol.io/extensions/auth/enterprise-managed-authorization) | The company's identity provider gives the client a grant, called an ID-JAG. The authorization server accepts it and issues the token | Checks the token as usual. The operator chooses an authorization server that accepts ID-JAGs |
+
+Each has a setting that lists it in `server/discover`. It is a setting and not a Cargo feature, because
+only the operator knows what the authorization server supports. (4.10) Turning it off hides the extension
+but does not block its tokens: the authorization server decides which tokens to issue.
 
 ## Logs and telemetry
 
@@ -192,8 +205,9 @@ or Roots. The owner left those features out, so these four fail by design:
 The last one checks that the server never asks for input the client did not declare. A test of our
 own covers that rule with elicitation. (3.6)
 
-`server-stateless` also needs a tool that asks for Sampling and is refused with `-32021`. Only
-`mcpref-conformance` has it, and it never sends a Sampling request, so D3 still holds.
+`server-stateless` also needs two special tools: one that asks for Sampling and is refused with
+`-32021`, and `test_logging_tool`, which has to send no log message. Only `mcpref-conformance` has them.
+Neither uses Sampling or Logging, so D3 still holds.
 
 The project therefore says "2026-07-28, without the deprecated features", never "fully
 conformant". The suite has no Events or Server Cards scenarios, so this project tests those itself.
@@ -241,8 +255,8 @@ how it works, records that in its own documentation, and proves the rule with th
 | Part | Task | The tests have to show |
 |---|---|---|
 | Panics, time limits, and cancellation | 1.3 | A call that panics, takes too long, or is cancelled stops, or keeps its place in the limit until it ends. Other calls go on. No private text is logged (9.2, 10.6) |
-| Audit records | 1.3, 4.2 | Each first record gets a second one after success, failure, panic, time limit, cancellation, and an expired task (9.3) |
-| Lifetime of a task | 4.2 | A task runs past the call's time limit and past `rmcp`'s default of five minutes, and ends at its own lifetime (6.11) |
+| Audit records | 1.3, 4.2 | Each first record gets a second one after success, failure, panic, time limit, cancellation, and an expired task. A failed first record refuses the call, and a failed second one refuses further writes until the log works (9.3) |
+| Lifetime of a task | 4.2 | A task runs past the call's time limit and past `rmcp`'s default of five minutes, and ends at its own lifetime with no further request, because `rmcp` stops an overdue task only when another task request arrives (6.11). Too many tasks are refused (10.9) |
 | Pages of a tool result | 1.3 | The pages join to the whole, and changed data gives an error (3.11) |
 | Safety tests | 1.3 | They fail for a bad tool, count every registered tool, and never make a real change (10.7) |
 | Template answers | 1.6 | Hyphens, quotes, backslashes, and too long a name or description are handled or refused (1.3) |
@@ -265,7 +279,7 @@ result. The status says that it came from a local run.
 | Beta extensions change | One crate each, with the specification's commit recorded beside its tests |
 | `rmcp` changes often | Exact version pinned; only `mcpref-core` and the transport crates touch its service types |
 | Push delivery may not fit `rmcp`'s HTTP stream | Phase 5 starts with that one test. If it fails, stop and ask the owner |
-| A cryptography library may not build for `scratch` | Phase 1 builds the container; Phase 3 repeats it before other authorization work, with one outgoing HTTPS call to a test server (7.3) |
+| A cryptography library may not build for `scratch` | Phase 1 builds the container; Phase 3 repeats it before other authorization work, with one outgoing HTTPS call to a test server whose root certificate is added through the setting (7.3) |
 | Many clients do not support 2026-07-28 yet | Accepted by the owner's choice. The README states it first |
 
 ## Decision log
@@ -291,4 +305,5 @@ result. The status says that it came from a local run.
 | D17 | The release build unwinds on a panic, unlike the owner's usual `abort` | Derived from 10.6 |
 | D18 | A tool's author designs its pages; the server refuses a read-only tool's result that is too long, unless the tool asked for input, and never cuts one | Derived from 3.10 |
 | D19 | The plan holds rules; the pull request that builds a part settles its detailed behavior, with tests | Owner, 2026-12-28 |
-| D20 | A proxy supplies HTTPS, not the server | Derived from 4.9: no certificates or keys to manage in the container |
+| D20 | A proxy supplies HTTPS, not the server | Derived: platforms usually do this already, and the server then has no certificate or private key of its own to manage |
+| D21 | The two authorization extensions share `mcpref-auth`, each with a setting | Derived from 4.8: the server's token checks are the same, and separate crates would be nearly empty |

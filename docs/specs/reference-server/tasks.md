@@ -31,7 +31,7 @@ passes with no other edit, and that tool answers a call from a `scratch` contain
 - [ ] 2.2 `mcpref-resources` (1.5, 3.5)
 - [ ] 2.3 `mcpref-prompts` and `mcpref-completion` (1.5, 3.5)
 - [ ] 2.4 `mcpref-input` (3.6, 3.7, 3.10)
-- [ ] 2.5 `mcpref-subscriptions` (3.5)
+- [ ] 2.5 `mcpref-subscriptions` (3.5, 10.9)
 
 **Gate:** prompts and resources are served from a mounted OCI image, and each kind of bad content
 stops the server with the file named.
@@ -40,8 +40,9 @@ stops the server with the file named.
 
 - [ ] 3.1 `mcpref-http` with health checks (4.1, 4.3 to 4.5, 4.9, 9.5)
 - [ ] 3.2 `mcpref-conformance` and the conformance check (8.2, 8.3)
-- [ ] 3.3 `mcpref-auth`: container build first, then metadata, tokens, and scopes (4.6, 4.7, 7.3)
-- [ ] 3.4 Tests and guides for the two authorization extensions (4.8)
+- [ ] 3.3 `mcpref-auth`: container build first, then metadata, tokens, and scopes (4.5 to 4.7, 7.3)
+- [ ] 3.4 OAuth Client Credentials and Enterprise-Managed Authorization: settings, callers with no user, tests,
+  and guides (4.8, 4.10, 4.11)
 - [ ] 3.5 `mcpref-telemetry`, with the privacy test run over every signal (9.2, 9.6 to 9.8)
 
 **Gate:** 33 of the 37 required server scenarios pass, and the other four are the known gaps.
@@ -49,7 +50,7 @@ stops the server with the file named.
 ## Phase 4: Skills, Tasks, and Apps (v0.4.0)
 
 - [ ] 4.1 `mcpref-skills`, from a mounted image (1.5, 5.1 to 5.4, 6.1, 8.4)
-- [ ] 4.2 `mcpref-tasks`: check `rmcp` for status notifications first (6.1 to 6.3, 6.11, 8.4, 9.3)
+- [ ] 4.2 `mcpref-tasks`: check `rmcp` for status notifications first (6.1 to 6.3, 6.11, 8.4, 9.3, 10.9)
 - [ ] 4.3 `mcpref-apps` (6.1)
 
 **Gate:** the suite's Skills and Tasks server scenarios pass (8.4).
@@ -60,8 +61,8 @@ stops the server with the file named.
 - [ ] 5.2 `mcpref-events`: the push test first, then poll and push (6.1, 6.4 except webhooks, 6.9, 10.9)
 - [ ] 5.3 `mcpref-events-webhook` (6.3 to 6.5, 6.7 to 6.10)
 
-**Gate:** each "MUST" for a server in the Events and Server Cards specifications has a passing test, or a
-stated reason why it does not apply.
+**Gate:** each "MUST" for a server in the Events and Server Cards specifications has a passing test, a
+stated reason why it does not apply, or a known gap that the owner accepted.
 
 ## Phase 6: Ready to be public (v1.0.0)
 

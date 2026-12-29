@@ -78,10 +78,14 @@ both.*
   accept only an unexpired token that a configured issuer made for this server.
 - 4.7 IF a token lacks a needed scope, THEN THE server SHALL answer 403 and name the scope.
 - 4.8 THE server SHALL accept tokens obtained through the OAuth Client Credentials and
-  Enterprise-Managed Authorization extensions.
+  Enterprise-Managed Authorization extensions, under the same checks as any other token (4.6, 4.7).
 - 4.9 The server does not encrypt HTTP itself. IF it is told to listen beyond this computer, THEN THE
-  server SHALL refuse to start until a setting states that a proxy in front of it uses HTTPS. A public
-  address SHALL be `https`, except on this computer.
+  server SHALL refuse to start until a setting states that a proxy in front of it uses HTTPS, or a
+  separate option accepts plain HTTP by name. A public address SHALL be `https`, except on this computer.
+- 4.10 Each of the two authorization extensions SHALL have a setting, off by default. WHERE it is on, THE
+  server SHALL list that extension in `server/discover`.
+- 4.11 IF a token names no user, THEN THE server SHALL treat the client that it names as the caller, for
+  tasks, events, `requestState`, and the audit log. IF it names neither, THEN THE server SHALL refuse it.
 
 ## 5. Content mounted from OCI
 
@@ -103,7 +107,8 @@ that I can sign, approve, and roll back each one.*
 *As a developer, I want the official extensions, so that I do not have to write them.*
 
 - 6.1 THE template SHALL implement the server side of Tasks, Skills, Apps, Events, and Server
-  Cards, each in its own crate.
+  Cards, each in its own crate. The two authorization extensions (4.8) share `mcpref-auth`, because they
+  add almost no server code.
 - 6.2 IF a client did not declare the Tasks extension, THEN THE server SHALL NOT return a task to it.
   IF the work can only run as a task, THEN THE server SHALL refuse the call with `-32021`.
 - 6.3 WHERE authorization is on, THE server SHALL let only the caller who made a task or a webhook
@@ -112,8 +117,8 @@ that I can sign, approve, and roll back each one.*
   feature.
 - 6.5 IF a webhook address is not `https`, or leads to a private or local network, THEN THE server
   SHALL refuse it, both when subscribing and on each delivery.
-- 6.6 WHERE HTTP is in use, THE server card SHALL be built from the same values as `server/discover`, and SHALL be valid
-  against the published schema. IF it would not be, THEN THE server SHALL refuse to start.
+- 6.6 WHERE HTTP is in use, THE server card SHALL be built from the same values as `server/discover`,
+  and SHALL be valid against the published schema. IF it would not be, THEN THE server SHALL refuse to start.
   Any web page SHALL be able to read the card without a token.
 - 6.7 THE server SHALL NOT deliver events to a webhook address until that address has confirmed that
   it wants them, or an operator has listed it as trusted.
@@ -121,10 +126,11 @@ that I can sign, approve, and roll back each one.*
   meet the Events specification.
 - 6.9 WHERE authorization is on, THE server SHALL let a caller poll or subscribe only to an event
   type and arguments that the caller may see, and SHALL check this again while it delivers.
-- 6.10 WHILE authorization is off, or over standard input/output, THE server SHALL NOT offer webhook
-  delivery, and SHALL answer `events/subscribe` and `events/unsubscribe` with `Forbidden`.
+- 6.10 WHERE webhook delivery is built in, WHILE authorization is off, or over standard input/output, THE
+  server SHALL NOT offer it, and SHALL answer `events/subscribe` and `events/unsubscribe` with `Forbidden`.
 - 6.11 WHEN a tool returns a task, THE call's time limit SHALL end, and the task SHALL have a lifetime
-  of its own, set by the tool's author and capped by the operator.
+  of its own, set by the tool's author and capped by the operator. A tool that can return a task SHALL
+  NOT compile without one. The task SHALL end on time even if no further request arrives.
 
 ## 7. Container
 
@@ -133,7 +139,8 @@ that I can sign, approve, and roll back each one.*
 - 7.1 THE server SHALL run from a `scratch` image as a numeric non-root user, with a read-only
   file system and no Linux capabilities.
 - 7.2 THE program SHALL be static, for x86-64 and ARM64 Linux.
-- 7.3 THE program SHALL hold the root certificates that it needs for outgoing HTTPS.
+- 7.3 THE program SHALL hold the root certificates that it needs for outgoing HTTPS. A setting SHALL
+  add more from a mounted file, for an issuer with a private certificate authority.
 
 ## 8. Quality
 
@@ -163,16 +170,16 @@ exposing private data.*
 - 9.3 WHERE tools that write are on, THE server SHALL write an audit record before each call to one,
   with the time, client, action, and target, and another with the outcome when the work ends, also when
   it fails, is stopped, or expires. It SHALL hold no other argument, content, or credential. IF the
-  first record cannot be written, THEN THE server SHALL refuse the call. IF a second record cannot be written, THEN THE server SHALL refuse further
-  writes until the audit log works again.
+  first record cannot be written, THEN THE server SHALL refuse the call. IF a second record
+  cannot be written, THEN THE server SHALL refuse further writes until the audit log works again.
 - 9.4 IF the log or audit file cannot be opened, or tools that write are on and no place for the audit
   log is set, THEN THE server SHALL refuse to start.
 - 9.5 THE HTTP transport SHALL answer `/livez` and `/readyz` without a token, whatever the `Host`,
   and without giving reasons.
 - 9.6 WHERE the `telemetry` feature is built in, THE server SHALL export nothing and open no
   metrics endpoint until the settings turn each one on.
-- 9.7 WHERE trace export is on, WHEN a request carries valid trace context, THE server SHALL link its trace to it, and SHALL
-  NOT use those values for any other decision.
+- 9.7 WHERE trace export is on, WHEN a request carries valid trace context, THE server SHALL link its
+  trace to it. THE server SHALL never use those values for anything else, whether export is on or off.
 - 9.8 THE metrics endpoint SHALL listen on `127.0.0.1`, unless a separate option accepts by name the
   risk of opening it further.
 
@@ -197,7 +204,7 @@ the safe way is also the easy way.*
   feature crate.
 - 10.9 THE server SHALL limit how many tool calls run at once. IF the limit is reached, THEN THE server
   SHALL refuse the next call with an error that says to try again. Event streams and subscriptions
-  SHALL NOT count.
+  SHALL NOT count. Running tasks SHALL have a limit of their own, with the same kind of error.
 
 ## Out of scope
 
