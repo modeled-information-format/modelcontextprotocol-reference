@@ -115,6 +115,8 @@ that I can sign, approve, and roll back each one.*
   meet the Events specification.
 - 6.9 WHERE authorization is on, THE server SHALL let a caller poll or subscribe only to an event
   type and arguments that the caller may see, and SHALL check this again while it delivers.
+- 6.10 WHILE authorization is off, or over standard input/output, THE server SHALL NOT offer webhook
+  delivery, and SHALL answer `events/subscribe` and `events/unsubscribe` with `Forbidden`.
 
 ## 7. Container
 
