@@ -2,6 +2,9 @@
 //!
 //! `just new event <name>` adds both.
 
+/// A moment. Whoever publishes to a feed says when it happened.
+pub use mcpref_events::Timestamp;
+
 mcpref_events::events! {
     // One line for each file, such as `incident_opened,`.
 }

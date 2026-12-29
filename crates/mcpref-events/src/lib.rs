@@ -15,6 +15,9 @@ pub use feed::{Feed, PublishError};
 pub use provider::Events;
 pub use registry::{Registry, RegistryError};
 
+/// A moment, for [`Feed::publish`].
+pub use jiff::Timestamp;
+
 /// Lists the modules that hold a project's events, one on each line.
 ///
 /// Each module has a function `register(registry: &mut Registry)`. The macro declares the modules, which

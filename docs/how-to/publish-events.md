@@ -29,10 +29,11 @@ then, or keep a stream open. This needs the feature `events`.
 4. Publish what happens, after it happened:
 
    ```rust
-   FEED.publish(id, time, Payload { subject })?;
+   FEED.publish(id, Timestamp::now(), Payload { subject })?;
    ```
 
-   Take the ID from the other system. A client that hears of an event twice can then tell. Publishing never waits
+   `Timestamp` comes from `mcpref_events`. If the other system says when it happened, use that time.
+   Take the ID from the other system, too. A client that hears of an event twice can then tell. Publishing never waits
    for a client, so you can do it in a tool or in a thread. `register` in the same file is the place to start a
    thread that asks another system for its news.
 
@@ -70,7 +71,8 @@ then, or keep a stream open. This needs the feature `events`.
 2. In the tool, publish to the feed:
 
    ```rust
-   let told = mcpref_custom_events::incident_opened::FEED.publish(id, time, payload);
+   let now = mcpref_custom_events::Timestamp::now();
+   let told = mcpref_custom_events::incident_opened::FEED.publish(id, now, payload);
    told.map_err(|error| ToolError::new(error.to_string()))?;
    ```
 

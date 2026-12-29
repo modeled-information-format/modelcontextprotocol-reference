@@ -186,6 +186,8 @@ impl Event for Happened {
 
 #[cfg(test)]
 mod tests {
+    use ${lib}_events::Timestamp;
+
     use super::*;
 
     fn wants(subject: Option<&str>) -> bool {
@@ -199,6 +201,13 @@ mod tests {
     #[test]
     fn a_client_hears_only_of_its_subject() {
         assert!(wants(None) && wants(Some("water")) && !wants(Some("fire")));
+    }
+
+    #[test]
+    fn the_feed_takes_what_happened() {
+        let subject = "water".to_owned();
+        let told = FEED.publish("1", Timestamp::now(), Payload { subject });
+        assert_eq!(told, Ok(()));
     }
 
     #[tokio::test]
