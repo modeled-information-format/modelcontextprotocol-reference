@@ -120,6 +120,8 @@ that I can sign, approve, and roll back each one.*
   type and arguments that the caller may see, and SHALL check this again while it delivers.
 - 6.10 WHILE authorization is off, or over standard input/output, THE server SHALL NOT offer webhook
   delivery, and SHALL answer `events/subscribe` and `events/unsubscribe` with `Forbidden`.
+- 6.11 WHEN a tool returns a task, THE call's time limit SHALL end, and the task SHALL have a lifetime
+  of its own, set by the tool's author and capped by the operator.
 
 ## 7. Container
 

@@ -239,6 +239,7 @@ how it works, records that in its own documentation, and proves the rule with th
 |---|---|---|
 | Panics, time limits, and cancellation | 1.3 | A call that panics, takes too long, or is cancelled stops, or keeps its place in the limit until it ends. Other calls go on. No private text is logged (9.2, 10.6) |
 | Audit records | 1.2, 4.2 | Each first record gets a second one after success, failure, panic, time limit, cancellation, and an expired task. A record that cannot be written stops further writes (9.3) |
+| Lifetime of a task | 4.2 | A task runs past the call's time limit and past `rmcp`'s default of five minutes, and ends at its own lifetime (6.11) |
 | Pages of a tool result | 1.3 | The pages join to the whole, and changed data gives an error (3.11) |
 | Safety tests | 1.3 | They fail for a bad tool, count every registered tool, and never make a real change (10.7) |
 | Template answers | 1.6 | Hyphens, quotes, backslashes, and too long a name or description are handled or refused (1.3) |
