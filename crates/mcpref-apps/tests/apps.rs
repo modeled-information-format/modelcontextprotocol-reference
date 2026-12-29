@@ -3,12 +3,10 @@
 #[cfg(test)]
 mod apps {
     use std::sync::Arc;
-    use std::time::Duration;
 
     use mcpref_apps::{OnlyForPage, Page, PageError, Pages, Permission, Settings, Shown};
     use mcpref_core::{BuildError, CallContext, Identity, ServerBuilder};
-    use mcpref_tasks::{MaybeTask, Task};
-    use mcpref_tools::{Limits, Output, ReadTool, Registry, Text, ToolError};
+    use mcpref_tools::{Limits, ReadTool, Registry, Text, ToolError};
     use rmcp::service::ServiceExt;
     use schemars::JsonSchema;
     use serde::{Deserialize, Serialize};
@@ -85,10 +83,6 @@ mod apps {
         Text("sunny".to_owned())
     }
 
-    fn later<O: Output>(result: fn() -> O) -> Task<O> {
-        Task::new(Duration::from_secs(9), move |_| async move { Ok(result()) })
-    }
-
     tool!(Get, "test_get", Shown<Forecast, Text>, Shown::new(sunny()));
     tool!(Next, "test_next", OnlyForPage<Forecast, Text>, OnlyForPage::new(sunny()));
     tool!(Find, "test_find", Shown<Map, Text>, Shown::new(sunny()));
@@ -96,32 +90,9 @@ mod apps {
     tool!(Plain, "test_plain", Text, sunny());
     tool!(Empty, "test_empty", Shown<Map, Text>, Shown::new(Text(String::new())));
 
-    type Inside = Task<Shown<Map, Text>>;
-    type Outside = Shown<Map, Task<Text>>;
-    type Maybe = MaybeTask<Shown<Map, Text>>;
-    tool!(
-        TaskInside,
-        "test_inside",
-        Inside,
-        later(|| Shown::new(sunny()))
-    );
-    tool!(
-        TaskOutside,
-        "test_outside",
-        Outside,
-        Shown::new(later(sunny))
-    );
-    tool!(
-        TaskMaybe,
-        "test_maybe",
-        Maybe,
-        MaybeTask::Now(Shown::new(sunny()))
-    );
-
     fn all() -> Registry {
         let mut registry = Registry::new();
         registry.read(Get).read(Next).read(Find).read(Plain);
-        registry.read(TaskInside).read(TaskOutside).read(TaskMaybe);
         registry
     }
 
@@ -173,10 +144,7 @@ mod apps {
             [
                 link(Map::URI, &both),
                 link(Forecast::URI, &both),
-                link(Map::URI, &both),
-                link(Map::URI, &both),
                 link(Forecast::URI, &["app"]),
-                link(Map::URI, &both),
                 Value::Null,
             ]
         );
@@ -261,7 +229,7 @@ mod apps {
         let mut registry = all();
         registry.read(Empty);
         let report = mcpref_testkit::check(&registry).await;
-        assert_eq!(report.tested, 8);
+        assert_eq!(report.tested, 5);
         assert_eq!(
             report.faults,
             [

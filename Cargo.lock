@@ -776,7 +776,6 @@ name = "mcpref-apps"
 version = "0.1.0"
 dependencies = [
  "mcpref-core",
- "mcpref-tasks",
  "mcpref-testkit",
  "mcpref-tools",
  "rmcp",
@@ -818,6 +817,7 @@ name = "mcpref-conformance"
 version = "0.1.0"
 dependencies = [
  "jiff",
+ "mcpref-apps",
  "mcpref-completion",
  "mcpref-content",
  "mcpref-core",
@@ -827,6 +827,7 @@ dependencies = [
  "mcpref-stdio",
  "mcpref-subscriptions",
  "mcpref-tasks",
+ "mcpref-testkit",
  "mcpref-tools",
  "rmcp",
  "schemars",

@@ -3,7 +3,7 @@
 #   smallest   only standard input and output
 #   small      with tools and tasks; then adds a tool, which has to answer from a container
 #   web-only   over HTTP alone, with skills and other files
-#   by-auth    authorization alone, which turns HTTP on
+#   by-auth    authorization, which turns HTTP on, and pages without tasks
 #   everything all features, with a description full of marks that mean something to a shell or to Rust
 # Also checks that an answer that cannot be used is refused.
 #
@@ -105,8 +105,8 @@ generate web-only "A server" com.example http,skills,prompts || fail "$(cat "$wo
 check web-only 'web[-_]only[-_]stdio' '(web-only|--) stdio' 'FEATURES=[a-z,]*(stdio|tools)'
 (cd "$work/web-only" && just container)
 
-# This feature turns a transport on, so it is enough.
-generate by-auth "A server" com.example auth || fail "$(cat "$work/log")"
+# The first feature turns a transport on, so no other is needed.
+generate by-auth "A server" com.example auth,apps || fail "$(cat "$work/log")"
 check by-auth
 
 # None of this may run, and all of it has to come back as it was.

@@ -22,7 +22,6 @@ serde_json.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
-mcpref-tasks.workspace = true
 mcpref-testkit.workspace = true
 schemars.workspace = true
 serde.workspace = true
