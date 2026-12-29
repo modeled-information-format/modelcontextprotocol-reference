@@ -164,7 +164,13 @@ where private text leaks. Events from libraries are dropped, since some log whol
 
 **The audit log** is separate from the ordinary log and does not depend on its level. Each tool
 that writes names its target through a function that the author supplies, so that no argument is
-copied by default. The record goes to `--audit-file`, or to standard error when none is given. (9.3)
+copied by default. The client is the token's subject, or `local` without authorization. Both can
+identify a person, so the operator has to choose where the records go: `--audit-file <path>`, or
+`--audit-file -` for standard error. (9.3, 9.4)
+
+There are two records for a call, joined by an ID, because the outcome is not known until the change
+is made. If only the second one fails, the caller still gets the real result, the log reports the
+failure, and the server refuses further writes until the audit log works again.
 
 **Health checks** give only a status code. `/readyz` succeeds once the content has loaded. The
 reasons for a failure go to the log. (9.5)
@@ -177,10 +183,11 @@ Export and the metrics endpoint have separate switches, both off. Metric names l
 a value that is not valid W3C Trace Context is ignored, and `baggage` is never recorded. (9.7)
 
 One test proves 9.2: it puts a unique string in an argument, a document, and a token, runs at the
-most detailed level with telemetry on, and looks for that string in every output.
+most detailed level with telemetry on, and looks for that string in every output. It also makes a tool
+panic with that string in its message. In the audit log, the string may appear only as a target.
 
 If a signal fails while the server runs, the server drops it and keeps serving. The audit log is
-the exception: a call that writes is refused when its record cannot be written.
+the exception, as described above.
 
 ## Server card
 
@@ -272,6 +279,6 @@ result. The status says that it came from a local run.
 | D12 | The local result is posted as a commit status | Derived from D5 and the merge tool's rule |
 | D13 | MIT license | Derived from the owner's standards |
 | D14 | JSON logs, an audit log, health checks, and optional telemetry that is off by default | Owner, 2026-12-28 |
-| D15 | A call that writes is refused when its audit record cannot be written | Derived from 9.3 |
+| D15 | A call that writes is refused when its first audit record cannot be written | Derived from 9.3 |
 | D16 | The result must allow safe, rapid extension and implementation | Owner, 2026-12-28 |
 | D17 | The release build unwinds on a panic, unlike the owner's usual `abort` | Derived from 10.6 |

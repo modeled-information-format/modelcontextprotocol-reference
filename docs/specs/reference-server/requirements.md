@@ -139,10 +139,13 @@ exposing private data.*
 - 9.1 THE server SHALL write logs as one JSON event per line, to standard error or to the file
   named by `--log-file`, at the level set by `--log-level`, which is `info` by default.
 - 9.2 THE server SHALL NOT put arguments, content, credentials, or personal data in a log, trace,
-  or metric at any level.
-- 9.3 WHERE tools that write are on, THE server SHALL add one audit record for each call to one,
-  with the time, client, action, target, and outcome.
-- 9.4 IF the log or audit file cannot be opened, THEN THE server SHALL refuse to start.
+  or metric at any level. The audit log is separate, and 9.3 says what it holds.
+- 9.3 WHERE tools that write are on, THE server SHALL write an audit record before each call to one,
+  with the time, client, action, and target, and another after it with the outcome. It SHALL hold no
+  other argument, content, or credential. IF the first record cannot be written, THEN THE server
+  SHALL refuse the call.
+- 9.4 IF the log or audit file cannot be opened, or tools that write are on and no place for the audit
+  log is set, THEN THE server SHALL refuse to start.
 - 9.5 THE HTTP transport SHALL answer `/livez` and `/readyz` without a token and without giving
   reasons.
 - 9.6 WHERE the `telemetry` feature is built in, THE server SHALL export nothing and open no
