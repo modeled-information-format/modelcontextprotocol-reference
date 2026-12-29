@@ -104,7 +104,12 @@ function endSuite() {
     // It has already ended.
   }
 }
-const limit = setTimeout(endSuite, LONGEST);
+let isLate = false;
+const limit = setTimeout(() => {
+  isLate = true;
+  endSuite();
+}, LONGEST);
+process.on('exit', () => rmSync(folder, { recursive: true, force: true }));
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
     endSuite();
@@ -119,8 +124,8 @@ clearTimeout(limit);
 server.stdin.end();
 await ended;
 
+if (isLate) stop(`the suite took more than ${LONGEST / 1000} seconds`);
 const results = readResults(folder);
-rmSync(folder, { recursive: true });
 const faults = compare(results);
 if (results.size === 0) console.error(output);
 faults.forEach((fault) => console.error(`failed: ${fault}`));
