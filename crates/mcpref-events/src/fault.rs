@@ -25,7 +25,14 @@ pub fn exhausted(limit: &'static str, max: usize) -> ErrorData {
 }
 
 /// The event cannot be delivered in this way.
-pub fn no_such_delivery(mode: &'static str) -> ErrorData {
+pub fn no_such_delivery(mode: &str) -> ErrorData {
     let data = json!({"feature": "deliveryMode", "value": mode});
     error(-32026, "this delivery mode is not supported", data)
+}
+
+/// The client's own endpoint did not answer as it should. `reason` is one of the words of the specification,
+/// and never what the endpoint said.
+pub fn callback(reason: &'static str) -> ErrorData {
+    let message = "the callback endpoint could not be used";
+    error(-32027, message, json!({"reason": reason}))
 }

@@ -1,6 +1,7 @@
 //! Answers the methods of the extension.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use jiff::Timestamp;
 use mcpref_core::{Answer, CallContext, Caller, ExtensionProvider, page};
@@ -13,7 +14,7 @@ use serde_json::{Value, json};
 use crate::feed::{Place, Reader, oldest};
 use crate::places::Places;
 use crate::registry::Entry;
-use crate::{Access, author, fault, stream};
+use crate::{Access, Delivery, Subscribing, author, fault, stream};
 
 /// How many types of events go on one page of the list.
 const PAGE_SIZE: usize = 50;
@@ -29,6 +30,7 @@ pub struct Events {
     entries: BTreeMap<&'static str, Entry>,
     now: fn() -> Timestamp,
     streams: Places,
+    delivery: Option<Arc<dyn Delivery>>,
 }
 
 /// What a client wants to hear of, and from where on.
@@ -53,7 +55,8 @@ struct Listed {
     cursor: Option<String>,
 }
 
-fn read<T: DeserializeOwned>(params: Option<Value>) -> Result<T, ErrorData> {
+/// Reads what a client sent. The error says where it is wrong.
+pub fn read<T: DeserializeOwned>(params: Option<Value>) -> Result<T, ErrorData> {
     let params = params.unwrap_or_else(|| json!({}));
     serde_path_to_error::deserialize(params).map_err(|error| {
         let text = format!("invalid value at '{}': {}", error.path(), error.inner());
@@ -78,7 +81,20 @@ impl Events {
             entries,
             now,
             streams: Places::new(streams),
+            delivery: None,
         }
+    }
+
+    /// Also delivers in this way. Every type of event then offers it.
+    #[must_use]
+    pub fn with_delivery(mut self, delivery: Arc<dyn Delivery>) -> Self {
+        for entry in self.entries.values_mut() {
+            if let Some(modes) = entry.shown["delivery"].as_array_mut() {
+                modes.push(delivery.mode().into());
+            }
+        }
+        self.delivery = Some(delivery);
+        self
     }
 
     fn list(&self, params: Option<Value>) -> Result<JsonObject, ErrorData> {
@@ -142,17 +158,47 @@ impl Events {
         Ok(object(json!({"_meta": call.notices.meta()})))
     }
 
-    /// Webhooks are a part of their own. The specification refuses a caller without a token before anything
-    /// else.
-    fn no_webhook(&self, method: &str, params: Option<Value>, caller: &Caller) -> ErrorData {
-        match read::<Named>(params) {
-            _ if !caller.is_verified() => fault::forbidden("webhooks need authorization"),
-            Err(error) => error,
-            Ok(_) if method == "events/unsubscribe" => fault::not_found("subscription"),
-            Ok(Named { name }) if self.entries.contains_key(name.as_str()) => {
-                fault::no_such_delivery("webhook")
-            },
-            Ok(_) => fault::not_found("event"),
+    /// The specification refuses a caller without a token before anything else.
+    fn subscribes(caller: &Caller) -> Result<(), ErrorData> {
+        let verified = caller.is_verified().then_some(());
+        verified.ok_or_else(|| fault::forbidden("webhooks need authorization"))
+    }
+
+    async fn subscribe(
+        &self,
+        params: Option<Value>,
+        call: CallContext,
+    ) -> Result<JsonObject, ErrorData> {
+        Self::subscribes(&call.caller)?;
+        let Some(delivery) = &self.delivery else {
+            let Named { name } = read(params)?;
+            let entry = self.entries.get(name.as_str());
+            return Err(entry.map_or_else(
+                || fault::not_found("event"),
+                |_| fault::no_such_delivery("webhook"),
+            ));
+        };
+        let mut wanted: Wanted = read(params.clone())?;
+        let (reader, place) = self.open(&mut wanted, call.caller.clone()).await?;
+        let subscribing = Subscribing {
+            params,
+            reader,
+            place,
+            call,
+        };
+        delivery.subscribe(subscribing).await
+    }
+
+    async fn unsubscribe(
+        &self,
+        params: Option<Value>,
+        caller: Caller,
+    ) -> Result<JsonObject, ErrorData> {
+        Self::subscribes(&caller)?;
+        let Named { .. } = read(params.clone())?;
+        match &self.delivery {
+            Some(delivery) => delivery.unsubscribe(params, caller).await,
+            None => Err(fault::not_found("subscription")),
         }
     }
 }
@@ -187,7 +233,8 @@ impl ExtensionProvider for Events {
                 "events/list" => self.list(params),
                 "events/poll" => self.poll(params, context).await,
                 "events/stream" => self.stream(params, context).await,
-                _ => Err(self.no_webhook(method, params, &context.caller)),
+                "events/subscribe" => self.subscribe(params, context).await,
+                _ => self.unsubscribe(params, context.caller).await,
             }
         }))
     }

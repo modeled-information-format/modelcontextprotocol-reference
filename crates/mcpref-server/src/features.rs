@@ -15,6 +15,8 @@ mod completion;
 pub mod content;
 #[cfg(feature = "events")]
 mod events;
+#[cfg(feature = "events-webhook")]
+pub mod events_webhook;
 #[cfg(feature = "http")]
 mod http;
 #[cfg(feature = "https")]
@@ -79,6 +81,8 @@ pub(crate) const FEATURES: &[&dyn Feature] = &[
     &subscriptions::Subscriptions,
     #[cfg(feature = "events")]
     &events::Events,
+    #[cfg(feature = "events-webhook")]
+    &events_webhook::Webhooks,
     #[cfg(feature = "auth")]
     &auth::Extensions,
 ];

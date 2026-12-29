@@ -25,5 +25,5 @@ regex = "^[a-z0-9-]+(\\.[a-z0-9-]+)+$"
 [placeholders.features]
 type = "array"
 prompt = "Which features?"
-choices = ["stdio", "http", "auth", "tools", "resources", "prompts", "skills", "completion", "input", "tasks", "apps", "subscriptions", "events", "server-card", "telemetry", "example"]
+choices = ["stdio", "http", "auth", "tools", "resources", "prompts", "skills", "completion", "input", "tasks", "apps", "subscriptions", "events", "events-webhook", "server-card", "telemetry", "example"]
 default = ["stdio", "tools", "resources", "prompts", "example"]

@@ -214,6 +214,7 @@ function setUp() {
   if (!on.has('server-card')) remove('docs/how-to/publish-a-card.md');
   if (!on.has('subscriptions')) remove('docs/how-to/report-changes.md');
   if (!on.has('events')) remove('docs/how-to/publish-events.md');
+  if (!on.has('events-webhook')) remove('docs/how-to/send-events-to-webhooks.md');
   if (!on.has('content')) ['content', 'content.Dockerfile', 'docs/how-to/mount-content.md'].forEach(remove);
   KINDS.filter((kind) => !on.has(kind)).forEach((kind) => remove(`content/${kind}`));
 

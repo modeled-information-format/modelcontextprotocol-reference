@@ -7,6 +7,10 @@ diataxis_type: how-to
 An event is something that happens in another system, such as a new incident. A client can ask for the news now and
 then, or keep a stream open. This needs the feature `events`.
 
+<!-- only: events-webhook -->
+The server can also [send events to a webhook](send-events-to-webhooks.md).
+<!-- end: events-webhook -->
+
 1. Create the event. This makes one file and adds one line to the list in
    `crates/mcpref-custom-events/src/lib.rs`:
 
@@ -24,7 +28,8 @@ then, or keep a stream open. This needs the feature `events`.
      the rest. The limit is 64 KiB.
    - `access`, to say who may hear of the event. Until you do, the answer is nobody. If you cannot find out,
      refuse. The server asks this for each poll. For a stream it asks at the start, before it sends events, and
-     at least once a minute while the client keeps up.
+     at least once a minute while the client keeps up. For a webhook it asks when the client subscribes, and
+     before each delivery.
    - `matches`, to say whether the client's arguments ask for this one.
 3. Correct the tests at the end of the file.
 4. Publish what happens, after it happened:

@@ -12,6 +12,7 @@ description: Where to find the plan and the decisions of the MCP server template
 |---|---|
 | [Requirements](specs/reference-server/requirements.md) | What the template must do |
 | [Design](specs/reference-server/design.md) | How it is built, and every decision with its source |
+| [Rules of the extensions](specs/reference-server/extension-rules.md) | Each rule for Events and Server Cards, and its test |
 | [Tasks](specs/reference-server/tasks.md) | Six phases, each with a gate |
 
 ## How to
@@ -33,6 +34,7 @@ description: Where to find the plan and the decisions of the MCP server template
 | [Tell clients about the server](how-to/publish-a-card.md) | Let clients find the server before they connect |
 | [Tell clients what changed](how-to/report-changes.md) | Let clients subscribe to changes |
 | [Tell clients about events](how-to/publish-events.md) | Let clients hear what happens in another system |
+| [Send events to webhooks](how-to/send-events-to-webhooks.md) | Let the server call an address that the client names |
 | [Add a feature](how-to/add-a-feature.md) | Add a crate that can be turned on and off, such as an extension |
 
 ## Reference

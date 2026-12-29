@@ -32,13 +32,18 @@ impl Feature for Events {
 
     fn add(
         &self,
-        options: &ArgMatches,
+        matches: &ArgMatches,
         builder: ServerBuilder,
     ) -> Result<ServerBuilder, StartError> {
-        let options = EventOptions::from_arg_matches(options).map_err(StartError::parts)?;
+        let options = EventOptions::from_arg_matches(matches).map_err(StartError::parts)?;
         let mut registry = Registry::new();
         mcpref_custom_events::register(&mut registry);
         let events = registry.offer(options.max_event_streams, Timestamp::now);
-        Ok(builder.extension(Arc::new(events.map_err(StartError::parts)?)))
+        let events = events.map_err(StartError::parts)?;
+        // only: events-webhook
+        #[cfg(feature = "events-webhook")]
+        let events = super::events_webhook::joined(events, matches)?;
+        // end: events-webhook
+        Ok(builder.extension(Arc::new(events)))
     }
 }

@@ -86,6 +86,9 @@ This option is for every request that the server itself makes to another system:
 
 If the environment names a proxy, such as in `HTTPS_PROXY`, these requests use it. Those to this computer never
 do.
+<!-- only: events-webhook -->
+Those to webhooks never use a proxy, because it could lead them into your own network.
+<!-- end: events-webhook -->
 <!-- end: https -->
 
 <!-- only: tools -->
@@ -123,6 +126,16 @@ This option is for events. [Tell clients about events](../how-to/publish-events.
 |---|---|---|
 | `--max-event-streams NUMBER` | 64 | How many streams of events may be open at once, from 1 to 1024. One caller with a token may have a quarter of them. The next one is told to try again |
 <!-- end: events -->
+
+<!-- only: events-webhook -->
+These options are for webhooks. They have no effect without `--issuer`.
+[Send events to webhooks](../how-to/send-events-to-webhooks.md) explains them:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--max-webhooks NUMBER` | 1000 | How many webhook subscriptions there may be, from 1 to 10000. One caller can have a tenth of them, and at least one |
+| `--trust-webhook-host URL` | None | Send events to every address on this host without asking it first, such as `https://hooks.example.com`. Repeat it for more |
+<!-- end: events-webhook -->
 
 <!-- only: tasks -->
 These options are for tasks. [Run long work as a task](../how-to/run-long-work.md) explains them:

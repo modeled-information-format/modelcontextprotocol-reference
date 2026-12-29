@@ -22,6 +22,7 @@ members = [
     "crates/mcpref-telemetry",
     "crates/mcpref-example",
     "crates/mcpref-custom",
+    "crates/mcpref-events-webhook",
     "crates/mcpref-custom-events",
     "crates/mcpref-testkit",
     "crates/mcpref-server",
@@ -45,6 +46,7 @@ bytes = "1"
 base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 clap = { version = "4.6.10", default-features = false, features = ["std", "help", "usage", "error-context", "derive"] }
 getrandom = "0.4.4"
+hmac = { version = "0.13.0", default-features = false }
 http = "1"
 hyper = { version = "1.13.1", default-features = false, features = ["http1", "server"] }
 hyper-util = { version = "0.1.22", default-features = false, features = ["http1", "server-graceful", "service", "tokio"] }
@@ -106,6 +108,10 @@ version = "0.1.0"
 
 [workspace.dependencies.mcpref-server-card]
 path = "crates/mcpref-server-card"
+version = "0.1.0"
+
+[workspace.dependencies.mcpref-events-webhook]
+path = "crates/mcpref-events-webhook"
 version = "0.1.0"
 
 [workspace.dependencies.mcpref-events]

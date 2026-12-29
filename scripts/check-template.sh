@@ -77,10 +77,10 @@ check() {
 
 generate my-smallest "A server" com.example stdio || fail "$(cat "$work/log")"
 check my-smallest 'my[-_]smallest[-_](https?|auth|tools|custom(-events)?|example|testkit|content|resources|prompts|skills|completion|input|tasks|apps|subscriptions|events|server-card|telemetry)' \
-    'feature = "(https?|auth|tools|example|content|resources|prompts|skills|completion|input|tasks|apps|subscriptions|events|server-card|telemetry)"' 'mount-content|content\.Dockerfile|ask-the-user|run-long-work|show-a-page|publish-a-card|publish-events|report-changes|serve-over-http|check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
+    'feature = "(https?|auth|tools|example|content|resources|prompts|skills|completion|input|tasks|apps|subscriptions|events(-webhook)?|server-card|telemetry)"' 'mount-content|content\.Dockerfile|ask-the-user|run-long-work|show-a-page|publish-a-card|publish-events|send-events|report-changes|serve-over-http|check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
 
 generate my-small "A server" org.example.tools-team stdio,http,tools,tasks || fail "$(cat "$work/log")"
-check my-small 'my[-_]small[-_](https|auth|example|content|resources|prompts|skills|completion|input|apps|subscriptions|events|server-card|telemetry)' 'feature = "(https|auth|example|content|resources|prompts|skills|completion|input|apps|subscriptions|events|server-card|telemetry)"' 'publish-a-card|publish-events|check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
+check my-small 'my[-_]small[-_](https|auth|example|content|resources|prompts|skills|completion|input|apps|subscriptions|events|server-card|telemetry)' 'feature = "(https|auth|example|content|resources|prompts|skills|completion|input|apps|subscriptions|events(-webhook)?|server-card|telemetry)"' 'publish-a-card|publish-events|send-events|check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
 (
     cd "$work/my-small"
     just new tool say_hello
@@ -107,7 +107,7 @@ check web-only 'web[-_]only[-_]stdio' '(web-only|--) stdio' 'FEATURES=[a-z,]*(st
 
 # The first feature turns a transport on, so no other is needed.
 generate by-auth "A server" com.example auth,apps,server-card,events || fail "$(cat "$work/log")"
-check by-auth
+check by-auth 'events[-_]webhook' 'send-events'
 
 # None of this may run, and all of it has to come back as it was.
 # shellcheck disable=SC2016

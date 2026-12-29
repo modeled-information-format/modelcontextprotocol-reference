@@ -3,6 +3,8 @@
 //! The program holds the root certificates itself, because an empty container has none. The operator can add
 //! more from a file.
 
+mod outside;
+
 use std::net::IpAddr;
 use std::time::Duration;
 
@@ -13,6 +15,8 @@ use serde::de::DeserializeOwned;
 use ureq::Agent;
 use ureq::tls::{Certificate, PemItem, RootCerts, TlsConfig, parse_pem};
 use webpki_root_certs::TLS_SERVER_ROOT_CERTS;
+
+pub use outside::{Fault, Outside, Reply, is_public};
 
 /// How long one answer may take, from the first look at the address to the last byte.
 const LONGEST_ANSWER: Duration = Duration::from_secs(10);
@@ -45,17 +49,7 @@ pub struct Https {
 impl Https {
     /// A client that also trusts the certificates in `more`, which are in PEM form.
     pub fn new(more: Option<&[u8]>) -> Result<Self, CertificateError> {
-        let mut roots = TLS_SERVER_ROOT_CERTS
-            .iter()
-            .map(|one| Certificate::from_der(one))
-            .collect::<Vec<_>>();
-        if let Some(pem) = more {
-            let own = read(pem)?;
-            roots.extend(own);
-        }
-        let tls = TlsConfig::builder()
-            .root_certs(RootCerts::new_with_certs(&roots))
-            .build();
+        let tls = trusted(more)?;
         let config = || {
             Agent::config_builder()
                 .tls_config(tls.clone())
@@ -87,6 +81,17 @@ impl Https {
         let body = body.into_with_config().limit(MOST_BYTES).read_to_vec();
         Some(Response::from_parts(head, body.ok()?))
     }
+}
+
+/// Trusts the authorities that Mozilla trusts, and those in `more`.
+fn trusted(more: Option<&[u8]>) -> Result<TlsConfig, CertificateError> {
+    let known = TLS_SERVER_ROOT_CERTS.iter();
+    let mut roots: Vec<_> = known.map(|one| Certificate::from_der(one)).collect();
+    if let Some(pem) = more {
+        roots.extend(read(pem)?);
+    }
+    let roots = RootCerts::new_with_certs(&roots);
+    Ok(TlsConfig::builder().root_certs(roots).build())
 }
 
 fn read(pem: &[u8]) -> Result<Vec<Certificate<'static>>, CertificateError> {

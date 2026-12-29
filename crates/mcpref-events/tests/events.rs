@@ -289,6 +289,18 @@ mod events {
     }
 
     #[tokio::test]
+    async fn a_client_without_a_cursor_starts_now() {
+        let sky = Sky::new(9);
+        sky.rain("before", "oslo", 1);
+        let mut client = sky.client();
+        for asks in [oslo(), with(oslo(), "cursor", Value::Null)] {
+            let answer = client.poll(asks).await;
+            assert!(ids(&answer).is_empty());
+            assert_eq!(answer["truncated"], false);
+        }
+    }
+
+    #[tokio::test]
     async fn a_client_that_missed_something_is_told() {
         let sky = Sky::new(2);
         let mut client = sky.client();

@@ -41,7 +41,7 @@ The rest of the protocol is not there yet.** The
 | Pages that show the result of a tool, off by default | Built |
 | Server card and AI Catalog, off by default | Built |
 | Events by polling and by streams, off by default | Built |
-| Events by webhook | Planned |
+| Events by webhook, off by default | Built |
 
 ## Create a server
 
