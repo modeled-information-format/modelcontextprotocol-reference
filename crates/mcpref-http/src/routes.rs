@@ -20,7 +20,7 @@ use tokio_util::sync::CancellationToken;
 use tower_http::cors::{AllowHeaders, AllowOrigin, CorsLayer};
 use tower_http::timeout::RequestBodyTimeoutLayer;
 
-use crate::{Guard, Origin, Settings};
+use crate::{Guard, Origin, Refusal, Settings};
 
 /// The path of the protocol.
 const ENDPOINT: &str = "/mcp";
@@ -113,14 +113,37 @@ impl Door {
         let only_reads = hints.and_then(|hints| hints.read_only_hint) == Some(true);
         text("mcp-method") == Some("tools/call") && !only_reads
     }
+
+    /// Whether a request answers a question of a task that may change something. The task keeps this to its
+    /// owner, so the caller has to be known first.
+    async fn replies(&self, headers: &HeaderMap, caller: &Caller) -> bool {
+        let is_reply = headers
+            .get("mcp-method")
+            .is_some_and(|name| name == "tasks/update");
+        let id = headers.get("mcp-name").and_then(|id| id.to_str().ok());
+        match id {
+            // `rmcp` also takes an ID in Base64, which no ID needs. Such a reply counts as one that writes.
+            Some(id) if is_reply => {
+                id.starts_with("=?") || self.server.task_writes(id, caller).await
+            },
+            _ => is_reply,
+        }
+    }
+
+    async fn check(&self, guard: &dyn Guard, headers: &HeaderMap) -> Result<Caller, Refusal> {
+        let caller = guard.check(headers, self.writes(headers)).await?;
+        if self.replies(headers, &caller).await {
+            return guard.check(headers, true).await;
+        }
+        Ok(caller)
+    }
 }
 
 /// Lets a request in once the guard knows who sent it. No feature gets the token, because
 /// [`mcpref_core::CallContext`] holds no headers.
 async fn check_caller(State(door): State<Door>, mut request: Request, next: Next) -> Response {
     if let Some(guard) = &door.guard {
-        let writes = door.writes(request.headers());
-        match guard.check(request.headers(), writes).await {
+        match door.check(guard.as_ref(), request.headers()).await {
             Ok(caller) => request.extensions_mut().insert(caller),
             Err(refusal) => {
                 let challenge = refusal.challenge.map(|value| (WWW_AUTHENTICATE, value));

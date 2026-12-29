@@ -12,7 +12,7 @@ use serde_json::Value;
 use crate::input::{close, parse};
 use crate::run::{Limits, Tools, Work};
 use crate::tool::check;
-use crate::{Input, Output, ReadTool, RegistryError, ToolError, WriteTool};
+use crate::{Ended, Input, Output, ReadTool, RegistryError, ToolError, WriteTool};
 
 /// A call whose arguments were accepted.
 pub struct Ready {
@@ -30,6 +30,7 @@ pub struct Entry {
     pub shown: Tool,
     pub writes: bool,
     pub time_limit: Duration,
+    pub is_task: bool,
     pub start: Arc<Start>,
     sample: fn() -> Value,
     stand_in: Option<fn(&mut Registry)>,
@@ -62,6 +63,7 @@ impl Registry {
             shown: Tool::default(),
             writes: false,
             time_limit: T::TIME_LIMIT,
+            is_task: T::Output::IS_TASK,
             start: Arc::new(move |arguments| {
                 let input: T::Input = parse(arguments, &schema)?;
                 let tool = Arc::clone(&tool);
@@ -90,6 +92,7 @@ impl Registry {
             shown: Tool::default(),
             writes: true,
             time_limit: T::TIME_LIMIT,
+            is_task: T::Output::IS_TASK,
             start: Arc::new(move |arguments| {
                 let input: T::Input = parse(arguments, &schema)?;
                 let target = Some(T::target(&input));
@@ -190,7 +193,7 @@ fn to_value(input: &impl Input) -> Value {
 }
 
 fn read_work<T: ReadTool>(tool: Arc<T>, input: T::Input, context: CallContext) -> Work {
-    Box::pin(async move { tool.run(input, context).await?.into_result() })
+    Box::pin(async move { tool.run(input, context).await?.into_end() })
 }
 
 /// The change is made once `run` succeeds, so a result that cannot be shown must not look like a
@@ -198,10 +201,18 @@ fn read_work<T: ReadTool>(tool: Arc<T>, input: T::Input, context: CallContext) -
 fn write_work<T: WriteTool>(tool: Arc<T>, input: T::Input, context: CallContext) -> Work {
     Box::pin(async move {
         let output = tool.run(input, context).await?;
-        Ok(output.into_result().unwrap_or_else(|_| {
-            CallToolResult::error(vec![ContentBlock::text(
-                "the change was made, but its result cannot be shown; do not try again",
-            )])
-        }))
+        output
+            .into_end()
+            .or_else(|error| shown(true, error).map(Ended::Done))
     })
+}
+
+/// What to show when work was done and its result cannot be shown.
+pub fn shown(writes: bool, error: ToolError) -> Result<CallToolResult, ToolError> {
+    if !writes {
+        return Err(error);
+    }
+    Ok(CallToolResult::error(vec![ContentBlock::text(
+        "the change was made, but its result cannot be shown; do not try again",
+    )]))
 }

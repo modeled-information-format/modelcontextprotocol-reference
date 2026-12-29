@@ -133,7 +133,7 @@ workflow belong in a skill, and the tool that does the work can return a task.
 | State | Where |
 |---|---|
 | `requestState` | With the client, signed with a key but not encrypted, so it holds no secrets. When `input` is on, an HTTP server refuses to start without a long enough key in its settings, so that several copies can share it. Over standard input/output it makes one for each run |
-| Tasks | In memory, through `rmcp`'s `TaskManager`. A restart loses them |
+| Tasks | In memory, with one of `rmcp`'s `TaskManager` for each task, so that each can be ended and dropped on time (D34). A restart loses them |
 | Webhook subscriptions | In memory, with a time limit. The server never grants one without expiry |
 
 In-memory state suits one copy of the server. Each store sits behind a trait, so that a project
@@ -158,10 +158,12 @@ webhooks are on. (3.4, 6.3)
 - `mcpref-auth` decides, and `mcpref-http` asks it through the trait `Guard`, before anything reads the
   request's body. (4.6, 4.7)
 - The HTTP headers say which tool is called, and so which scope the request needs. `rmcp` refuses a request whose
-  body says something else. A tool that is not marked as only reading counts as one that writes. (4.7, D26)
+  body says something else. A tool that is not marked as only reading counts as one that writes. So does a reply to a
+  question of such a tool's task, because the answer can let a change happen. (4.7, D26)
 - Nobody can make the server flood an issuer: it asks for keys at most once in 10 seconds. (D28)
 - `rmcp`'s `TaskManager` finds a task by its ID alone, so `mcpref-tasks` keeps the caller with each task
-  and checks it on every task method. Another caller gets the same answer as for an unknown ID. (6.3)
+  and checks it on every task method. Another caller gets the same answer as for an unknown ID. A name that no
+  token proves is not checked, because anyone can claim it: there, only the ID protects the task. (6.3)
 - A webhook address is checked again at each delivery, and the server connects to the address that it
   checked. Redirects are not followed. (6.5)
 - The server sends a new webhook address a signed, single-use challenge. The address confirms by
@@ -238,7 +240,8 @@ conformant". The suite has no Events or Server Cards scenarios, so this project 
 refuses to send `notifications/tasks`, so clients ask for the status with `tasks/get` instead.
 For the same reason, the server cannot refuse such a request with `-32021`, as the Tasks specification
 requires.
-Phase 4 starts by checking the newest `rmcp`. If it still cannot send them, the owner decides whether
+Checked again when Phase 4 started (2026-12-29): `rmcp` 3.17.1, the newest version, still cannot send them, and
+neither can its main branch. If that is still so at the end of the phase, the owner decides whether
 to add that to `rmcp` or to leave the gap.
 
 ## Template
@@ -345,3 +348,4 @@ result. The status says that it came from a local run.
 | D31 | One crate, `mcpref-https`, makes every request to another system, and `--ca-file` counts for all of them | Derived from 7.3 while building 3.5: two features now make requests |
 | D32 | The headers for a collector come from the variables of OpenTelemetry, and need `https`, except on this computer | Derived from 9.2: they can hold a credential, which has no place in a command line |
 | D33 | Skills are built from the files that the server already read, and not by `SkillCatalog` as first planned | Derived from 5.3 and 5.4 while building 4.1: the catalog could serve a file that this server refused, gives its reasons only to a log, and brings a second reader of folders into the program |
+| D34 | A tool returns a task as its output, with the longest time as an argument that cannot be left out. Each task has a `TaskManager` of its own | Derived from 6.11 and 10.8 while building 4.2: the two traits for tools stay as they are, and a manager for all tasks would drop old ones only when a request comes |

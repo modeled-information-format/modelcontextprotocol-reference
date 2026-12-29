@@ -55,6 +55,10 @@ These options are for `http` too. [Check who calls](../how-to/check-callers.md) 
 | `--enterprise-managed` | Off | List Enterprise-Managed Authorization in `server/discover`. [Let a company decide](../how-to/let-a-company-decide.md) explains it |
 
 Each of the others needs `--issuer`. With it, `--allow-no-authorization` is not needed, and has no effect.
+
+<!-- only: tasks -->
+A reply to a question of a task needs the scope that the task's tool needs.
+<!-- end: tasks -->
 <!-- end: auth -->
 
 <!-- only: telemetry -->
@@ -105,6 +109,15 @@ This option is for questions to the user:
 |---|---|---|
 | `--state-key-file PATH` | A new key at each start. `http` needs one | The file with the key that signs what a client keeps while the user answers. It needs at least 32 bytes, for example from `openssl rand -hex 32` |
 <!-- end: input -->
+
+<!-- only: tasks -->
+These options are for tasks. [Run long work as a task](../how-to/run-long-work.md) explains them:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--max-tasks NUMBER` | 32 | How many tasks may run at once, from 1 to 128. A call that would start another one is told to try again |
+| `--max-task-seconds SECONDS` | 3600 | The longest that a task may take, whatever its tool allows, from 1 to 604800, which is a week |
+<!-- end: tasks -->
 
 ## Exit codes
 

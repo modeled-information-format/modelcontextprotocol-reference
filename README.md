@@ -37,6 +37,7 @@ The rest of the protocol is not there yet.** The
 | Authorization: metadata, tokens, scopes, and its two official extensions | Built |
 | Telemetry: traces and metrics, both off by default | Built |
 | Skills from a mounted content image, off by default | Built |
+| Tasks for long work, off by default | Built, without status notifications, which the Rust SDK cannot send yet |
 | The other extensions | Planned |
 
 ## Create a server

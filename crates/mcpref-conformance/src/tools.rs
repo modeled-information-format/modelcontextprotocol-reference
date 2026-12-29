@@ -33,6 +33,7 @@ impl Suite {
         let changes = Changes::default();
         let mut registry = Registry::new();
         registry
+            .read(First)
             .read(SimpleText)
             .read(Region)
             .read(Image)
@@ -50,6 +51,7 @@ impl Suite {
             .read(AskTwice)
             .read(ChangeTools(changes.clone()))
             .read(ChangePrompts(prompts));
+        crate::tasks::register(&mut registry);
         let tools = registry.offer(Limits::default(), None)?;
         Ok(Self { tools, changes })
     }
@@ -80,7 +82,7 @@ impl ToolProvider for Suite {
 }
 
 #[derive(Serialize, Deserialize, JsonSchema)]
-struct Nothing {}
+pub struct Nothing {}
 
 /// Anything that a result can hold.
 struct Blocks(Vec<ContentBlock>);
@@ -91,7 +93,7 @@ impl Output for Blocks {
     }
 }
 
-fn text(text: &str) -> Text {
+pub fn text(text: &str) -> Text {
     Text(text.to_owned())
 }
 
@@ -142,6 +144,14 @@ impl ReadTool for Region {
         Ok(Text(input.region))
     }
 }
+
+pub(crate) use tool;
+
+/// The suite calls whichever tool is first in the list, to see that a request gets through.
+struct First;
+tool!(First, "a_first_tool", Text, |self, _context| Ok(text(
+    "done"
+)));
 
 struct SimpleText;
 tool!(SimpleText, "test_simple_text", Text, |self, _context| Ok(
@@ -218,7 +228,7 @@ struct Name {
     name: String,
 }
 
-fn ask_name(context: &CallContext, key: &str, question: &str) -> Result<String, ToolError> {
+pub fn ask_name(context: &CallContext, key: &str, question: &str) -> Result<String, ToolError> {
     match form::<Name>(context, key, question)? {
         Reply::Accepted(given) => Ok(given.name),
         _ => Err(ToolError::new("no name was given")),

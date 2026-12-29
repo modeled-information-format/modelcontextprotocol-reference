@@ -27,6 +27,9 @@ description: Where to find each page about this server.
 <!-- only: input -->
 - [Ask the user](how-to/ask-the-user.md): let a tool ask a question while it works
 <!-- end: input -->
+<!-- only: tasks -->
+- [Run long work as a task](how-to/run-long-work.md): answer at once, and let the client fetch the result later
+<!-- end: tasks -->
 <!-- only: content -->
 - [Mount content](how-to/mount-content.md): serve files from an image of their own
 <!-- end: content -->

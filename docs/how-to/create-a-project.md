@@ -20,7 +20,7 @@ You need `cargo-generate` 0.26 or later, Node 22 or later, and the tools that
    | Project name | At most 40 lower-case letters, digits, and single hyphens. It becomes the name of the program and the start of each crate's name |
    | Description | 1 to 100 characters |
    | Namespace | A domain that you control, in reverse, such as `com.example` |
-   | Features | `stdio`, `http`, or both, and `tools` if the server has tools, and `resources` and `prompts` if it serves files. `skills` serves steps that a model follows, with their files. `completion` suggests values while a person fills in a prompt, `input` lets a tool ask the user, and `subscriptions` tells clients what changed. `auth` lets in only callers with a token, over HTTP. `telemetry` sends traces and serves metrics. `example` adds two samples |
+   | Features | `stdio`, `http`, or both, and `tools` if the server has tools, and `resources` and `prompts` if it serves files. `skills` serves steps that a model follows, with their files. `completion` suggests values while a person fills in a prompt, `input` lets a tool ask the user, `tasks` lets it go on working after its answer, and `subscriptions` tells clients what changed. `auth` lets in only callers with a token, over HTTP. `telemetry` sends traces and serves metrics. `example` adds two samples |
 
 3. Agree to the command `node template/setup.mjs`. It renames the crates and removes what you did not
    choose. Read it first if you like: it is in the template's `template` folder.

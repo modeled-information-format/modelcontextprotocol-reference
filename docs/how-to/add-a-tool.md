@@ -43,6 +43,13 @@ Implement `WriteTool` instead of `ReadTool`, and add it with `registry.write`. Y
 
 The tool stays off until the server is started with `--allow-writes` and `--audit-file PATH`.
 
+<!-- only: tasks -->
+## If the work takes long
+
+A call may take 30 seconds, or what the tool sets as `TIME_LIMIT`. For longer work,
+[run it as a task](run-long-work.md).
+<!-- end: tasks -->
+
 ## If the tool can return a lot
 
 A result of more than 25,000 characters is refused, not shortened. Add a `cursor` to `Input`, and use

@@ -810,6 +810,7 @@ dependencies = [
  "mcpref-skills",
  "mcpref-stdio",
  "mcpref-subscriptions",
+ "mcpref-tasks",
  "mcpref-tools",
  "rmcp",
  "schemars",
@@ -958,6 +959,7 @@ dependencies = [
  "mcpref-skills",
  "mcpref-stdio",
  "mcpref-subscriptions",
+ "mcpref-tasks",
  "mcpref-telemetry",
  "mcpref-testkit",
  "mcpref-tools",
@@ -1008,6 +1010,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcpref-tasks"
+version = "0.1.0"
+dependencies = [
+ "jiff",
+ "mcpref-core",
+ "mcpref-testkit",
+ "mcpref-tools",
+ "rmcp",
+ "schemars",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "mcpref-telemetry"
 version = "0.1.0"
 dependencies = [
@@ -1054,6 +1072,7 @@ dependencies = [
  "serde_path_to_error",
  "thiserror",
  "tokio",
+ "tokio-util",
 ]
 
 [[package]]

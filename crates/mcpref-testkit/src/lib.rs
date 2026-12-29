@@ -4,22 +4,31 @@
 //! tool that writes only through its harmless stand-in.
 
 use std::io;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use jiff::Timestamp;
 use mcpref_core::audit::{AuditLog, Sink};
-use mcpref_core::{AskError, CallContext, Caller, Questions, ToolProvider, UserInput};
+use mcpref_core::{
+    Answer, AskError, Background, CallContext, Caller, Job, JobContext, JobEnd, Questions,
+    TaskControl, TaskProvider, ToolProvider, UserInput, Waiting,
+};
 use mcpref_tools::{Limits, Registry, Tools};
 use rmcp::ErrorData;
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, CallToolResult, ElicitRequestParams, ElicitResult,
-    InputRequiredResult, Tool,
+    CallToolRequestParams, CallToolResponse, CallToolResult, DetailedTask, ElicitRequestParams,
+    ElicitResult, ElicitationCapability, FormElicitationCapability, InputRequiredResult,
+    InputResponses, Task, TaskStatus, Tool, UrlElicitationCapability,
 };
 use serde_json::Value;
+use tokio::task::JoinHandle;
 
 /// An argument that no tool has.
 const UNKNOWN: &str = "an_argument_that_does_not_exist";
+
+/// How long the work of a sample task may take.
+const LONGEST: Duration = Duration::from_secs(30);
 
 /// What [`check`] found.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -148,7 +157,14 @@ async fn call(
     request.arguments = arguments.as_object().cloned();
     let mut context = CallContext::detached(1, Caller::claimed("testkit"));
     context.input = UserInput::new(Arc::new(Unanswered::default()));
+    let shows = ElicitationCapability::new()
+        .with_form(FormElicitationCapability::default())
+        .with_url(UrlElicitationCapability::default());
+    context.capabilities.elicitation = Some(shows);
+    let work = Arc::new(Work::default());
+    context.background = Background::new(Arc::clone(&work) as _);
     match tools.call(request, context).await {
+        Ok(CallToolResponse::Task(_)) => work.result().await,
         Ok(CallToolResponse::Complete(result)) => Ok(Some(result)),
         Ok(CallToolResponse::InputRequired(_)) => Ok(None),
         Ok(_) => Err("its sample arguments do not give a complete result".to_owned()),
@@ -185,6 +201,80 @@ impl Questions for Unanswered {
 
     fn result(&self) -> Result<InputRequiredResult, ErrorData> {
         Ok(InputRequiredResult::from_request_state("testkit"))
+    }
+}
+
+/// The work that a call left for a task. It runs at once, with a user who never answers.
+#[derive(Default)]
+struct Work {
+    running: Mutex<Option<JoinHandle<JobEnd>>>,
+    asks: Arc<AtomicBool>,
+}
+
+impl Work {
+    async fn result(&self) -> Result<Option<CallToolResult>, String> {
+        let running = self.running.lock().ok().and_then(|mut one| one.take());
+        let ended = match running {
+            Some(running) => running.await.ok(),
+            None => None,
+        };
+        match ended {
+            _ if self.asks.load(Ordering::SeqCst) => Ok(None),
+            Some(JobEnd::Done(result)) => Ok(Some(result)),
+            Some(JobEnd::Failed(error)) => {
+                Err(format!("its sample task failed: {}", error.message))
+            },
+            _ => Err("its sample task did not end".to_owned()),
+        }
+    }
+}
+
+impl TaskProvider for Work {
+    fn start(&self, job: Job) -> Answer<'_, Option<Task>> {
+        let control = Arc::new(NoReply(Arc::clone(&self.asks)));
+        let given = JobContext::new(job.lifetime.min(LONGEST), control, ());
+        let running = tokio::spawn((job.run)(given));
+        if let Ok(mut place) = self.running.lock() {
+            place.replace(running);
+        }
+        let now = Timestamp::now().to_string();
+        let task = Task::new("testkit", TaskStatus::Working, now.clone(), now);
+        Box::pin(async { Ok(Some(task)) })
+    }
+
+    fn get<'a>(&'a self, _: &'a str, _: &'a Caller) -> Answer<'a, DetailedTask> {
+        Box::pin(async { Err(ErrorData::invalid_params("unknown task", None)) })
+    }
+
+    fn writes<'a>(&'a self, _: &'a str, _: &'a Caller) -> Answer<'a, bool> {
+        Box::pin(async { Ok(false) })
+    }
+
+    fn reply<'a>(&'a self, _: &'a str, _: &'a Caller, _: InputResponses) -> Answer<'a, ()> {
+        Box::pin(async { Ok(()) })
+    }
+
+    fn cancel<'a>(&'a self, _: &'a str, _: &'a Caller) -> Answer<'a, ()> {
+        Box::pin(async { Ok(()) })
+    }
+}
+
+struct NoReply(Arc<AtomicBool>);
+
+impl TaskControl for NoReply {
+    fn ask(&self, _: String, _: ElicitRequestParams) -> Waiting<'_, Option<Value>> {
+        self.0.store(true, Ordering::SeqCst);
+        Box::pin(async { None })
+    }
+
+    fn was_answered(&self) -> bool {
+        false
+    }
+
+    fn say(&self, _: String) {}
+
+    fn cancelled(&self) -> Waiting<'_, ()> {
+        Box::pin(std::future::pending())
     }
 }
 

@@ -8,23 +8,25 @@ use std::time::Instant;
 
 use mcpref_core::audit::{AuditLog, Change};
 use mcpref_core::log::{Event, Outcome};
-use mcpref_core::{Answer, CallContext, ToolProvider, UserInput};
+use mcpref_core::{Answer, CallContext, Job, ToolProvider, UserInput};
 use rmcp::ErrorData;
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, JsonObject, Tool,
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, CreateTaskResult,
+    JsonObject, Tool,
 };
 use tokio::runtime::Handle;
-use tokio::sync::{OwnedSemaphorePermit, Semaphore, oneshot};
+use tokio::sync::{Semaphore, oneshot};
 use tokio::task::{JoinHandle, spawn_blocking};
 
-use crate::ToolError;
 use crate::input::names;
+use crate::later::failure;
 use crate::registry::Entry;
+use crate::{Ended, ToolError};
 
-const FAULT: &str = "the tool failed; this is a fault in the server";
+pub const FAULT: &str = "the tool failed; this is a fault in the server";
 
 /// A tool at work.
-pub type Work = Pin<Box<dyn Future<Output = Result<CallToolResult, ToolError>> + Send>>;
+pub type Work = Pin<Box<dyn Future<Output = Result<Ended, ToolError>> + Send>>;
 
 /// How much the tools may use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -81,35 +83,37 @@ impl Tools {
         entry: &Entry,
         arguments: JsonObject,
         context: CallContext,
-    ) -> (Outcome, Result<CallToolResult, ToolError>) {
-        let cancelled = context.cancelled.clone();
-        let input = context.input.clone();
+    ) -> (Outcome, Result<Reply, ToolError>) {
+        let kept = context.clone();
+        let (cancelled, input) = (&kept.cancelled, &kept.input);
         let mut task = match self.admit(entry, arguments, &context) {
             Ok(running) => running.start(context),
-            Err((outcome, error)) => return (outcome, Err(self.shorten(error))),
+            Err((outcome, error)) => return (outcome, Err(shorten(self.limits, error))),
         };
         // In this order, so that work which has ended is never reported as stopped.
         let (outcome, message) = tokio::select! {
             biased;
             ended = &mut task.handle => match ended {
-                Ok(Ok(result)) => return self.measure(entry, result, &input),
-                Ok(Err(error)) if error.is_waiting() => return (outcome(&error, &input), Err(error)),
+                Ok(Ok((Ended::Done(result), _))) => {
+                    let result = measure(entry, self.limits, result, input.was_answered());
+                    let outcome = result.as_ref().map_or(Outcome::Error, |_| Outcome::Ok);
+                    return (outcome, result.map(|result| Reply::Give(result.into())));
+                },
+                Ok(Ok((Ended::Later(later), record))) => {
+                    let change = record.and_then(|mut record| record.change.take());
+                    return hand_over(later.into_job(entry, self.limits, change, kept.clone()), &kept).await;
+                },
+                Ok(Err(error)) if error.is_waiting() => return (outcome(&error, input), Err(error)),
                 // The message of a tool that writes may say what was already changed.
                 Ok(Err(error)) if entry.writes => return (Outcome::Error, Err(error)),
-                Ok(Err(error)) => return (Outcome::Error, Err(self.shorten(error))),
+                Ok(Err(error)) => return (Outcome::Error, Err(shorten(self.limits, error))),
                 Err(_) => (Outcome::Panicked, FAULT),
             },
             () = cancelled.cancelled() => (Outcome::Cancelled, "the call was cancelled"),
             () = tokio::time::sleep(entry.time_limit) => (Outcome::TimedOut, "the tool took too long"),
         };
         task.stop(outcome);
-        let next = if entry.writes {
-            "; the change may have been made, so check before you try again"
-        } else if outcome == Outcome::TimedOut {
-            "; ask for less"
-        } else {
-            ""
-        };
+        let next = what_next(entry, outcome);
         (outcome, Err(ToolError::new(format!("{message}{next}"))))
     }
 
@@ -121,9 +125,10 @@ impl Tools {
         context: &CallContext,
     ) -> Result<Running, (Outcome, ToolError)> {
         let refused = |message: String| (Outcome::Refused, ToolError::new(message));
-        let place = Arc::clone(&self.places)
-            .try_acquire_owned()
-            .map_err(|_| refused("the server is busy; try again in a moment".to_owned()))?;
+        let place = Arc::clone(&self.places).try_acquire_owned();
+        let place: Box<dyn Send> = Box::new(
+            place.map_err(|_| refused("the server is busy; try again in a moment".to_owned()))?,
+        );
         // The tool's author wrote a part of this too. A panic here would skip the event for the call.
         let ready = catch_unwind(AssertUnwindSafe(|| (entry.start)(arguments)))
             .map_err(|_| (Outcome::Panicked, ToolError::new(FAULT)))?
@@ -138,59 +143,86 @@ impl Tools {
             ),
         };
         let stopped = Arc::new(OnceLock::new());
-        let guard = Guard {
-            change,
-            ended: None,
-            stopped: Arc::clone(&stopped),
-            _place: place,
-        };
+        let guard = Guard::new(change, Arc::clone(&stopped), place);
         Ok(Running {
             work: ready.work,
             guard,
             stopped,
         })
     }
+}
 
-    /// An error counts towards the limit too: it can hold the client's own text, or the answer of
-    /// another system.
-    fn shorten(&self, error: ToolError) -> ToolError {
-        let length = error.to_string().chars().count();
-        let limit = self.limits.characters;
-        let instead = format!(
-            "the call failed, and the message has {length} characters where the limit is {limit}"
-        );
-        // With a very low limit, the server's own short advice is worth more than this.
-        if length <= limit || length <= instead.len() {
-            return error;
-        }
-        ToolError::new(instead)
+/// Starts a task for work that a tool left.
+async fn hand_over(job: Job, context: &CallContext) -> (Outcome, Result<Reply, ToolError>) {
+    match context.background.start(job).await {
+        Ok(Some(task)) => {
+            let task = CreateTaskResult::new(task).into();
+            (Outcome::Task, Ok(Reply::Give(task)))
+        },
+        Ok(None) => {
+            let busy = "the server has too many tasks; try again later";
+            (Outcome::Refused, Err(ToolError::new(busy)))
+        },
+        Err(error) => (Outcome::Refused, Ok(Reply::Refuse(error))),
     }
+}
 
-    /// Refuses a result that is too long. A tool that writes has already made its change, so its
-    /// result is never refused: the client would try again. Nor is one that the user gave answers for.
-    fn measure(
-        &self,
-        entry: &Entry,
-        result: CallToolResult,
-        input: &UserInput,
-    ) -> (Outcome, Result<CallToolResult, ToolError>) {
-        let limit = self.limits.characters;
-        let shown: usize = result.content.iter().map(length).sum();
-        // The text is often a copy of the structured part, so the longer one counts.
-        let data = result.structured_content.as_ref();
-        let length = shown.max(data.map_or(0, |data| data.to_string().chars().count()));
-        if entry.writes || input.was_answered() || length <= limit {
-            return (Outcome::Ok, Ok(result));
-        }
-        let takes = names(&entry.shown.input_schema);
-        let how = if takes.is_empty() {
-            "this tool has no arguments that ask for less".to_owned()
-        } else {
-            format!("ask for less with its arguments: {takes}")
-        };
-        let message = format!("the result has {length} characters and the limit is {limit}; {how}");
-        (Outcome::Error, Err(ToolError::new(message)))
+/// What the client gets.
+enum Reply {
+    Give(CallToolResponse),
+    Refuse(ErrorData),
+}
+
+/// What to do after work that was stopped.
+pub const fn what_next(entry: &Entry, outcome: Outcome) -> &'static str {
+    if entry.writes {
+        "; the change may have been made, so check before you try again"
+    } else if matches!(outcome, Outcome::TimedOut) {
+        "; ask for less"
+    } else {
+        ""
     }
+}
+
+/// An error counts towards the limit too: it can hold the client's own text, or the answer of
+/// another system.
+pub fn shorten(limits: Limits, error: ToolError) -> ToolError {
+    let length = error.to_string().chars().count();
+    let limit = limits.characters;
+    let instead = format!(
+        "the call failed, and the message has {length} characters where the limit is {limit}"
+    );
+    // With a very low limit, the server's own short advice is worth more than this.
+    if length <= limit || length <= instead.len() {
+        return error;
+    }
+    ToolError::new(instead)
+}
+
+/// Refuses a result that is too long. A tool that writes has already made its change, so its
+/// result is never refused: the client would try again. Nor is one that the user gave answers for.
+pub fn measure(
+    entry: &Entry,
+    limits: Limits,
+    result: CallToolResult,
+    was_answered: bool,
+) -> Result<CallToolResult, ToolError> {
+    let limit = limits.characters;
+    let shown: usize = result.content.iter().map(length).sum();
+    // The text is often a copy of the structured part, so the longer one counts.
+    let data = result.structured_content.as_ref();
+    let length = shown.max(data.map_or(0, |data| data.to_string().chars().count()));
+    if entry.writes || was_answered || length <= limit {
+        return Ok(result);
+    }
+    let takes = names(&entry.shown.input_schema);
+    let how = if takes.is_empty() {
+        "this tool has no arguments that ask for less".to_owned()
+    } else {
+        format!("ask for less with its arguments: {takes}")
+    };
+    let message = format!("the result has {length} characters and the limit is {limit}; {how}");
+    Err(ToolError::new(message))
 }
 
 /// How a call ended that gave this error. A tool may go on without an answer, so a question that waits does
@@ -228,10 +260,14 @@ impl ToolProvider for Tools {
             let Some(entry) = self.entries.get(request.name.as_ref()) else {
                 let error = ToolError::new(format!("unknown tool: {}", request.name));
                 return Err(ErrorData::invalid_params(
-                    self.shorten(error).to_string(),
+                    shorten(self.limits, error).to_string(),
                     None,
                 ));
             };
+            if entry.is_task {
+                // Before the tool runs, so that it does not ask the user for nothing.
+                context.background.check()?;
+            }
             let started = Instant::now();
             let number = context.number;
             let input = context.input.clone();
@@ -246,10 +282,11 @@ impl ToolProvider for Tools {
             if matches!(&result, Err(error) if error.is_waiting() && input.is_waiting()) {
                 return input.respond();
             }
-            let result = result.unwrap_or_else(|error| {
-                CallToolResult::error(vec![ContentBlock::text(error.to_string())])
-            });
-            Ok(result.into())
+            match result {
+                Ok(Reply::Give(response)) => Ok(response),
+                Ok(Reply::Refuse(error)) => Err(error),
+                Err(error) => Ok(failure(&error).into()),
+            }
         })
     }
 }
@@ -262,60 +299,104 @@ struct Running {
 }
 
 impl Running {
-    /// Starts the work on a thread of its own, so that a tool that blocks holds up only itself. The
-    /// time limits, the other calls, and the signal to stop need the threads of the runtime.
-    fn start(self, context: CallContext) -> Task {
-        let Self {
-            work,
-            mut guard,
-            stopped,
-        } = self;
-        let (wanted, unwanted) = oneshot::channel::<()>();
-        let runtime = Handle::current();
+    fn start(self, context: CallContext) -> Thread<(Ended, Option<Guard>)> {
         let input = context.input.clone();
-        let handle = spawn_blocking(move || {
-            let result = runtime.block_on(async move {
-                tokio::select! {
-                    biased;
-                    _ = unwanted => None,
-                    result = work(context) => Some(result),
+        let work = self.work;
+        start(
+            // The change goes on with work that is left for a task.
+            move || {
+                let work = work(context);
+                Box::pin(async { work.await.map(|ended| (ended, None)) })
+            },
+            self.guard,
+            self.stopped,
+            move |result, guard| {
+                if let Ok((Ended::Later(_), record)) = result {
+                    // If nobody waits for the call any more, its task never starts, and this records why.
+                    let change = guard.change.take();
+                    let stopped = Arc::clone(&guard.stopped);
+                    record.replace(Guard::new(change, stopped, Box::new(())));
                 }
-            });
-            guard.ended = result.as_ref().map(|result| match result {
-                Ok(_) => Outcome::Ok,
-                Err(error) => outcome(error, &input),
-            });
-            drop(guard);
-            result.unwrap_or_else(|| Err(ToolError::new("the call was stopped")))
-        });
-        Task {
-            handle,
-            stopped,
-            _wanted: wanted,
-        }
+                guard.ended = Some(match result {
+                    Ok(_) => Outcome::Ok,
+                    Err(error) => outcome(error, &input),
+                });
+            },
+        )
     }
 }
 
-struct Task {
-    handle: JoinHandle<Result<CallToolResult, ToolError>>,
+type Working<T> = Pin<Box<dyn Future<Output = Result<T, ToolError>> + Send>>;
+
+/// Starts work on a thread of its own, so that work that blocks holds up only itself. The time limits, the
+/// other calls, and the signal to stop need the threads of the runtime. `judge` says in the guard how the
+/// work ended, unless it was stopped.
+pub fn start<T: Send + 'static>(
+    work: impl FnOnce() -> Working<T> + Send + 'static,
+    mut guard: Guard,
     stopped: Arc<OnceLock<Outcome>>,
-    /// The work stops when this is dropped, so it does not outlive the request that asked for it.
+    judge: impl FnOnce(&mut Result<T, ToolError>, &mut Guard) + Send + 'static,
+) -> Thread<T> {
+    let (wanted, unwanted) = oneshot::channel::<()>();
+    let runtime = Handle::current();
+    let handle = spawn_blocking(move || {
+        let result = runtime.block_on(async move {
+            tokio::select! {
+                biased;
+                _ = unwanted => None,
+                result = work() => Some(result),
+            }
+        });
+        let result = result.map(|mut result| {
+            judge(&mut result, &mut guard);
+            result
+        });
+        drop(guard);
+        result.unwrap_or_else(|| Err(ToolError::new("the call was stopped")))
+    });
+    Thread {
+        handle,
+        stopped,
+        _wanted: wanted,
+    }
+}
+
+/// Work that runs on a thread of its own.
+pub struct Thread<T> {
+    pub handle: JoinHandle<Result<T, ToolError>>,
+    stopped: Arc<OnceLock<Outcome>>,
+    /// The work stops when this is dropped, so it does not outlive the request or the task that asked for it.
     _wanted: oneshot::Sender<()>,
 }
 
-impl Task {
-    fn stop(self, why: Outcome) {
+impl<T> Thread<T> {
+    pub fn stop(self, why: Outcome) {
         let _ = self.stopped.set(why);
     }
 }
 
-/// Lives as long as the work itself. A tool that blocks cannot be stopped, so it keeps its place in
+/// Lives as long as the work itself. Work that blocks cannot be stopped, so it keeps its place in
 /// the limit until it ends, and only then is its outcome recorded.
-struct Guard {
+pub struct Guard {
     change: Option<Change>,
-    ended: Option<Outcome>,
+    pub ended: Option<Outcome>,
     stopped: Arc<OnceLock<Outcome>>,
-    _place: OwnedSemaphorePermit,
+    _place: Box<dyn Send>,
+}
+
+impl Guard {
+    pub const fn new(
+        change: Option<Change>,
+        stopped: Arc<OnceLock<Outcome>>,
+        place: Box<dyn Send>,
+    ) -> Self {
+        Self {
+            change,
+            ended: None,
+            stopped,
+            _place: place,
+        }
+    }
 }
 
 impl Drop for Guard {

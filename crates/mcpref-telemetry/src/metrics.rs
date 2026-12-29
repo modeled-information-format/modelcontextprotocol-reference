@@ -98,6 +98,7 @@ pub struct Metrics {
     request_times: Times<Method>,
     calls: Family<ToolEnd, Counter>,
     call_times: Times<Tool>,
+    tasks: Family<ToolEnd, Counter>,
     others: Family<Other, Counter>,
 }
 
@@ -147,6 +148,7 @@ impl Metrics {
             request_times: Family::new_with_constructor(times),
             calls: Family::default(),
             call_times: Family::new_with_constructor(times),
+            tasks: Family::default(),
             others: Family::default(),
         };
         registry.register(
@@ -169,6 +171,7 @@ impl Metrics {
             "How long tool calls took",
             metrics.call_times.clone(),
         );
+        registry.register("mcpref_tasks", "Tasks that ended", metrics.tasks.clone());
         registry.register(
             "mcpref_events",
             "Every other event of the log",
@@ -191,6 +194,9 @@ impl Metrics {
                 self.calls.get_or_create(&ToolEnd { tool, outcome }).inc();
                 let times = self.call_times.get_or_create(&Tool { tool });
                 times.observe(seconds);
+            },
+            ("task_finished", _, Some(tool)) => {
+                self.tasks.get_or_create(&ToolEnd { tool, outcome }).inc();
             },
             (name, _, subject) => {
                 let labels = Other {
@@ -250,5 +256,24 @@ async fn serve(listener: TcpListener, routes: Router) {
             let _ = tokio::time::timeout(LONGEST, connection).await;
             drop(place);
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use mcpref_core::log::Outcome;
+
+    use super::*;
+
+    #[test]
+    fn a_task_that_ended_is_counted_with_its_outcome() {
+        let mut registry = Registry::default();
+        let metrics = Metrics::register(&mut registry, 0);
+        let event = Event::new("task_finished").subject("test_work");
+        metrics.event(&event.outcome(Outcome::TimedOut));
+        let mut text = String::new();
+        encode(&mut text, &registry).unwrap();
+        let line = r#"mcpref_tasks_total{tool="test_work",outcome="timed_out"} 1"#;
+        assert!(text.contains(line), "{text}");
     }
 }

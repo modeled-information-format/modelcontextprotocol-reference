@@ -5,6 +5,16 @@ mod answers {
     use serde_json::{Value, json};
     use tokio_util::sync::CancellationToken;
 
+    /// The tools that need something from the client that this one does not offer.
+    const NEEDS_MORE: [&str; 6] = [
+        "confirm_delete",
+        "failing_job",
+        "multi_input",
+        "protocol_error_job",
+        "test_missing_capability",
+        "test_tool_with_task",
+    ];
+
     async fn ask(requests: &[(&str, Value)]) -> Vec<Value> {
         let mut input = Vec::new();
         for (id, (method, params)) in requests.iter().enumerate() {
@@ -44,7 +54,7 @@ mod answers {
         let given = json!({"arg1": "a", "arg2": "b", "resourceUri": "test://x"});
         let mut requests = Vec::new();
         for tool in items(0, "tools") {
-            let mut arguments = json!({"region": "north"});
+            let mut arguments = json!({"region": "north", "name": "Ana", "seconds": 0});
             let known = &tool["inputSchema"]["properties"];
             arguments
                 .as_object_mut()
@@ -64,11 +74,11 @@ mod answers {
         for resource in items(2, "resources") {
             requests.push(("resources/read", json!({"uri": resource["uri"]})));
         }
-        assert_eq!(requests.len(), 17 + 5 + 4);
+        assert_eq!(requests.len(), 25 + 5 + 4);
         for (request, answer) in requests.iter().zip(ask(&requests).await) {
             let name = request.1["name"].as_str().unwrap_or_default();
-            // This client has no Sampling, and that tool is there to say so.
-            let refused = name == "test_missing_capability";
+            // This client has no Sampling and takes no tasks.
+            let refused = NEEDS_MORE.contains(&name);
             assert_eq!(answer["error"]["code"] == -32021, refused, "{answer}");
             assert_eq!(answer["result"].is_object(), !refused, "{answer}");
             let fails = answer["result"]["isError"] == true;
