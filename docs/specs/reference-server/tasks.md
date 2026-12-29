@@ -13,7 +13,8 @@ If a gate fails, stop and report. Do not start the next phase.
 
 ## Phase 1: A small server that works (v0.1.0)
 
-- [ ] 1.1 Workspace, root files, `just check`, workflows, and decision records for D1 to D5 (1.4, 8.1, 8.5)
+- [ ] 1.1 Workspace, root files, `just check`, workflows, and decision records for D1 to D5. Later tasks
+  add records for D15 (1.2), D17 (1.3), and D10 and D11 (2.1); the design's table covers the rest (1.4, 8.1, 8.5)
 - [ ] 1.2 `mcpref-core`: traits, builder, dispatch, `server/discover`, refusal of older versions, logs, and the audit log (2.2, 3.1 to 3.4, 9.1 to 9.4)
 - [ ] 1.3 `mcpref-tools`, `mcpref-stdio`, `mcpref-server`, `mcpref-example`, and `mcpref-testkit` (3.8 to 3.10, 4.1, 4.2, 10.1, 10.3 to 10.7)
 - [ ] 1.4 Feature switches, `just features`, and `just new` (2.1 to 2.5, 10.2, 10.8)
@@ -47,7 +48,7 @@ stops the server with the file named.
 
 ## Phase 4: Skills, Tasks, and Apps (v0.4.0)
 
-- [ ] 4.1 `mcpref-skills`, from a mounted image (1.5, 5.1 to 5.4, 6.1)
+- [ ] 4.1 `mcpref-skills`, from a mounted image (1.5, 5.1 to 5.4, 6.1, 8.4)
 - [ ] 4.2 `mcpref-tasks`: check `rmcp` for status notifications first (6.1 to 6.3, 8.4)
 - [ ] 4.3 `mcpref-apps` (6.1)
 

@@ -26,7 +26,7 @@ crate, because it uses ordinary tools and resources.
 | `mcpref-resources` | `resources` | | Resources and templates | 2 |
 | `mcpref-prompts` | `prompts` | | Prompts from files or code | 2 |
 | `mcpref-completion` | `completion` | `prompts` | Completion for prompt arguments and templates | 2 |
-| `mcpref-input` | `input` | `tools` | Multi round-trip requests, elicitation, sealed `requestState` | 2 |
+| `mcpref-input` | `input` | `tools` | Multi round-trip requests, elicitation, signed `requestState` | 2 |
 | `mcpref-subscriptions` | `subscriptions` | `resources` | `subscriptions/listen` | 2 |
 | `mcpref-http` | `http` | | Streamable HTTP, `Origin` and `Host` checks, health checks | 3 |
 | `mcpref-telemetry` | `telemetry` | | OpenTelemetry export and the metrics endpoint | 3 |
@@ -39,7 +39,8 @@ crate, because it uses ordinary tools and resources.
 | `mcpref-events-webhook` | `events-webhook` | `events`, `http`, `auth` | Webhook delivery | 5 |
 | `mcpref-conformance` | not shipped | | The server that the conformance suite tests | 3 |
 
-Default features: `stdio`, `tools`, `resources`, `prompts`, `skills`, and `example`.
+Default features: `stdio`, `tools`, `resources`, `prompts`, and `example`. No extension is on by default,
+because the specification asks developers to choose each one.
 
 ## How crates join
 
@@ -107,8 +108,9 @@ second time for a page, so its result is returned whole. (3.4, 3.10)
 HTTP it also turns off the older session mode, and turns on `stateless_protocol_metadata_required`.
 Without that option, `rmcp` treats a request with no version as an older one instead of refusing it.
 
-Tests send an older `initialize` request, and a `tools/call` with no `_meta`, over each transport and
-expect a refusal. (3.2, 3.3)
+Tests send an older `initialize` request, and a `tools/call` with no `_meta`, over each transport. The
+second has to give `-32602`. Over HTTP it carries the version header, because `rmcp` answers a missing
+header with `-32020`, which has its own test. (3.2, 3.3)
 
 ## Mounted content
 
@@ -130,6 +132,9 @@ need to know where it came from, so local development uses plain folders. (5.1, 
 - A prompt is Markdown with `{{argument}}` placeholders. Values are inserted once and never read
   again as a template, so a value cannot add a placeholder.
 - Content is read once, at start-up. To change it, replace the container.
+- A provider written in code can report that its list or a resource changed, and
+  `subscriptions/listen` passes that on. `mcpref-conformance` uses this for the suite's two tests of
+  list changes. (3.5)
 
 **Tasks are not mounted.** A task is the state of running work, not content: it is created by a
 request, changes, and expires. A mounted, read-only file cannot be one. Long instructions for a
@@ -139,7 +144,7 @@ workflow belong in a skill, and the tool that does the work can return a task.
 
 | State | Where |
 |---|---|
-| `requestState` | With the client, sealed with a key. The key comes from the settings, so that several copies of the server can share it |
+| `requestState` | With the client, signed with a key but not encrypted, so it holds no secrets. Over HTTP the server refuses to start without a long enough key in its settings, so that several copies can share it. Over standard input/output it makes one for each run |
 | Tasks | In memory, through `rmcp`'s `TaskManager`. A restart loses them |
 | Webhook subscriptions | In memory, with a time limit. The server never grants one without expiry |
 
@@ -193,7 +198,8 @@ reasons for a failure go to the log. (9.5)
 
 **Telemetry** is not in the default build, because OpenTelemetry brings many dependencies.
 Export and the metrics endpoint have separate switches, both off. Metric names look like
-`<server>_requests_total`, and no label holds a user, tenant, or document. (9.6, 9.8)
+`<server>_requests_total`, and no label holds a user, tenant, or document. The metrics endpoint has no token check, so listening
+beyond this computer needs a separate option that accepts that risk by name. (9.6, 9.8)
 
 `rmcp` reads `traceparent` and `tracestate` from a request's `_meta`. Both come from the client, so
 a value that is not valid W3C Trace Context is ignored, and `baggage` is never recorded. (9.7)

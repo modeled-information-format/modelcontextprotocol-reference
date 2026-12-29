@@ -156,7 +156,8 @@ exposing private data.*
   metrics endpoint until the settings turn each one on.
 - 9.7 WHEN a request carries valid trace context, THE server SHALL link its trace to it, and SHALL
   NOT use those values for any other decision.
-- 9.8 THE metrics endpoint SHALL listen on `127.0.0.1` unless told otherwise.
+- 9.8 THE metrics endpoint SHALL listen on `127.0.0.1`, unless a separate option accepts by name the
+  risk of opening it further.
 
 ## 10. Extending the server
 
