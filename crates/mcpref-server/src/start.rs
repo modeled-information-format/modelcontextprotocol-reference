@@ -41,6 +41,7 @@ pub fn run(matches: &ArgMatches) -> Result<(), StartError> {
         Ok(()) => stopped.info(),
         Err(_) => stopped.outcome(Outcome::Error).error(),
     }
+    log::finish();
     result
 }
 

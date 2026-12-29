@@ -43,7 +43,7 @@ stops the server with the file named.
 - [x] 3.3 `mcpref-auth`: container build first, then metadata, tokens, and scopes (4.5 to 4.7, 7.3)
 - [x] 3.4 OAuth Client Credentials and Enterprise-Managed Authorization: settings, callers with no user, tests,
   and guides (4.8, 4.10, 4.11)
-- [ ] 3.5 `mcpref-telemetry`, with the privacy test run over every signal (9.2, 9.6 to 9.8)
+- [x] 3.5 `mcpref-telemetry`, with the privacy test run over every signal (9.2, 9.6 to 9.8)
 
 **Gate:** 33 of the 37 required server scenarios pass, and the other four are the known gaps.
 

@@ -28,7 +28,7 @@ use crate::log::{Event, Outcome};
 use crate::{
     BuildError, CallContext, Caller, Changes, CompletionProvider, ExtensionProvider, Identity,
     InputProvider, PROTOCOL_VERSION, Page, PromptProvider, ResourceProvider, Round,
-    SubscriptionProvider, ToolProvider, UserInput, page,
+    SubscriptionProvider, ToolProvider, TraceParent, UserInput, page,
 };
 
 /// How many items one page of a list holds.
@@ -334,6 +334,8 @@ impl Server {
     {
         let number = self.0.count.fetch_add(1, Ordering::Relaxed).wrapping_add(1);
         let started = Instant::now();
+        let trace = request.meta.get_traceparent();
+        let trace = trace.and_then(TraceParent::parse);
         let result = work(CallContext::new(number, request, self.2)).await;
         let outcome = if result.is_ok() {
             Outcome::Ok
@@ -345,6 +347,7 @@ impl Server {
             .method(method)
             .outcome(outcome)
             .took(started.elapsed())
+            .trace(trace)
             .info();
         result
     }

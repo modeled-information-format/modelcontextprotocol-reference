@@ -6,12 +6,13 @@ use std::time::Duration;
 use jsonwebtoken::Algorithm;
 use jsonwebtoken::jwk::{AlgorithmParameters, EllipticCurve, Jwk, PublicKeyUse};
 use mcpref_core::log::Event;
+use mcpref_https::Https;
 use serde::Deserialize;
 use serde_json::Value;
 use tokio::sync::{Mutex, OwnedMutexGuard};
 use tokio::time::Instant;
 
-use crate::{Https, Issuer};
+use crate::Issuer;
 
 /// How long keys count as new. After that the server asks for them again.
 const FRESH: Duration = Duration::from_hours(1);

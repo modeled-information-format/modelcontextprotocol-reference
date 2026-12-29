@@ -36,5 +36,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
   unexpired one that a configured issuer signed for this server. Tools that change something need a scope of their own.
 - OAuth Client Credentials and Enterprise-Managed Authorization, each with an option that lists it in
   `server/discover`. A program with no user is a caller of its own.
+- Traces for OpenTelemetry and metrics for Prometheus. Each is off by default, and holds no private text. Metrics
+  can be read only on this computer, unless an option accepts more by name.
 - The official conformance suite runs in `just check`. A result that is not the listed one fails it.
 - A sample content image that holds only files, and a guide to mount it in Docker and Kubernetes.

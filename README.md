@@ -35,7 +35,8 @@ The rest of the protocol is not there yet.** The
 | Streamable HTTP, with health checks | Built |
 | The official conformance suite | 33 of the 37 required scenarios pass. The other four need Sampling or Roots, which are left out |
 | Authorization: metadata, tokens, scopes, and its two official extensions | Built |
-| Telemetry and the other extensions | Planned |
+| Telemetry: traces and metrics, both off by default | Built |
+| The other extensions | Planned |
 
 ## Create a server
 

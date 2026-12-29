@@ -64,12 +64,21 @@ required-features = ["resources", "tools", "stdio"]
 name = "stdio"
 required-features = ["stdio"]
 
+[[test]]
+name = "telemetry"
+required-features = ["telemetry", "example", "http", "resources"]
+
 # One feature for each optional crate. `crates/mcpref-server/src/features.rs` says what each one adds.
 [features]
 default = ["stdio", "tools", "resources", "prompts", "example"]
 stdio = ["dep:mcpref-stdio"]
 http = ["dep:mcpref-http"]
-auth = ["http", "dep:mcpref-auth"]
+auth = ["http", "https", "dep:mcpref-auth"]
+telemetry = ["https", "dep:mcpref-telemetry"]
+# only: https
+# Turned on by each feature that makes requests to other systems. It serves nothing by itself.
+# end: https
+https = ["dep:mcpref-https"]
 tools = ["dep:mcpref-custom", "dep:mcpref-tools"]
 resources = ["content", "dep:mcpref-resources"]
 prompts = ["content", "dep:mcpref-prompts"]
@@ -95,11 +104,13 @@ mcpref-core.workspace = true
 mcpref-custom = { workspace = true, optional = true }
 mcpref-example = { workspace = true, optional = true }
 mcpref-http = { workspace = true, optional = true }
+mcpref-https = { workspace = true, optional = true }
 mcpref-input = { workspace = true, optional = true }
 mcpref-prompts = { workspace = true, optional = true }
 mcpref-resources = { workspace = true, optional = true }
 mcpref-stdio = { workspace = true, optional = true }
 mcpref-subscriptions = { workspace = true, optional = true }
+mcpref-telemetry = { workspace = true, optional = true }
 mcpref-tools = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true

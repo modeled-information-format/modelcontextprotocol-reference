@@ -51,12 +51,32 @@ These options are for `http` too. [Check who calls](../how-to/check-callers.md) 
 | `--audience TEXT` | The public address | The name of this server in tokens |
 | `--scope SCOPE` | None | The scope that every request needs |
 | `--write-scope SCOPE` | `mcp:write` | The scope that a tool needs unless it is marked as only reading. It includes the other one |
-| `--ca-file PATH` | None | Also trust the certificate authorities in this PEM file |
 | `--client-credentials` | Off | List OAuth Client Credentials in `server/discover`. [Let a program in](../how-to/let-programs-in.md) explains it |
 | `--enterprise-managed` | Off | List Enterprise-Managed Authorization in `server/discover`. [Let a company decide](../how-to/let-a-company-decide.md) explains it |
 
 Each of the others needs `--issuer`. With it, `--allow-no-authorization` is not needed, and has no effect.
 <!-- end: auth -->
+
+<!-- only: telemetry -->
+These options are for traces and metrics. [Watch the server](../how-to/watch-the-server.md) explains them:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--trace-export URL` | None | Send a trace of each request to this OpenTelemetry collector, such as `http://127.0.0.1:4318/v1/traces` |
+| `--metrics ADDRESS` | None | Serve metrics at `/metrics` on this IP address and port, such as `127.0.0.1:9464`. Port 0 stands for any free one, which the log names |
+| `--allow-open-metrics` | Off | Accept that other computers can read the metrics. Needs `--metrics` |
+<!-- end: telemetry -->
+
+<!-- only: https -->
+This option is for every request that the server itself makes to another system:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--ca-file PATH` | None | Also trust the certificate authorities in this PEM file |
+
+If the environment names a proxy, such as in `HTTPS_PROXY`, these requests use it. Those to this computer never
+do.
+<!-- end: https -->
 
 <!-- only: tools -->
 These options are for the tools:

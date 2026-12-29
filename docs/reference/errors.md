@@ -44,7 +44,7 @@ than 32 bytes.
 ## certificates-invalid
 
 **The certificates cannot be used.** The file for `--ca-file` cannot be read, holds no certificate, or
-holds something else too, such as a private key.
+holds something else too, such as a private key or a damaged certificate.
 
 | Status | Exit code | What to do |
 |---|---|---|
@@ -94,13 +94,31 @@ front of it uses HTTPS.
 |---|---|---|
 | 400 | 2 | give the https address of the proxy with --public-url, or add --allow-plain-http to accept the risk |
 
+## traces-invalid
+
+**Traces cannot be sent with these settings.** The variables for OpenTelemetry hold headers, which can be a
+password, and the address of the collector is not `https`. Or one of the variables is not valid.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 400 | 2 | use https for a collector that needs headers, and check the variables that start with OTEL_ |
+
+## metrics-open
+
+**The metrics would be open to others.** `--metrics` names an address that other computers can reach. The
+metrics hold nothing private, but they show how the server is used.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 400 | 2 | use an address of this computer, or add --allow-open-metrics to accept the risk |
+
 ## address-unusable
 
 **The address cannot be used.** Another program uses the port, or the address is not one of this computer.
 
 | Status | Exit code | What to do |
 |---|---|---|
-| 500 | 5 | stop the other program that uses the port, or choose another address with --listen |
+| 500 | 5 | stop the other program that uses the port, or choose another address |
 
 ## no-transport
 

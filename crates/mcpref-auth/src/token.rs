@@ -7,11 +7,12 @@ use jsonwebtoken::{Algorithm, DecodingKey, Validation, dangerous, decode, decode
 use mcpref_core::Caller;
 use mcpref_core::log::Event;
 use mcpref_http::{Checked, Guard, Refusal};
+use mcpref_https::Https;
 use serde::Deserialize;
 use serde_json::json;
 
+use crate::Settings;
 use crate::keys::{Keys, NoKey};
-use crate::{Https, Settings};
 
 /// The signatures that count. Each needs a key that only the issuer has, so a secret that an issuer
 /// publishes by mistake signs nothing.
@@ -281,8 +282,8 @@ impl Guard for Tokens {
 
 #[cfg(test)]
 mod tests {
-    use super::{ErrorKind, Fault, Tokens};
-    use crate::{Https, Settings};
+    use super::{ErrorKind, Fault, Https, Tokens};
+    use crate::Settings;
 
     #[tokio::test]
     async fn the_log_says_that_a_token_names_no_issuer() {
