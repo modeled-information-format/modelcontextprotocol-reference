@@ -80,7 +80,12 @@ the settings it asks for. It never gets the caller's token.
 
 **A failing tool does not stop the server.** Each call runs in its own Tokio task, with a time limit
 and a limit on calls at the same time. The release build uses `panic = "unwind"`, because with
-`abort` one panic would end the server for everyone. (10.6)
+`abort` one panic would end the server for everyone. The server replaces Rust's panic message, which
+could hold private text, with a fixed log event that gives only the place in the code. (9.2, 10.6)
+
+A time limit, a cancellation, or a closed HTTP connection first signals the call and then, after a
+short wait, aborts it. Work that blocks a thread cannot be aborted: it keeps its place in the limit
+until it ends, and the audit log gives its outcome as `unknown` until then.
 
 **The safety tests find the tools themselves.** `mcpref-testkit` reads the registry itself, so it
 also finds tools that are switched off. It fails if it tested fewer tools than are registered. It tests
