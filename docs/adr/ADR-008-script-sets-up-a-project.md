@@ -6,10 +6,10 @@ category: architecture
 tags:
   - template
   - security
-status: proposed
+status: accepted
 created: 2026-12-28
 updated: 2026-12-28
-author: Claude, for the project owner
+author: project owner
 project: modelcontextprotocol-reference
 related: []
 ---
@@ -18,7 +18,7 @@ related: []
 
 ## Status
 
-Proposed
+Accepted
 
 ## Context
 
@@ -114,7 +114,7 @@ Met when `scripts/check-template.sh` passes. It generates three projects, one wi
 ## More Information
 
 - **Date:** 2026-12-28
-- **Source:** Chosen while building task 1.6. The owner decided to use `cargo-generate` on 2026-12-28; this record changes only how the hook works, and waits for the owner's agreement.
+- **Source:** Chosen while building task 1.6. The owner decided to use `cargo-generate` on 2026-12-28; this record changes only how the hook works. The owner agreed to it on 2026-12-28.
 
 ## Audit
 

@@ -42,4 +42,4 @@ description: Where to find the plan and the decisions of the MCP server template
 | [ADR-005](adr/ADR-005-private-with-local-checks.md) | Private, with local checks, until it is ready to be public | Accepted |
 | [ADR-006](adr/ADR-006-no-change-without-audit-record.md) | No change is made without an audit record | Accepted |
 | [ADR-007](adr/ADR-007-unwind-on-panic.md) | The release build unwinds on a panic | Accepted |
-| [ADR-008](adr/ADR-008-script-sets-up-a-project.md) | A script sets up a generated project | Proposed |
+| [ADR-008](adr/ADR-008-script-sets-up-a-project.md) | A script sets up a generated project | Accepted |
