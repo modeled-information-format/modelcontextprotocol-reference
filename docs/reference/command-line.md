@@ -18,7 +18,7 @@ if that takes at most ten minutes.
 | `--log-file PATH` | Standard error | Add the log to this file |
 | `--allow-writes` | Off | Turn on the tools that change something. Needs `--audit-file` |
 | `--audit-file PATH` | None | Add a record of every change to this file |
-| `--max-result-characters NUMBER` | 25000 | The longest result of a tool that only reads. A longer one is refused, never shortened |
+| `--max-result-characters NUMBER` | 25000 | The longest result of a tool that only reads. A longer one is refused, never shortened. An error of under about 90 characters is always kept |
 | `--max-calls NUMBER` | 32 | How many tool calls may run at once. The next one is told to try again |
 
 ## Exit codes

@@ -29,7 +29,8 @@ pub type Work = Pin<Box<dyn Future<Output = Result<CallToolResult, ToolError>> +
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
     /// The longest result or error of a tool that only reads, in characters. It also holds for the
-    /// error when a call is refused.
+    /// error when a call is refused. An error of under about 90 characters is always kept, because the text
+    /// that would replace it is as long.
     pub characters: usize,
     /// How many calls may run at once.
     pub calls: usize,
