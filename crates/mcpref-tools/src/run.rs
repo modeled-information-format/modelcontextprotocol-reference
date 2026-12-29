@@ -28,7 +28,8 @@ pub type Work = Pin<Box<dyn Future<Output = Result<CallToolResult, ToolError>> +
 /// How much the tools may use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
-    /// The longest result of a tool that only reads, in characters.
+    /// The longest result or error of a tool that only reads, in characters. It also holds for the
+    /// error when a call is refused.
     pub characters: usize,
     /// How many calls may run at once.
     pub calls: usize,
@@ -73,13 +74,15 @@ impl Tools {
         let cancelled = context.cancelled.clone();
         let mut task = match self.admit(entry, arguments, &context) {
             Ok(running) => running.start(context),
-            Err((outcome, error)) => return (outcome, Err(error)),
+            Err((outcome, error)) => return (outcome, Err(self.shorten(error))),
         };
         // In this order, so that work which has ended is never reported as stopped.
         let (outcome, message) = tokio::select! {
             biased;
             ended = &mut task.handle => match ended {
                 Ok(Ok(result)) => return self.measure(entry, result),
+                // The message of a tool that writes may say what was already changed.
+                Ok(Err(error)) if entry.writes => return (Outcome::Error, Err(error)),
                 Ok(Err(error)) => return (Outcome::Error, Err(self.shorten(error))),
                 Err(_) => (Outcome::Panicked, FAULT),
             },
@@ -135,7 +138,8 @@ impl Tools {
         })
     }
 
-    /// An error counts towards the limit too, for example when it holds the answer of another system.
+    /// An error counts towards the limit too: it can hold the client's own text, or the answer of
+    /// another system.
     fn shorten(&self, error: ToolError) -> ToolError {
         let length = error.to_string().chars().count();
         let limit = self.limits.characters;
@@ -143,7 +147,7 @@ impl Tools {
             return error;
         }
         ToolError::new(format!(
-            "the tool failed, and its message has {length} characters where the limit is {limit}"
+            "the call failed, and the message has {length} characters where the limit is {limit}"
         ))
     }
 
