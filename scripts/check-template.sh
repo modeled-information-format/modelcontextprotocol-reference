@@ -102,6 +102,9 @@ generate web-only "A server" com.example http,resources,prompts || fail "$(cat "
 check web-only 'web[-_]only[-_]stdio' '(web-only|--) stdio' 'FEATURES=[a-z,]*(stdio|tools)'
 (cd "$work/web-only" && just container)
 
+# This feature turns a transport on, so it is enough.
+generate by-auth "A server" com.example auth || fail "$(cat "$work/log")"
+
 # None of this may run, and all of it has to come back as it was.
 # shellcheck disable=SC2016
 words='It'"'"'s "quick" \ `id` $(touch pwned) ${HOME} {name} %s <b> *x* #1 é 🦀; touch pwned & | end'
