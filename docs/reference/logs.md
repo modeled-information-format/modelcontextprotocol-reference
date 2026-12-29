@@ -11,6 +11,9 @@ The logs hold no arguments, results, or credentials.
 One JSON object on each line, on standard error or in the file that `--log-file` names. Events from
 libraries are left out, because some hold whole requests.
 
+If the program may write to its log or audit file but not read it, each start adds an empty line. Leave
+empty lines out when you read the file.
+
 | Field | Meaning |
 |---|---|
 | `at` | The time, in UTC |
