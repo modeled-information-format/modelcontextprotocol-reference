@@ -170,7 +170,8 @@ webhooks are on. (3.4, 6.3)
 The server emits signals. Whoever runs the platform decides who hears about them.
 
 **Logs** use `tracing`. Each event has a name and a fixed set of fields: `at`, `level`, `event`,
-`request_id`, `method`, `outcome`, and `duration_ms`. There is no free-text field, because that is
+`request_id`, `method`, `outcome`, and `duration_ms`. Start-up and health events also have `file`, for
+a content or settings file, and `reason`, from a fixed list. There is no free-text field, because that is
 where private text leaks. Events from libraries are dropped, since some log whole requests. (9.1, 9.2)
 
 **The audit log** is separate from the ordinary log and does not depend on its level. Each tool
