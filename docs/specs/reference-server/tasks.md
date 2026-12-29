@@ -1,0 +1,69 @@
+# Tasks: MCP reference server template
+
+Each phase is one stack of pull requests. Each numbered item is one pull request, lowest first,
+and holds its own tests and documentation. A task is ticked when its work is on `main`.
+
+Every phase ends with the same gate:
+
+1. `just gate` passes on the top of the stack.
+2. The owner starts `health-review` on the phase, and closes it.
+3. The owner approves the merge, and then, separately, the version tag.
+
+If a gate fails, stop and report. Do not start the next phase.
+
+## Phase 1: A small server that works (v0.1.0)
+
+- [ ] 1.1 Workspace, root files, `just check`, workflows, and decision records for D1 to D5 (1.4, 8.1, 8.5)
+- [ ] 1.2 `mcpref-core`: traits, builder, dispatch, `server/discover`, refusal of older versions (2.2, 3.1 to 3.4)
+- [ ] 1.3 `mcpref-tools`, `mcpref-stdio`, `mcpref-server`, and `mcpref-example` (3.8 to 3.10, 4.1, 4.2)
+- [ ] 1.4 Feature switches and `just features` (2.1 to 2.5)
+- [ ] 1.5 `scratch` container and `just container` (7.1, 7.2)
+- [ ] 1.6 `cargo-generate` hook and `just template` (1.1 to 1.5)
+
+**Gate:** a project generated with only `tools` and `stdio` answers a tool call from a `scratch`
+container.
+
+## Phase 2: The rest of the core, with mounted content (v0.2.0)
+
+- [ ] 2.1 `mcpref-content` and the sample content image (5.1 to 5.6)
+- [ ] 2.2 `mcpref-resources` (3.5)
+- [ ] 2.3 `mcpref-prompts` and `mcpref-completion` (3.5)
+- [ ] 2.4 `mcpref-input` (3.6, 3.7)
+- [ ] 2.5 `mcpref-subscriptions`, progress, and cancellation (3.5)
+
+**Gate:** prompts and resources are served from a mounted OCI image, and each kind of bad content
+stops the server with the file named.
+
+## Phase 3: Network and authorization (v0.3.0)
+
+- [ ] 3.1 `mcpref-http` (4.1, 4.3, 4.4)
+- [ ] 3.2 `mcpref-conformance` and the conformance check (8.2, 8.3)
+- [ ] 3.3 `mcpref-auth`: container build first, then metadata, tokens, and scopes (4.5 to 4.7)
+- [ ] 3.4 Tests and guides for the two authorization extensions (4.8)
+
+**Gate:** 34 of the 37 required server scenarios pass, and the other three are the known gaps.
+
+## Phase 4: Skills, Tasks, and Apps (v0.4.0)
+
+- [ ] 4.1 `mcpref-skills`, from a mounted image (5.1 to 5.4, 6.1)
+- [ ] 4.2 `mcpref-tasks` (6.1 to 6.3)
+- [ ] 4.3 `mcpref-apps` (6.1)
+
+**Gate:** the suite's Skills and Tasks server scenarios pass (8.4).
+
+## Phase 5: Server Cards and Events (v0.5.0)
+
+- [ ] 5.1 `mcpref-server-card`, checked against the published schema (6.1, 6.6)
+- [ ] 5.2 `mcpref-events`: the push test first, then poll and push (6.4)
+- [ ] 5.3 `mcpref-events-webhook` (6.3 to 6.5)
+
+**Gate:** each "MUST" for a server in the Events specification has a passing test.
+
+## Phase 6: Ready to be public (v1.0.0)
+
+- [ ] 6.1 Traceability page (8.6)
+- [ ] 6.2 Tutorial, how-to guides, and reference pages
+- [ ] 6.3 Ten evaluation questions, from the `mcp-builder` guide, run through a real client
+
+**Gate:** from a fresh clone, one command shows the evidence for every requirement. Making the
+repository public and turning Actions on are two separate decisions for the owner.

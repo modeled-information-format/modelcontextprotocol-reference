@@ -1,0 +1,132 @@
+# Requirements: MCP reference server template
+
+A Rust template for Model Context Protocol (MCP) servers. It covers the server role of the
+2026-07-28 specification and every official extension at the Stable or Beta stage. Each
+feature is a crate that can be left out.
+
+"The specification" below means revision 2026-07-28.
+
+## 1. Template
+
+*As a developer, I want to create a new server from the template, so that I start from
+working code with only the features I need.*
+
+- 1.1 WHEN a developer runs `cargo generate` on the repository, THE template SHALL ask for the
+  project name, the description, and the features to include.
+- 1.2 WHEN a feature is not chosen, THE generated project SHALL contain neither its crate nor
+  any reference to it.
+- 1.3 WHEN a project is generated, THE project SHALL pass its own `just check` with no edits.
+- 1.4 THE template repository itself SHALL build and pass `just check` without being generated.
+- 1.5 THE sample tool, prompt, resource, and skill SHALL sit in places that can be deleted
+  without changing any other crate.
+
+## 2. Switching features
+
+*As a developer, I want to turn features on and off, so that my server exposes only what it
+uses.*
+
+- 2.1 THE server SHALL have one Cargo feature for each optional crate.
+- 2.2 WHEN a feature is off, THE server SHALL NOT advertise its capability, and SHALL answer its
+  methods with `-32601`.
+- 2.3 WHEN a feature is off, THE program SHALL NOT contain that crate.
+- 2.4 IF a feature needs another one, THEN Cargo SHALL turn on both.
+- 2.5 THE server SHALL build and pass its tests with no optional feature, with each one alone,
+  and with all of them.
+
+## 3. Core protocol
+
+*As a client, I want the server to follow the specification, so that I can use it without
+special cases.*
+
+- 3.1 THE server SHALL answer `server/discover` with its versions, capabilities, and identity.
+- 3.2 IF a request names another protocol version, THEN THE server SHALL refuse it with
+  `UnsupportedProtocolVersionError` and list the version it supports.
+- 3.3 IF a request lacks a required `_meta` field, THEN THE server SHALL refuse it with `-32602`.
+- 3.4 THE server SHALL keep no protocol state between requests.
+- 3.5 THE server SHALL support tools, resources, resource templates, prompts, completion,
+  `subscriptions/listen`, pagination, caching hints, progress, and cancellation.
+- 3.6 WHEN the server needs more input, THE server SHALL return an `InputRequiredResult`, and
+  only for a kind of input that the client declared.
+- 3.7 IF `requestState` was changed, has expired, or belongs to another caller or request, THEN
+  THE server SHALL refuse it.
+- 3.8 THE server SHALL list items in the same order each time.
+- 3.9 IF a tool call has an argument the tool does not define, THEN THE server SHALL refuse the
+  call and name the argument.
+- 3.10 THE server SHALL limit the size of each answer, to 25,000 characters by default, and say
+  how to get the rest.
+
+## 4. Transports and authorization
+
+*As an operator, I want to run the server locally or on a network, so that one program suits
+both.*
+
+- 4.1 THE server SHALL support standard input/output and Streamable HTTP, each as a feature.
+- 4.2 WHILE it uses standard input/output, THE server SHALL write logs only to standard error.
+- 4.3 THE HTTP transport SHALL listen on `127.0.0.1` unless told otherwise.
+- 4.4 IF an HTTP request has an `Origin` or `Host` that is not allowed, THEN THE server SHALL
+  refuse it.
+- 4.5 IF the server is told to listen beyond this computer without authorization, THEN THE server
+  SHALL refuse to start, unless a separate option accepts that risk by name.
+- 4.6 WHERE authorization is on, THE server SHALL publish Protected Resource Metadata, and SHALL
+  accept only an unexpired token that a configured issuer made for this server.
+- 4.7 IF a token lacks a needed scope, THEN THE server SHALL answer 403 and name the scope.
+- 4.8 THE server SHALL accept tokens obtained through the OAuth Client Credentials and
+  Enterprise-Managed Authorization extensions.
+
+## 5. Content mounted from OCI
+
+*As an operator, I want to ship skills, prompts, and resources separately from the server, so
+that I can sign, approve, and roll back each one.*
+
+- 5.1 WHEN the server starts, THE server SHALL load skills, prompts, and resources from the
+  folders it was given.
+- 5.2 THE server SHALL never write to a content folder, and SHALL work when it is read-only.
+- 5.3 IF an entry is a symbolic link, a special file, or outside its folder, THEN THE server SHALL
+  NOT serve it.
+- 5.4 IF any content cannot be served, THEN THE server SHALL refuse to start and name each file
+  and reason. An option SHALL let it start without that content.
+- 5.5 THE repository SHALL build the sample content as an OCI image that holds only content.
+- 5.6 THE documentation SHALL show the mount for Kubernetes and Docker, pinned by digest.
+
+## 6. Extensions
+
+*As a developer, I want the official extensions, so that I do not have to write them.*
+
+- 6.1 THE template SHALL implement the server side of Tasks, Skills, Apps, Events, and Server
+  Cards, each in its own crate.
+- 6.2 IF a client did not declare the Tasks extension, THEN THE server SHALL NOT return a task to it.
+- 6.3 WHERE authorization is on, THE server SHALL let only the caller who made a task or a webhook
+  subscription use it.
+- 6.4 THE Events crate SHALL support poll, push, and webhook delivery.
+- 6.5 IF a webhook address is not `https`, or leads to a private or local network, THEN THE server
+  SHALL refuse it, both when subscribing and on each delivery.
+- 6.6 THE server card SHALL be built from the same values as `server/discover`.
+
+## 7. Container
+
+*As an operator, I want a minimal container, so that there is little to attack or patch.*
+
+- 7.1 THE server SHALL run from a `scratch` image as a numeric non-root user, with a read-only
+  file system and no Linux capabilities.
+- 7.2 THE program SHALL be static, for x86-64 and ARM64 Linux.
+
+## 8. Quality
+
+- 8.1 `just check` SHALL run every check that needs no GitHub service, and SHALL fail below 90%
+  line coverage.
+- 8.2 THE server SHALL pass every server scenario that the official conformance suite requires for
+  2026-07-28, except the three in the list of known gaps in `design.md`.
+- 8.3 THE conformance check SHALL fail when a scenario outside that list fails, and when one on
+  the list passes.
+- 8.4 THE server SHALL pass the suite's Tasks and Skills server scenarios.
+- 8.5 THE repository SHALL contain CI and release workflows. They SHALL NOT run while the
+  repository is private.
+- 8.6 A traceability page SHALL map each server "MUST" in the specification and the included
+  extensions to a test, or say why it does not apply.
+
+## Out of scope
+
+- Roots, Sampling, Logging, and protocol versions before 2026-07-28 (owner's decision).
+- Experimental extensions, including DPoP and Workload Identity Federation.
+- An MCP client, and an OAuth authorization server.
+- Downloading content from a registry inside the server. The container platform mounts it.
