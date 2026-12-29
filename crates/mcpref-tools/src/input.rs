@@ -1,7 +1,5 @@
 //! Turns the arguments of a call into the tool's own input type.
 
-use std::collections::HashSet;
-
 use rmcp::model::JsonObject;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -14,25 +12,24 @@ use crate::ToolError;
 /// `JsonSchema`. The documentation of each field becomes its description in the schema.
 ///
 /// The server refuses an argument that the tool does not have. For the fields of the input itself this
-/// needs nothing. **Every struct and enum inside it needs `#[serde(deny_unknown_fields)]`**, because only
-/// the type can tell which names it ignores. The server does not start without it, and names the type.
+/// needs nothing. For the types inside it, only the type can tell which names it ignores, so the server
+/// starts only if each of them follows these rules:
 ///
-/// It does not start with these either, and says what to do instead:
+/// 1. Every struct and enum has `#[serde(deny_unknown_fields)]`. So does the input, if it holds itself.
+/// 2. No enum is `#[serde(untagged)]`, unless its forms are plain, such as a number or a text.
+/// 3. `#[serde(flatten)]` is only for a plain struct that flattens nothing itself.
+/// 4. In an enum with a tag, a variant holds another type in a field with a name: `Has { value: Other }`.
+/// 5. A type from a library, such as `Duration`, becomes a plain field, such as a number of seconds.
 ///
-/// - A choice without a tag (`#[serde(untagged)]`) that has names in it, because `serde` does not say
-///   which name is wrong.
-/// - A type inside the input that flattens an enum, or a type that only wraps another.
+/// If a library type refuses unknown names itself, as `Duration` does, you can instead give the field a
+/// schema of your own with `#[schemars(with = "...")]`. The server trusts that schema.
 ///
-/// A type from a library, such as `Duration`, cannot have the attribute. Use a plain field, such as a
-/// number of seconds. If the type refuses unknown names itself, as `Duration` does, you can also give the
-/// field a schema of your own with `#[schemars(with = "...")]`. The server trusts that schema.
-///
-/// Five things that the server cannot see in the schema:
+/// The server cannot see these mistakes, because the schema looks the same without them:
 ///
 /// - A variant without fields in an enum with a tag, such as `All`, ignores other names. Write `All {}`.
-/// - A choice without a tag between one struct and nothing looks like an `Option`. Use an `Option`.
-/// - A flattened struct that flattens another one makes `serde` refuse valid calls. Flatten only once.
-/// - `#[serde(flatten)]` on an `Option` takes a wrong value as no value. Flatten only a plain struct.
+/// - An untagged choice between one struct and nothing looks like an `Option`. Use an `Option`.
+/// - A flattened struct that flattens another one makes `serde` refuse valid calls.
+/// - `#[serde(flatten)]` on an `Option` takes a wrong value as no value.
 /// - `#[serde(alias)]` gives a name that clients cannot see.
 pub trait Input: DeserializeOwned + Serialize + JsonSchema + Send + 'static {}
 
@@ -52,8 +49,8 @@ pub fn close(schema: &mut JsonObject) -> Result<(), String> {
                 .to_owned(),
         );
     }
-    if let Some(fault) = find_fault(schema) {
-        return Err(fault);
+    if let Some(name) = find_unclear(schema) {
+        return Err(format!("{name}, or a type that it holds, {RULES}"));
     }
     schema
         .entry("properties")
@@ -64,13 +61,24 @@ pub fn close(schema: &mut JsonObject) -> Result<(), String> {
     Ok(())
 }
 
-/// Finds a type inside the input that would ignore a wrong name, or refuse it without naming it.
-fn find_fault(input: &JsonObject) -> Option<String> {
+/// What to say about any type that the server cannot check. It lists the rules and does not guess which
+/// one is broken, because a schema does not always show that.
+const RULES: &str = "\
+    does not make clear which names it takes. Inside an input, every struct and enum needs \
+    `#[serde(deny_unknown_fields)]`, no enum is `untagged` or flattened, a variant of an enum with a tag \
+    holds another type in a field with a name, and a type from a library becomes a plain field, such as \
+    a number of seconds. The comment of `Input` in the tools crate says more";
+
+/// Finds a type inside the input whose schema is not one of the few that the server can check.
+fn find_unclear(input: &JsonObject) -> Option<String> {
     let mut schemas = parts(input, "a type inside it");
     while let Some((name, schema)) = schemas.pop() {
-        let fault = fault(&name, schema, input);
-        if fault.is_some() {
-            return fault;
+        let is_input = schema.get("$ref").is_some_and(|target| target == "#");
+        if is_input && !input.contains_key("additionalProperties") {
+            return Some("the input itself".to_owned());
+        }
+        if !is_clear(schema) {
+            return Some(name);
         }
         schemas.extend(parts(schema, &name));
     }
@@ -78,88 +86,28 @@ fn find_fault(input: &JsonObject) -> Option<String> {
 }
 
 /// `schemars` writes `additionalProperties` for a type that refuses other names, and for one that keeps
-/// them. It writes `unevaluatedProperties` where it cannot list the names that a type flattens.
-fn fault(name: &str, schema: &JsonObject, input: &JsonObject) -> Option<String> {
-    let points_to_input = schema.get("$ref").is_some_and(|target| target == "#");
-    if points_to_input && !input.contains_key("additionalProperties") {
-        return Some(advise("the input, which holds itself,"));
-    }
-    if schema.contains_key("unevaluatedProperties") {
-        return Some(format!(
-            "{name} flattens an enum, or a type that wraps another, and `serde` cannot check that; put it \
-             in a field of its own"
-        ));
-    }
+/// them, but not where it cannot list the names that a type flattens. It writes `anyOf` for an `Option`
+/// and for an enum without a tag.
+fn is_clear(schema: &JsonObject) -> bool {
+    let is_open = has_type(schema, "object") && !schema.contains_key("additionalProperties");
     let forms = schema.get("anyOf").and_then(Value::as_array);
-    let forms = forms.into_iter().flatten().filter(|form| !is_null(form));
-    let forms: Vec<&JsonObject> = forms.filter_map(Value::as_object).collect();
-    if forms.len() > 1 && forms.iter().any(|form| has_names(form, input)) {
-        return Some(format!(
-            "{name} is a choice without a tag, so a wrong name in it cannot be named; remove \
-             `#[serde(untagged)]` from it"
-        ));
-    }
-    if !is_open(schema) {
-        return None;
-    }
-    // Here a variant holds a type without a field for it. Often that type is the one to correct.
-    let Some((inner, target)) = target(schema, input) else {
-        return Some(advise(name));
-    };
-    if is_open(target) {
-        return Some(advise(&format!("the type '{inner}'")));
-    }
-    Some(format!(
-        "{name} has a variant that holds '{inner}' directly, so its names cannot be checked; give it a \
-         field, as in `Variant {{ value: {inner} }}`"
-    ))
+    let forms = forms.into_iter().flatten().filter_map(Value::as_object);
+    let forms: Vec<&JsonObject> = forms.filter(|form| !has_type(form, "null")).collect();
+    let is_choice = forms.len() > 1 && !forms.into_iter().all(is_plain);
+    !is_open && !is_choice
 }
 
-/// Whether the schema is for an object, and does not say what happens to other names.
-fn is_open(schema: &JsonObject) -> bool {
-    is_object(schema) && !schema.contains_key("additionalProperties")
-}
-
-/// The type that a schema points to, with its name.
-fn target<'a>(schema: &'a JsonObject, input: &'a JsonObject) -> Option<(&'a str, &'a JsonObject)> {
-    let name = schema.get("$ref")?.as_str()?.strip_prefix("#/$defs/")?;
-    Some((name, input.get("$defs")?.get(name)?.as_object()?))
-}
-
-fn advise(name: &str) -> String {
-    format!(
-        "{name} would ignore a name that it does not have; add `#[serde(deny_unknown_fields)]` to it. \
-         For a type from a library, use a plain field, such as a number of seconds. Put data of any \
-         shape in a field of its own"
-    )
-}
-
-fn is_null(schema: &Value) -> bool {
-    schema.get("type").is_some_and(|kind| kind == "null")
+fn is_plain(schema: &JsonObject) -> bool {
+    let plain = ["string", "integer", "number", "boolean"];
+    plain.iter().any(|kind| has_type(schema, kind)) && !has_type(schema, "object")
 }
 
 /// The type of an `Option` can be a list, such as `["object", "null"]`.
-fn is_object(schema: &JsonObject) -> bool {
+fn has_type(schema: &JsonObject, wanted: &str) -> bool {
     schema.get("type").is_some_and(|kind| {
         let mut kinds = kind.as_array().into_iter().flatten().chain([kind]);
-        kinds.any(|kind| kind == "object")
+        kinds.any(|kind| kind == wanted)
     })
-}
-
-/// Whether the schema has fields with names, at any depth.
-fn has_names(schema: &JsonObject, input: &JsonObject) -> bool {
-    let mut schemas = vec![schema];
-    let mut seen = HashSet::new();
-    while let Some(schema) = schemas.pop() {
-        let points_to_input = schema.get("$ref").is_some_and(|target| target == "#");
-        if points_to_input || schema.contains_key("properties") {
-            return true;
-        }
-        let target = target(schema, input).filter(|(name, _)| seen.insert(*name));
-        schemas.extend(target.map(|(_, target)| target));
-        schemas.extend(parts(schema, "").into_iter().map(|(_, part)| part));
-    }
-    false
 }
 
 /// The schemas directly inside this one, each with the name of the type that it belongs to.

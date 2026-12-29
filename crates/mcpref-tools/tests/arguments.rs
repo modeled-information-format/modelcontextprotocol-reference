@@ -121,7 +121,7 @@ mod arguments {
     #[derive(Serialize, Deserialize, JsonSchema)]
     #[serde(untagged, deny_unknown_fields)]
     enum Untagged {
-        Any(BTreeMap<Ipv6Addr, u8>),
+        Number(u8),
         Text(String),
     }
 
@@ -178,7 +178,8 @@ mod arguments {
         accepts::<Tagged>(json!({"kind": "Sized", "width": 1, "notes": []})).await;
         accepts::<Tagged>(json!({"kind": "Raw", "data": {"y": [1]}})).await;
         accepts::<Named>(json!("Plain")).await;
-        accepts::<Untagged>(json!({"0:0:0:0:0:0:0:1": 1})).await;
+        accepts::<Untagged>(json!(1)).await;
+        accepts::<BTreeMap<Ipv6Addr, u8>>(json!({"0:0:0:0:0:0:0:1": 1})).await;
         accepts::<Untagged>(json!("text")).await;
         accepts::<Extra>(json!({"size": 1, "note": {"y": 1}})).await;
         accepts::<Value>(json!({"a": {"b": 1}})).await;
@@ -263,7 +264,7 @@ mod arguments {
         Has(Wrapper),
     }
 
-    /// `HoldsExtra`, `HoldsWrapper`, and `NoTag` after the advice in their errors.
+    /// `HoldsExtra`, `HoldsWrapper`, and `NoTag` after they follow the rules.
     #[derive(Serialize, Deserialize, JsonSchema)]
     #[serde(tag = "kind", deny_unknown_fields)]
     enum Corrected {
@@ -280,7 +281,7 @@ mod arguments {
     }
 
     #[tokio::test]
-    async fn the_advice_in_the_errors_leads_to_a_type_that_works() {
+    async fn a_type_that_follows_the_rules_works() {
         accepts::<Corrected>(json!({"kind": "Extra", "value": {"size": 1, "more": 1}})).await;
         accepts::<Corrected>(json!({"kind": "Wrapper", "value": {"width": 1}})).await;
         accepts::<Corrected>(json!({"kind": "Choice", "value": {"Text": "a"}})).await;
@@ -329,45 +330,26 @@ mod arguments {
     #[test]
     fn a_type_that_would_ignore_a_name_is_refused_at_the_start() {
         for (name, refusal) in [
-            ("the type 'Forgot' would ignore", refusal::<Forgot>()),
-            (
-                "the type 'Forgot' would ignore",
-                refusal::<Vec<Option<Forgot>>>(),
-            ),
-            (
-                "the type 'Forgot' would ignore",
-                refusal::<BTreeMap<String, Forgot>>(),
-            ),
-            ("the type 'Forgot' would ignore", refusal::<HoldsForgot>()),
-            // Here the inner type comes first in the schema, so the one that holds it is read first.
-            (
-                "the type 'Forgot' would ignore",
-                refusal::<(Forgot, HoldsForgot)>(),
-            ),
-            ("the type 'ForgotTag' would ignore", refusal::<ForgotTag>()),
-            ("a type inside it would ignore", refusal::<Inline>()),
-            ("a type inside it would ignore", refusal::<Vec<Inline>>()),
-            ("the type 'AnyData' would ignore", refusal::<AnyData>()),
-            ("the type 'Duration' would ignore", refusal::<Duration>()),
-            ("the type 'FlatEnum' flattens", refusal::<FlatEnum>()),
-            ("the type 'NoTag' is a choice", refusal::<NoTag>()),
-            (
-                "the type 'NoTagInside' is a choice",
-                refusal::<NoTagInside>(),
-            ),
-            ("the type 'NoTagList' is a choice", refusal::<NoTagList>()),
-            ("the type 'FlatWrapper' flattens", refusal::<FlatWrapper>()),
-            (
-                "'HoldsExtra' has a variant that holds 'Extra'",
-                refusal::<HoldsExtra>(),
-            ),
-            (
-                "'HoldsWrapper' has a variant that holds 'Wrapper'",
-                refusal::<HoldsWrapper>(),
-            ),
+            ("the type 'Forgot'", refusal::<Forgot>()),
+            ("the type 'Forgot'", refusal::<Vec<Option<Forgot>>>()),
+            ("the type 'Forgot'", refusal::<BTreeMap<String, Forgot>>()),
+            ("the type 'ForgotTag'", refusal::<ForgotTag>()),
+            ("a type inside it", refusal::<Inline>()),
+            ("a type inside it", refusal::<Vec<Inline>>()),
+            ("the type 'Duration'", refusal::<Duration>()),
+            ("the type 'FlatEnum'", refusal::<FlatEnum>()),
+            ("the type 'FlatWrapper'", refusal::<FlatWrapper>()),
+            ("the type 'NoTag'", refusal::<NoTag>()),
+            ("the type 'NoTagInside'", refusal::<NoTagInside>()),
+            ("the type 'NoTagList'", refusal::<NoTagList>()),
+            ("the type 'AnyData'", refusal::<AnyData>()),
+            ("the type 'HoldsExtra'", refusal::<HoldsExtra>()),
+            ("the type 'HoldsWrapper'", refusal::<HoldsWrapper>()),
         ] {
-            assert!(refusal.contains(name), "{name}: {refusal}");
+            let found = refusal.contains(&format!("{name}, or a type that it holds, does not"));
+            assert!(found, "{name}: {refusal}");
         }
+        assert_ne!(refusal::<HoldsForgot>(), "");
         assert_eq!(refusal::<Tagged>(), "");
     }
 
@@ -400,7 +382,7 @@ mod arguments {
         registry.read(TakesLoop);
         let refused = registry.offer(Limits::default(), None).err().unwrap();
         assert!(
-            refused.to_string().contains("which holds itself"),
+            refused.to_string().contains("the input itself"),
             "{refused}"
         );
     }
