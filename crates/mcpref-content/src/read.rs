@@ -28,8 +28,11 @@ pub struct Refused {
 impl Refused {
     /// Refuses a file.
     pub fn new(path: impl AsRef<str>, reason: impl Into<String>) -> Self {
+        // A quotation mark is harmless, and the operator has to find the file by this name.
+        let mut path = path.as_ref().escape_debug().to_string();
+        path = path.replace("\\'", "'").replace("\\\"", "\"");
         Self {
-            path: path.as_ref().escape_debug().to_string(),
+            path,
             reason: reason.into(),
         }
     }

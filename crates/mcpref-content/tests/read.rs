@@ -34,6 +34,13 @@ mod read {
     }
 
     #[test]
+    fn a_refused_file_has_the_name_that_the_operator_knows() {
+        let path = |path: &str| mcpref_content::Refused::new(path, "bad").path;
+        assert_eq!(path("it's \"new\".md"), "it's \"new\".md");
+        assert_eq!(path("a\n\u{202e}b.md"), "a\\n\\u{202e}b.md");
+    }
+
+    #[test]
     fn every_file_is_read_whole_and_in_order() {
         let root = content(
             "order",
