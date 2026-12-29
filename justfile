@@ -14,7 +14,7 @@ check: fmt-check rust-checks coverage msrv deny scripts-lint docs-lint
 rust-checks: lint doc-test doc-build
 
 # Everything, with the slow checks that are not in `check`
-gate: check features check-new
+gate: check features check-new container
 
 # Build and test with no feature, each one, and all of them
 features:
@@ -23,6 +23,10 @@ features:
 # Add a working sample, with a test: `just new tool NAME` or `just new feature NAME`
 new KIND NAME:
     node scripts/new.mjs {{quote(KIND)}} {{quote(NAME)}}
+
+# Build the image for both processors, and run it with nothing but the program: `just container stdio,tools`
+container FEATURES="":
+    scripts/container.sh {{quote(FEATURES)}}
 
 # Add a tool and a feature to a copy of this project, and check the copy
 check-new:

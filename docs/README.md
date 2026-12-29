@@ -19,6 +19,7 @@ description: Where to find the plan and the decisions of the MCP server template
 | Page | Helps you to |
 |---|---|
 | [Add a tool](how-to/add-a-tool.md) | Give the server something new to do |
+| [Run the server in a container](how-to/run-in-a-container.md) | Build a minimal image, and connect a client to it |
 | [Add a feature](how-to/add-a-feature.md) | Add a crate that can be turned on and off, such as an extension |
 
 ## Reference
