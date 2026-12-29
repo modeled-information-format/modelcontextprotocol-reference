@@ -82,8 +82,9 @@ docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
 <!-- only: input -->
 With the feature `input`, build with `FEATURES=http,input`. The container also needs the key from the first step:
 
-1. On Linux, let the user of the image read it: `sudo chown 65532 state.key`.
-2. Before the name of the image, add `--volume "$PWD/state.key:/state.key:ro"`.
+1. Make a copy for the container: `cp state.key container.key`. On Linux, also let the user of the image read
+   it: `sudo chown 65532 container.key`.
+2. Before the name of the image, add `--volume "$PWD/container.key:/state.key:ro"`.
 3. At the end of the command, add `--state-key-file /state.key`.
 <!-- end: input -->
 

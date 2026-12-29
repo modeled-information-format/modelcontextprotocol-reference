@@ -30,7 +30,7 @@ fn is_local(host: &str) -> bool {
     let host = host.trim_matches(['[', ']']);
     host.parse::<IpAddr>().map_or_else(
         |_| host.eq_ignore_ascii_case("localhost"),
-        |ip| ip.is_loopback(),
+        |ip| ip.to_canonical().is_loopback(),
     )
 }
 
