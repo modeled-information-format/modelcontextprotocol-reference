@@ -5,6 +5,8 @@ members = [
     "crates/mcpref-core",
     "crates/mcpref-content",
     "crates/mcpref-resources",
+    "crates/mcpref-prompts",
+    "crates/mcpref-completion",
     "crates/mcpref-tools",
     "crates/mcpref-stdio",
     "crates/mcpref-example",
@@ -37,6 +39,7 @@ tokio-util = { version = "0.7.18", default-features = false }
 toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "std"] }
 tracing = { version = "0.1.45", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "0.3.24", default-features = false, features = ["registry", "std"] }
+yaml_serde = "0.10.7"
 
 [workspace.dependencies.mcpref-core]
 path = "crates/mcpref-core"
@@ -48,6 +51,14 @@ version = "0.1.0"
 
 [workspace.dependencies.mcpref-resources]
 path = "crates/mcpref-resources"
+version = "0.1.0"
+
+[workspace.dependencies.mcpref-prompts]
+path = "crates/mcpref-prompts"
+version = "0.1.0"
+
+[workspace.dependencies.mcpref-completion]
+path = "crates/mcpref-completion"
 version = "0.1.0"
 
 [workspace.dependencies.mcpref-tools]

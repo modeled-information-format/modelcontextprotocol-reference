@@ -21,6 +21,14 @@ name = "content"
 required-features = ["resources", "stdio"]
 
 [[test]]
+name = "own_content"
+required-features = ["content", "stdio"]
+
+[[test]]
+name = "prompts"
+required-features = ["completion", "stdio"]
+
+[[test]]
 name = "safety"
 required-features = ["tools"]
 
@@ -38,10 +46,12 @@ required-features = ["stdio"]
 
 # One feature for each optional crate. `crates/mcpref-server/src/features.rs` says what each one adds.
 [features]
-default = ["stdio", "tools", "resources", "example"]
+default = ["stdio", "tools", "resources", "prompts", "example"]
 stdio = ["dep:mcpref-stdio"]
 tools = ["dep:mcpref-custom", "dep:mcpref-tools"]
 resources = ["content", "dep:mcpref-resources"]
+prompts = ["content", "dep:mcpref-prompts"]
+completion = ["prompts", "dep:mcpref-completion"]
 # only: content
 # Turned on by each feature that reads files. It serves nothing by itself.
 # end: content
@@ -54,10 +64,12 @@ workspace = true
 [dependencies]
 clap.workspace = true
 jiff.workspace = true
+mcpref-completion = { workspace = true, optional = true }
 mcpref-content = { workspace = true, optional = true }
 mcpref-core.workspace = true
 mcpref-custom = { workspace = true, optional = true }
 mcpref-example = { workspace = true, optional = true }
+mcpref-prompts = { workspace = true, optional = true }
 mcpref-resources = { workspace = true, optional = true }
 mcpref-stdio = { workspace = true, optional = true }
 mcpref-tools = { workspace = true, optional = true }

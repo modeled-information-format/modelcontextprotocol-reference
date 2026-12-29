@@ -17,7 +17,7 @@ const features = Object.keys(program.features).filter((f) => f !== 'default');
 const transports = features.filter((f) => ['stdio', 'http'].includes(f));
 
 // One method that each feature answers, where it has one.
-const methods = { tools: 'tools/list', resources: 'resources/list' };
+const methods = { tools: 'tools/list', resources: 'resources/list', prompts: 'prompts/list' };
 
 function needs(names, found = new Set()) {
   for (const name of names) {

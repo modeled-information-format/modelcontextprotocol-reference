@@ -9,7 +9,7 @@ import { basename, join } from 'node:path';
 const PREFIX = 'mcpref';
 const TRANSPORTS = ['stdio', 'http'];
 // The kinds of content, each with a folder of its own in `content` and a feature of the same name.
-const KINDS = ['resources'];
+const KINDS = ['prompts', 'resources'];
 // These belong to the template and not to a project made from it.
 const TEMPLATE_ONLY = [
   'cargo-generate.toml', 'template', 'docs/specs', 'docs/adr', 'docs/how-to/create-a-project.md', '.github/social-preview.png', '.github/social-preview.svg',

@@ -5,8 +5,12 @@
 
 use crate::{Feature, Transport};
 
+#[cfg(feature = "completion")]
+mod completion;
 #[cfg(feature = "content")]
 pub mod content;
+#[cfg(feature = "prompts")]
+mod prompts;
 #[cfg(feature = "resources")]
 mod resources;
 #[cfg(feature = "stdio")]
@@ -28,11 +32,17 @@ pub(crate) const FEATURES: &[&dyn Feature] = &[
     &tools::Tools,
     #[cfg(feature = "resources")]
     &resources::Resources,
+    #[cfg(feature = "prompts")]
+    &prompts::Prompts,
+    #[cfg(feature = "completion")]
+    &completion::Completion,
 ];
 
 /// The folders that the content folder may have, one for each kind of content.
 #[cfg(feature = "content")]
 const KINDS: &[&str] = &[
+    #[cfg(feature = "prompts")]
+    "prompts",
     #[cfg(feature = "resources")]
     "resources",
 ];

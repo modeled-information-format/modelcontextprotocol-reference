@@ -1,6 +1,6 @@
 //! The files as resources.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
@@ -28,7 +28,9 @@ const FRESH_FOR_MS: u64 = 300_000;
 pub struct Resources {
     /// Each resource with its content, by URI.
     files: BTreeMap<String, (Resource, ResourceContents)>,
-    templates: Vec<ResourceTemplate>,
+    templates: Vec<(ResourceTemplate, Template)>,
+    /// The path of each file.
+    paths: Vec<String>,
 }
 
 impl Resources {
@@ -38,7 +40,6 @@ impl Resources {
         let mut refused = Vec::new();
         let notes_path = format!("{kind}/{NOTES}");
         let mut refuse = |reason: String| refused.push(Refused::new(&notes_path, reason));
-        let mut paths = Vec::new();
         let mut found = Self::default();
 
         let (notes, files): (Vec<_>, Vec<_>) =
@@ -55,14 +56,14 @@ impl Resources {
                 refuse(format!("'{}': {fault}", file.path));
                 about.mime_type = None;
             }
-            paths.push(file.path.clone());
+            found.paths.push(file.path.clone());
             found.add(file, about);
         }
         for path in notes.files.keys() {
             refuse(format!("'{path}': there is no such file"));
         }
         for (path, about) in notes.templates {
-            match template(&path, about, &paths) {
+            match template(&path, about, &found.paths) {
                 Ok(template) => found.templates.push(template),
                 Err(fault) => refuse(format!("the template '{path}': {fault}")),
             }
@@ -106,7 +107,11 @@ fn read_notes(bytes: &[u8]) -> Result<Notes, String> {
     })
 }
 
-fn template(path: &str, about: About, files: &[String]) -> Result<ResourceTemplate, &'static str> {
+fn template(
+    path: &str,
+    about: About,
+    files: &[String],
+) -> Result<(ResourceTemplate, Template), &'static str> {
     if let Some(fault) = about.fault() {
         return Err(fault);
     }
@@ -114,11 +119,11 @@ fn template(path: &str, about: About, files: &[String]) -> Result<ResourceTempla
     if !files.iter().any(|file| template.covers(file)) {
         return Err("it stands for no file");
     }
-    let mut shown = ResourceTemplate::new(template.uri, path);
+    let mut shown = ResourceTemplate::new(&template.uri, path);
     shown.title = about.title;
     shown.description = about.description;
     shown.mime_type = about.mime_type;
-    Ok(shown)
+    Ok((shown, template))
 }
 
 impl ResourceProvider for Resources {
@@ -130,11 +135,35 @@ impl ResourceProvider for Resources {
     }
 
     fn templates(&self) -> Vec<ResourceTemplate> {
-        self.templates.clone()
+        self.templates
+            .iter()
+            .map(|(shown, _)| shown.clone())
+            .collect()
     }
 
     fn owns(&self, uri: &str) -> bool {
         self.files.contains_key(uri)
+    }
+
+    /// The values that lead to a file, together with those that the client has already.
+    fn values(
+        &self,
+        template: &str,
+        name: &str,
+        given: &BTreeMap<String, String>,
+    ) -> Option<Vec<String>> {
+        let mut templates = self.templates.iter().map(|(_, template)| template);
+        let template = templates.find(|one| one.uri == template && one.has(name))?;
+        let fits = |found: &BTreeMap<&str, &str>| {
+            let mut found = found.iter().filter(|(key, _)| **key != name);
+            found.all(|(key, value)| given.get(*key).is_none_or(|given| given == value))
+        };
+        let read = self.paths.iter().filter_map(|path| template.read(path));
+        let values: BTreeSet<&str> = read
+            .filter(fits)
+            .filter_map(|found| found.get(name).copied())
+            .collect();
+        Some(values.into_iter().map(str::to_owned).collect())
     }
 
     fn read(

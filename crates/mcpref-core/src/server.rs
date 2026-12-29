@@ -17,15 +17,15 @@ use rmcp::model::{
     ListResourceTemplatesRequestMethod, ListResourceTemplatesResult, ListResourcesRequestMethod,
     ListResourcesResult, ListToolsRequestMethod, ListToolsResult, PaginatedRequestParams,
     ProtocolVersion, ReadResourceRequestMethod, ReadResourceRequestParams, ReadResourceResponse,
-    ServerCapabilities, ServerConfig,
+    Reference, ServerCapabilities, ServerConfig,
 };
 use rmcp::service::{RequestContext, RoleServer};
 use serde_json::Value;
 
 use crate::log::{Event, Outcome};
 use crate::{
-    BuildError, CallContext, ExtensionProvider, Identity, PROTOCOL_VERSION, Page, ResourceProvider,
-    ToolProvider, page,
+    BuildError, CallContext, CompletionProvider, ExtensionProvider, Identity, PROTOCOL_VERSION,
+    Page, PromptProvider, ResourceProvider, ToolProvider, page,
 };
 
 /// How many items one page of a list holds.
@@ -61,6 +61,8 @@ pub struct ServerBuilder {
     instructions: Option<String>,
     tools: Option<Arc<dyn ToolProvider>>,
     resources: Vec<Arc<dyn ResourceProvider>>,
+    prompts: Vec<Arc<dyn PromptProvider>>,
+    completion: Option<Arc<dyn CompletionProvider>>,
     extensions: Vec<Arc<dyn ExtensionProvider>>,
     error: Option<BuildError>,
 }
@@ -74,6 +76,8 @@ impl ServerBuilder {
             instructions: None,
             tools: None,
             resources: Vec::new(),
+            prompts: Vec::new(),
+            completion: None,
             extensions: Vec::new(),
             error: None,
         }
@@ -102,6 +106,22 @@ impl ServerBuilder {
         self
     }
 
+    /// Adds prompts. There can be several providers.
+    #[must_use]
+    pub fn prompts(mut self, provider: Arc<dyn PromptProvider>) -> Self {
+        self.prompts.push(provider);
+        self
+    }
+
+    /// Adds suggestions for the arguments of prompts and templates.
+    #[must_use]
+    pub fn completion(mut self, provider: Arc<dyn CompletionProvider>) -> Self {
+        if self.completion.replace(provider).is_some() {
+            self.error.get_or_insert(BuildError::CompletionTwice);
+        }
+        self
+    }
+
     /// Adds an extension.
     #[must_use]
     pub fn extension(mut self, provider: Arc<dyn ExtensionProvider>) -> Self {
@@ -115,6 +135,7 @@ impl ServerBuilder {
             return Err(error);
         }
         check_owners(&self.resources)?;
+        check_names(&self.prompts)?;
         let mut declared = BTreeMap::new();
         let mut methods = BTreeMap::new();
         for provider in self.extensions {
@@ -134,6 +155,12 @@ impl ServerBuilder {
         if !self.resources.is_empty() {
             capabilities.resources = Some(rmcp::model::ResourcesCapability::default());
         }
+        if !self.prompts.is_empty() {
+            capabilities.prompts = Some(rmcp::model::PromptsCapability::default());
+        }
+        if self.completion.is_some() {
+            capabilities.completions = Some(rmcp::model::JsonObject::new());
+        }
         if !declared.is_empty() {
             capabilities.extensions = Some(declared.into_iter().collect());
         }
@@ -147,6 +174,8 @@ impl ServerBuilder {
             config,
             tools: self.tools,
             resources: self.resources,
+            prompts: self.prompts,
+            completion: self.completion,
             methods,
             count: AtomicU64::new(0),
         })))
@@ -174,6 +203,17 @@ fn check_owners(providers: &[Arc<dyn ResourceProvider>]) -> Result<(), BuildErro
     Ok(())
 }
 
+fn check_names(providers: &[Arc<dyn PromptProvider>]) -> Result<(), BuildError> {
+    let mut seen = BTreeSet::new();
+    let prompts = providers.iter().flat_map(|one| one.prompts());
+    for name in prompts.map(|prompt| prompt.name) {
+        if !seen.insert(name.clone()) {
+            return Err(BuildError::PromptTwice { name });
+        }
+    }
+    Ok(())
+}
+
 type Methods = BTreeMap<&'static str, Arc<dyn ExtensionProvider>>;
 
 /// Gives each of an extension's methods to it, unless the method already has an owner.
@@ -196,6 +236,8 @@ struct Parts {
     config: ServerConfig,
     tools: Option<Arc<dyn ToolProvider>>,
     resources: Vec<Arc<dyn ResourceProvider>>,
+    prompts: Vec<Arc<dyn PromptProvider>>,
+    completion: Option<Arc<dyn CompletionProvider>>,
     methods: Methods,
     count: AtomicU64,
 }
@@ -241,6 +283,32 @@ impl Server {
             Err(ErrorData::method_not_found::<M>())
         })
         .await
+    }
+}
+
+impl Parts {
+    /// The values that the providers offer for an argument, or a name in a template.
+    fn values(&self, request: &CompleteRequestParams) -> Option<Vec<String>> {
+        let name = &request.argument.name;
+        let given = request
+            .context
+            .iter()
+            .filter_map(|one| one.arguments.as_ref());
+        let given: BTreeMap<String, String> = given
+            .flatten()
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        match &request.r#ref {
+            Reference::Prompt(prompt) => {
+                let mut all = self.prompts.iter();
+                all.find_map(|one| one.values(&prompt.name, name, &given))
+            },
+            Reference::Resource(template) => {
+                let mut all = self.resources.iter();
+                all.find_map(|one| one.values(&template.uri, name, &given))
+            },
+            _ => None,
+        }
     }
 }
 
@@ -354,26 +422,65 @@ impl ServerHandler for Server {
 
     async fn complete(
         &self,
-        _request: CompleteRequestParams,
+        request: CompleteRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CompleteResult, ErrorData> {
-        self.missing::<CompleteRequestMethod, _>(context).await
+        let Some(provider) = &self.0.completion else {
+            return self.missing::<CompleteRequestMethod, _>(context).await;
+        };
+        self.answer(CompleteRequestMethod::VALUE, context, |call| async move {
+            let values = self.0.values(&request).ok_or_else(|| {
+                ErrorData::invalid_params("no such prompt, template, or argument", None)
+            })?;
+            let info = provider.complete(&request.argument.value, values, &call)?;
+            Ok(CompleteResult::new(info))
+        })
+        .await
     }
 
     async fn get_prompt(
         &self,
-        _request: GetPromptRequestParams,
+        request: GetPromptRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<GetPromptResponse, ErrorData> {
-        self.missing::<GetPromptRequestMethod, _>(context).await
+        let providers = &self.0.prompts;
+        if providers.is_empty() {
+            return self.missing::<GetPromptRequestMethod, _>(context).await;
+        }
+        self.answer(GetPromptRequestMethod::VALUE, context, |call| async {
+            let lists = |one: &&Arc<dyn PromptProvider>| {
+                one.prompts()
+                    .iter()
+                    .any(|prompt| prompt.name == request.name)
+            };
+            match providers.iter().find(lists) {
+                Some(provider) => provider.get(request, call).await,
+                None => Err(ErrorData::invalid_params("unknown prompt", None)),
+            }
+        })
+        .await
     }
 
     async fn list_prompts(
         &self,
-        _request: Option<PaginatedRequestParams>,
+        request: Option<PaginatedRequestParams>,
         context: RequestContext<RoleServer>,
     ) -> Result<ListPromptsResult, ErrorData> {
-        self.missing::<ListPromptsRequestMethod, _>(context).await
+        let providers = &self.0.prompts;
+        if providers.is_empty() {
+            return self.missing::<ListPromptsRequestMethod, _>(context).await;
+        }
+        self.answer(ListPromptsRequestMethod::VALUE, context, |_| async {
+            let mut all: Vec<_> = providers.iter().flat_map(|one| one.prompts()).collect();
+            all.sort_by(|a, b| a.name.cmp(&b.name));
+            let page = requested(all, request)?;
+            let mut result = ListPromptsResult::with_all_items(page.items);
+            result.next_cursor = page.next;
+            Ok(result
+                .with_ttl_ms(FRESH_FOR_MS)
+                .with_cache_scope(CacheScope::Private))
+        })
+        .await
     }
 
     async fn list_resources(

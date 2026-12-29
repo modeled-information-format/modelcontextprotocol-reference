@@ -23,4 +23,6 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
   refuses.
 - Resources: each file in the folder that `--content` names, with titles, types, and templates from an
   optional `resources.toml`. The server stops when a file cannot be served, and names every one.
+- Prompts: each Markdown file in the content folder, with its arguments in a header. Completion suggests values
+  for them and for the names in resource templates, and is off by default.
 - A sample content image that holds only files, and a guide to mount it in Docker and Kubernetes.
