@@ -1,0 +1,309 @@
+# Design: MCP reference server template
+
+The requirements are in `requirements.md`. Numbers in parentheses refer to them.
+
+## Approach
+
+The template builds on `rmcp`, the official Rust SDK, and never repeats what it does. `rmcp`
+supplies the protocol types, both transports, and server support for Tasks and Skills. This
+project adds the structure around it, mounted content, authorization, and the extensions for
+which we found no server support in `rmcp`: Events and Server Cards. Apps needs only a small
+crate, because it uses ordinary tools and resources.
+
+## Crates
+
+`mcpref` is a placeholder prefix. Generation replaces it with the project's name.
+
+| Crate | Cargo feature | Needs | Holds | Phase |
+|---|---|---|---|---|
+| `mcpref-core` | always on | | Provider traits, server builder, request dispatch, errors, tool result limits, pagination, caching hints, progress, cancellation, log events, audit log | 1 |
+| `mcpref-server` | the program | | Command line, settings, start-up | 1 |
+| `mcpref-tools` | `tools` | | Tool registry, argument checks, structured output | 1 |
+| `mcpref-stdio` | `stdio` | | Standard input/output | 1 |
+| `mcpref-custom` | `tools` | | The project's own tools, built on `mcpref-tools`. Kept whenever `tools` is chosen, even without the samples, and empty in the template | 1 |
+| `mcpref-testkit` | tests only | | The safety tests that every tool goes through | 1 |
+| `mcpref-example` | `example` | `tools` | The samples | 1 |
+| `mcpref-content` | through others | | Safe reading of a mounted folder | 2 |
+| `mcpref-resources` | `resources` | | Resources and templates | 2 |
+| `mcpref-prompts` | `prompts` | | Prompts from files or code | 2 |
+| `mcpref-completion` | `completion` | `prompts` | Completion for prompt arguments and templates | 2 |
+| `mcpref-input` | `input` | `tools` | Multi round-trip requests, elicitation, signed `requestState` | 2 |
+| `mcpref-subscriptions` | `subscriptions` | `resources` | `subscriptions/listen` | 2 |
+| `mcpref-http` | `http` | | Streamable HTTP, `Origin` and `Host` checks, health checks | 3 |
+| `mcpref-telemetry` | `telemetry` | | OpenTelemetry export and the metrics endpoint | 3 |
+| `mcpref-auth` | `auth` | `http` | Protected Resource Metadata, token and scope checks, and the two authorization extensions | 3 |
+| `mcpref-skills` | `skills` | `resources` | The Skills extension | 4 |
+| `mcpref-tasks` | `tasks` | `tools` | The Tasks extension | 4 |
+| `mcpref-apps` | `apps` | `tools`, `resources` | The Apps extension: `ui://` resources and tool links | 4 |
+| `mcpref-server-card` | `server-card` | `http` | The card and the AI Catalog | 5 |
+| `mcpref-events` | `events` | | Poll and push delivery | 5 |
+| `mcpref-events-webhook` | `events-webhook` | `events`, `http`, `auth` | Webhook delivery | 5 |
+| `mcpref-conformance` | not shipped | | The server that the conformance suite tests | 3 |
+
+Default features: `stdio`, `tools`, `resources`, `prompts`, and `example`. No extension is on by default,
+because the specification asks developers to choose each one.
+
+## How crates join
+
+The "Needs" column lists the features that a feature turns on. Apart from those, a feature crate
+depends only on `mcpref-core` and, where it reads files, on `mcpref-content`. (2.3, 2.4)
+
+Skills and Apps serve their files as resources, so the `resources` capability is advertised whenever
+one of them is on. A program built with no transport stops at start-up and says so.
+
+`mcpref-core` defines one small trait for each group of methods, such as `ToolProvider`,
+`PromptProvider`, and `ResourceProvider`. The server builder has a slot for each. Several
+resource providers can be added, because Skills and Apps also serve resources; each states the
+URIs it owns, and two that claim the same URI stop the server at start-up.
+
+One type implements `rmcp`'s `ServerHandler` and passes each request to its slot. An empty slot
+means no capability and a `-32601` answer. (2.2)
+
+Extensions that `rmcp` does not know use an `ExtensionProvider` trait: an identifier, its
+settings, and a handler for its methods. `rmcp` passes unknown methods through
+`on_custom_request`, which is where they arrive.
+
+Only `mcpref-server` uses `#[cfg(feature)]`, in one file. That file is the list of what is on.
+
+## Adding your own features
+
+The core does the safety work, so that the author of a tool writes only what the tool does.
+
+| The author writes | The server supplies |
+|---|---|
+| One Rust type for the input | The JSON Schema, and refusal of unknown or invalid arguments (3.9, 10.3) |
+| A description, and `ReadOnly` or `Writes` | The four annotations, and a build error if either is missing. A tool that writes is marked destructive, and not repeatable, and every tool is marked open to the outside, unless its author says otherwise (10.4) |
+| A lifetime, for a tool that can return a task | A build error if it is missing, and the end of the task on time (6.11) |
+| The audit target, for a tool that writes | The audit records, and a switch that starts off (9.3, 10.5) |
+| A sample input for a read-only tool, or a stand-in for what a writing tool changes | The safety tests (10.7) |
+| The work itself, returning a result or an error | The time limit, size limit, logs, traces, and error format (3.10, 10.6) |
+
+- A project's own tools live in `mcpref-custom`, one file each, with one line each in its list. (10.1)
+- A tool gets only what it declares: its input, the caller, a cancellation signal, and the settings
+  it asks for. It never gets the caller's token.
+- A tool that can return a lot has a `cursor` in its own input type, because MCP has none for tool
+  results. The core supplies a helper for it. (3.11)
+- The release build uses `panic = "unwind"`, because with `abort` one faulty tool would stop the server
+  for everyone. (10.6)
+- `mcpref-testkit` reads the registry itself, so that it also tests tools that are switched off. (10.7)
+- A new feature crate implements a provider trait. It is added to `Cargo.toml` and to the one file in
+  `mcpref-server` that lists the features. (10.8)
+
+## Older clients
+
+`rmcp` accepts older versions by default, so the server lists only 2026-07-28 as supported. Over
+HTTP it also turns off the older session mode, and turns on `stateless_protocol_metadata_required`.
+Without that option, `rmcp` treats a request with no version as an older one instead of refusing it. (3.2, 3.3)
+
+## Mounted content
+
+The platform mounts an OCI image as a read-only folder. The server reads a folder and does not
+need to know where it came from, so local development uses plain folders. (5.1, 5.2)
+
+```text
+/content
+├── skills/<name>/SKILL.md      and its supporting files
+├── prompts/<name>.md           front matter: name, title, description, arguments
+└── resources/...               any files, with an optional resources.toml for titles and types
+```
+
+- Use an OCI **image** built `FROM scratch`, not a generic artifact, because an image keeps its
+  folder structure on the platforms we checked.
+- Skills use `rmcp`'s `SkillCatalog`, which skips a bad skill and gives the reason only as a log
+  warning. So `mcpref-skills` first checks each skill itself and names the file and the reason. It
+  then compares the folders with what the catalog loaded, and stops on any difference left. (5.4)
+- A prompt is Markdown with `{{argument}}` placeholders. Values are inserted once and never read
+  again as a template, so a value cannot add a placeholder.
+- Content is read once, at start-up. To change it, replace the container.
+- A provider written in code can report that its list or a resource changed, and
+  `subscriptions/listen` passes that on. `mcpref-conformance` uses this for the suite's two tests of
+  list changes. (3.5)
+
+**Tasks are not mounted.** A task is the state of running work, not content: it is created by a
+request, changes, and expires. A mounted, read-only file cannot be one. Long instructions for a
+workflow belong in a skill, and the tool that does the work can return a task.
+
+## State
+
+| State | Where |
+|---|---|
+| `requestState` | With the client, signed with a key but not encrypted, so it holds no secrets. When `input` is on, an HTTP server refuses to start without a long enough key in its settings, so that several copies can share it. Over standard input/output it makes one for each run |
+| Tasks | In memory, through `rmcp`'s `TaskManager`. A restart loses them |
+| Webhook subscriptions | In memory, with a time limit. The server never grants one without expiry |
+
+In-memory state suits one copy of the server. Each store sits behind a trait, so that a project
+can supply a durable one. Until it does, the documentation says to run one copy when Tasks or
+webhooks are on. (3.4, 6.3)
+
+## Security
+
+- The program refuses to listen beyond this computer without authorization. (4.5)
+- A proxy in front of the server supplies HTTPS. The operator has to say so in the settings, so that
+  tokens do not cross a network in clear text by accident. A separate option accepts plain HTTP, for
+  example in a local container with no proxy. (4.9)
+- `rmcp` does not check `Origin` when no origins are set, so `mcpref-http` always turns the check on. (4.4)
+- Tokens are checked for signature, issuer, audience, expiry, and scope. They are never passed on. (4.6)
+- `rmcp`'s `TaskManager` finds a task by its ID alone, so `mcpref-tasks` keeps the caller with each task
+  and checks it on every task method. Another caller gets the same answer as for an unknown ID. (6.3)
+- A webhook address is checked again at each delivery, and the server connects to the address that it
+  checked. Redirects are not followed. (6.5)
+- The server sends a new webhook address a signed, single-use challenge. The address confirms by
+  sending the plain value back, unless an operator has listed it as trusted. (6.7)
+- An event provider has to say who may see an event. There is no default. (6.9)
+
+## Authorization extensions
+
+Both are in `mcpref-auth`. They change how a client gets a token, not how this server checks it. (4.8)
+
+| Extension | Who does the work | What this server does |
+|---|---|---|
+| [OAuth Client Credentials](https://modelcontextprotocol.io/extensions/auth/oauth-client-credentials) | A program with no user present gets its token from the authorization server | Checks the token as usual, and treats the program as the caller (4.11) |
+| [Enterprise-Managed Authorization](https://modelcontextprotocol.io/extensions/auth/enterprise-managed-authorization) | The company's identity provider gives the client a grant, called an ID-JAG. The authorization server accepts it and issues the token | Checks the token as usual. The operator chooses an authorization server that accepts ID-JAGs |
+
+Each has a setting that lists it in `server/discover`. It is a setting and not a Cargo feature, because
+only the operator knows what the authorization server supports. (4.10) Turning it off hides the extension
+but does not block its tokens: the authorization server decides which tokens to issue.
+
+## Logs and telemetry
+
+The server emits signals. Whoever runs the platform decides who hears about them.
+
+- **Logs** use `tracing`. Each event has a name and typed fields from a fixed list. There is no
+  free-text field, because that is where private text leaks. Events from libraries, and Rust's own
+  panic message, are kept out. (9.1, 9.2)
+- **The audit log** is separate from the ordinary log and does not depend on its level. The operator
+  has to choose where it goes, because a client or target can identify a person. (9.3, 9.4)
+- **Health checks** skip the `Host` check, because Kubernetes calls them by the pod's IP address. (9.5)
+- **Telemetry** is not in the default build, because OpenTelemetry brings many dependencies. Export and
+  the metrics endpoint have separate switches, both off. No label holds a user, tenant, or document.
+  (9.6, 9.8)
+- `rmcp` reads `traceparent` and `tracestate` from a request's `_meta`. They come from the client, so
+  they only link traces. (9.7)
+- If a log or telemetry signal fails while the server runs, the server drops it and keeps serving. The
+  audit log is the exception. (9.3)
+
+## Server card
+
+The card's schema is stricter than `server/discover`. Its `name` is `<namespace>/<project name>`, such
+as `com.example/weather`, and its description is required and has at most 100 characters. Both use the
+same name and description, so that they always agree. The server cannot know its public address, so
+that is a setting. The card and the AI Catalog are public: they need no token and skip the `Origin`
+check. (4.4, 6.6)
+
+## Known gaps in the conformance suite
+
+Of the 37 server scenarios required for 2026-07-28, four pass only if the server requests Sampling
+or Roots. The owner left those features out, so these four fail by design:
+
+| Scenario | Needs |
+|---|---|
+| `input-required-result-basic-sampling` | Sampling |
+| `input-required-result-basic-list-roots` | Roots |
+| `input-required-result-multiple-input-requests` | Both |
+| `input-required-result-capability-check` | Sampling: the test client declares nothing else |
+
+The last one checks that the server never asks for input the client did not declare. A test of our
+own covers that rule with elicitation. (3.6)
+
+`server-stateless` also needs two special tools: one that asks for Sampling and is refused with
+`-32021`, and `test_logging_tool`, which has to send no log message. Only `mcpref-conformance` has them.
+Neither uses Sampling or Logging, so D3 still holds.
+
+The project therefore says "2026-07-28, without the deprecated features", never "fully
+conformant". The suite has no Events or Server Cards scenarios, so this project tests those itself.
+
+**Task status notifications are a gap too.** `rmcp` drops `taskIds` from a subscription request and
+refuses to send `notifications/tasks`, so clients ask for the status with `tasks/get` instead.
+For the same reason, the server cannot refuse such a request with `-32021`, as the Tasks specification
+requires.
+Phase 4 starts by checking the newest `rmcp`. If it still cannot send them, the owner decides whether
+to add that to `rmcp` or to leave the gap.
+
+## Template
+
+`cargo-generate` normally fills in `{{ placeholders }}`, but those would stop the template itself from
+compiling, and would damage prompts and workflows that use the same marks. So `cargo-generate.toml`
+excludes every file from filling in, and a hook script does the work instead: it checks the answers,
+renames the crates, writes the description and namespace, and removes what was not chosen. The template
+stays a normal project that `just check` can test. (1.1 to 1.4)
+
+A generated project does not get `mcpref-conformance`. That suite tests the template, and needs features
+that a small project does not have.
+
+`cargo-generate` cannot bring later fixes into a project it created. The README says so.
+
+## Testing
+
+- Unit tests in each crate; behavior tests against the real program over both transports.
+- The official conformance suite, at a pinned version, in the template's own `just check`. It needs
+  Node.
+- `just features` builds and tests no features, each alone, and all.
+- `just template` generates three projects (smallest, default, everything), each with a hyphen in its
+  name, and runs each one's own checks.
+- `just container` builds the `scratch` image and runs it with content mounted, with a read-only
+  file system and a non-root user.
+
+`just check` runs the first two on each part of a stack; conformance joins it in Phase 3, because
+the suite needs HTTP. `just gate` runs all of them at the end
+of a phase, because the last three are slow.
+
+## Settled when built
+
+This plan states rules, not step-by-step behavior. The pull request that builds each part below decides
+how it works, records that in its own documentation, and proves the rule with the tests named here.
+
+| Part | Task | The tests have to show |
+|---|---|---|
+| Panics, time limits, and cancellation | 1.3 | A call that panics, takes too long, or is cancelled stops, or keeps its place in the limit until it ends. Other calls go on. No private text is logged (9.2, 10.6) |
+| Audit records | 1.3, 4.2 | Each first record gets a second one after success, failure, panic, time limit, cancellation, and an expired task. A failed first record refuses the call, and a failed second one refuses further writes until the log works (9.3) |
+| Lifetime of a task | 4.2 | A task runs past the call's time limit and past `rmcp`'s default of five minutes, and ends at its own lifetime with no further request, because `rmcp` stops an overdue task only when another task request arrives (6.11). Too many tasks are refused (10.9) |
+| Pages of a tool result | 1.3 | The pages join to the whole, and changed data gives an error (3.11) |
+| Safety tests | 1.3 | They fail for a bad tool, count every registered tool, and never make a real change (10.7) |
+| Template answers | 1.6 | Hyphens, quotes, backslashes, and too long a name or description are handled or refused (1.3) |
+| `requestState` key | 2.4 | Without a long enough key, an HTTP server with `input` refuses to start; standard input/output needs none (3.7) |
+| Missing version or `_meta` | 1.3, 3.1 | Each transport refuses the request, with the code that the specification gives (3.2, 3.3) |
+| Server card start-up | 5.1 | A missing public address stops an HTTP server, and has no effect on standard input/output (6.6) |
+| Access to events | 5.2, 5.3 | Every poll, stream, and webhook is checked at the start and again while it lasts (6.9) |
+
+## Work without GitHub Actions
+
+Actions is turned off in the repository's settings. The workflow files are kept correct with
+`actionlint` and the pin check. After `just check` passes on a commit, its result is posted to
+that commit as the status `local/just-check`, because the merge tool refuses a part with no check
+result. The status says that it came from a local run.
+
+## Risks
+
+| Risk | What we do |
+|---|---|
+| Beta extensions change | One crate each, with the specification's commit recorded beside its tests |
+| `rmcp` changes often | Exact version pinned; only `mcpref-core` and the transport crates touch its service types |
+| Push delivery may not fit `rmcp`'s HTTP stream | Phase 5 starts with that one test. If it fails, stop and ask the owner |
+| A cryptography library may not build for `scratch` | Phase 1 builds the container; Phase 3 repeats it before other authorization work, with one outgoing HTTPS call to a test server whose root certificate is added through the setting (7.3) |
+| Many clients do not support 2026-07-28 yet | Accepted by the owner's choice. The README states it first |
+
+## Decision log
+
+| # | Decision | Basis |
+|---|---|---|
+| D1 | Rust, built on `rmcp` | Owner, 2026-12-28 |
+| D2 | Core specification plus every Stable and Beta official extension | Owner, 2026-12-28 |
+| D3 | No Roots, Sampling, Logging, or older protocol versions | Owner, 2026-12-28 |
+| D4 | `cargo-generate` | Owner, 2026-12-28 |
+| D5 | Private repository. `just check` runs locally; workflows are written but do not run until the project is ready to be public | Owner, 2026-12-28 |
+| D6 | Stacked pull requests; `health-review` before each phase release | Owner, 2026-12-28 |
+| D7 | Skills and prompts are mounted from OCI | Owner, 2026-12-28 |
+| D8 | Resources are mounted too; tasks are not | Derived; the owner said "perhaps" for tasks |
+| D9 | Features are chosen when building, not while running | Derived from 2.3 |
+| D10 | The platform mounts content; the server never downloads it | Derived from D7: no registry code or credentials in the server |
+| D11 | The server stops when content is bad | Derived from 5.4 |
+| D12 | The local result is posted as a commit status | Derived from D5 and the merge tool's rule |
+| D13 | MIT license | Derived from the owner's standards |
+| D14 | JSON logs, an audit log, health checks, and optional telemetry that is off by default | Owner, 2026-12-28 |
+| D15 | A call that writes is refused when its first audit record cannot be written | Derived from 9.3 |
+| D16 | The result must allow safe, rapid extension and implementation | Owner, 2026-12-28 |
+| D17 | The release build unwinds on a panic, unlike the owner's usual `abort` | Derived from 10.6 |
+| D18 | A tool's author designs its pages; the server refuses a read-only tool's result that is too long, unless the tool asked for input, and never cuts one | Derived from 3.10 |
+| D19 | The plan holds rules; the pull request that builds a part settles its detailed behavior, with tests | Owner, 2026-12-28 |
+| D20 | A proxy supplies HTTPS, not the server | Derived: platforms usually do this already, and the server then has no certificate or private key of its own to manage |
+| D21 | The two authorization extensions share `mcpref-auth`, each with a setting | Derived from 4.8: the server's token checks are the same, and separate crates would be nearly empty |
