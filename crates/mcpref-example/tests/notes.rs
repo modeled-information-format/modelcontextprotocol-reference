@@ -19,7 +19,7 @@ mod notes {
         }
     }
 
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn every_tool_is_safe() {
         let mut registry = mcpref_tools::Registry::new();
         mcpref_example::register(&mut registry);
@@ -48,8 +48,8 @@ mod notes {
         mcpref_example::register(&mut registry);
         let audit = AuditLog::new(NoRecords, Timestamp::now);
         let tools = registry.offer(Limits::default(), Some(audit)).unwrap();
-        // In JSON, each quote takes two characters, and the text has two more around it.
-        let longest = json!({"text": "\"".repeat(499)});
+        // In JSON, each quote takes two characters.
+        let longest = json!({"text": "\"".repeat(500)});
         for _ in 0..40 {
             let saved = call(&tools, "mcpref_save_note", longest.clone()).await;
             assert_ne!(saved.is_error, Some(true), "{saved:?}");
@@ -61,8 +61,9 @@ mod notes {
             assert_eq!(page["notes"].as_array().map(Vec::len), Some(count));
             arguments = json!({"cursor": page["next"]});
         }
-        let too_long = json!({"text": "\"".repeat(500)});
-        let refused = call(&tools, "mcpref_save_note", too_long).await;
-        assert_eq!(refused.is_error, Some(true));
+        for (text, refused) in [("a".repeat(1_000), false), ("a".repeat(1_001), true)] {
+            let saved = call(&tools, "mcpref_save_note", json!({"text": text})).await;
+            assert_eq!(saved.is_error == Some(true), refused);
+        }
     }
 }

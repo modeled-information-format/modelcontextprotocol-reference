@@ -101,7 +101,8 @@ struct SaveNote(Notes);
 
 #[derive(Serialize, Deserialize, JsonSchema)]
 struct SaveInput {
-    /// The text of the note, up to 1,000 characters. A quote or a line break counts as two.
+    /// The text of the note, up to 1,000 characters. A quote, a backslash, or a line break
+    /// counts as two, and any other control character as six.
     text: String,
 }
 
@@ -131,7 +132,9 @@ impl WriteTool for SaveNote {
         if input.text.trim().is_empty() {
             return Err(ToolError::new("the note is empty; give it some text"));
         }
-        let length = Value::from(input.text.as_str()).to_string().chars().count();
+        let json = Value::from(input.text.as_str()).to_string();
+        // Without the quotes around the text, which the client does not count.
+        let length = json.chars().count().saturating_sub(2);
         if length > LONGEST_NOTE {
             return Err(ToolError::new(format!(
                 "the note takes {length} characters where the limit is {LONGEST_NOTE}; split it"
