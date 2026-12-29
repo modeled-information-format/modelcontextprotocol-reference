@@ -20,6 +20,7 @@ crate, because it uses ordinary tools and resources.
 | `mcpref-server` | the program | | Command line, settings, start-up | 1 |
 | `mcpref-tools` | `tools` | | Tool registry, argument checks, structured output | 1 |
 | `mcpref-stdio` | `stdio` | | Standard input/output | 1 |
+| `mcpref-custom` | `tools` | | The project's own tools. Always kept, and empty in the template | 1 |
 | `mcpref-testkit` | tests only | | The safety tests that every tool goes through | 1 |
 | `mcpref-example` | `example` | `tools` | The samples | 1 |
 | `mcpref-content` | through others | | Safe reading of a mounted folder | 2 |
@@ -76,6 +77,7 @@ The core does the safety work, so that the author of a tool writes only what the
 | A sample input for a read-only tool, or a stand-in for what a writing tool changes | The safety tests (10.7) |
 | The work itself, returning a result or an error | The time limit, size limit, logs, traces, and error format (3.10, 10.6) |
 
+- A project's own tools live in `mcpref-custom`, one file each, with one line each in its list. (10.1)
 - A tool gets only what it declares: its input, the caller, a cancellation signal, and the settings
   it asks for. It never gets the caller's token.
 - A tool that can return a lot has a `cursor` in its own input type, because MCP has none for tool
