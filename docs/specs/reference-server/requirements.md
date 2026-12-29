@@ -101,6 +101,10 @@ that I can sign, approve, and roll back each one.*
 - 6.5 IF a webhook address is not `https`, or leads to a private or local network, THEN THE server
   SHALL refuse it, both when subscribing and on each delivery.
 - 6.6 THE server card SHALL be built from the same values as `server/discover`.
+- 6.7 THE server SHALL NOT deliver events to a webhook address until that address has confirmed that
+  it wants them.
+- 6.8 THE server SHALL sign each webhook delivery, and SHALL refuse a signing secret that does not
+  meet the Events specification.
 
 ## 7. Container
 

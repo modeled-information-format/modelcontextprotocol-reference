@@ -118,6 +118,10 @@ webhooks are on. (3.4, 6.3)
   it. They need tests and documentation here, not crates. (4.8)
 - A webhook address is resolved, checked, and then connected to at that same address, so that it
   cannot change in between. Redirects are not followed. (6.5)
+- Before the first delivery, the server sends the address a signed, single-use challenge, which it has
+  to return. Without this, a caller could flood someone else's address. An operator can also list
+  trusted addresses, which skip the challenge. The result is kept for each caller and address. (6.7)
+- Each delivery is signed as the Events specification describes, and signed again on each retry. (6.8)
 - Tools are read-only by default. The sample that writes sits behind a switch that starts off.
 
 ## Logs and telemetry

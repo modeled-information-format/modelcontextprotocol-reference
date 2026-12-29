@@ -56,7 +56,7 @@ stops the server with the file named.
 
 - [ ] 5.1 `mcpref-server-card`, checked against the published schema (6.1, 6.6)
 - [ ] 5.2 `mcpref-events`: the push test first, then poll and push (6.4)
-- [ ] 5.3 `mcpref-events-webhook` (6.3 to 6.5)
+- [ ] 5.3 `mcpref-events-webhook` (6.3 to 6.5, 6.7, 6.8)
 
 **Gate:** each "MUST" for a server in the Events specification has a passing test.
 
