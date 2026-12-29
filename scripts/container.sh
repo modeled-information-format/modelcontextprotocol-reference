@@ -69,7 +69,8 @@ fi
 # An issuer on this computer, with a certificate that no public authority signed.
 public=https://mcp.example.com/mcp
 issuer=""
-if docker run --rm --platform linux/arm64 --network none "$image:arm64" http --help 2>/dev/null | grep -q -- --ca-file; then
+docker run --rm --platform linux/arm64 --network none "$image:arm64" http --help >"$work/http" 2>/dev/null || true
+if grep -q -- --issuer "$work/http"; then
     host=host.docker.internal
     # Docker Desktop reaches the address of this computer itself, and Docker on Linux that of its own network.
     address=127.0.0.1
