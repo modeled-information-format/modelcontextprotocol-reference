@@ -24,6 +24,7 @@ You need `cargo-generate` 0.26 or later, Node 22 or later, and the tools that
 
 3. Agree to the command `node template/setup.mjs`. It renames the crates and removes what you did not
    choose. Read it first if you like: it is in the template's `template` folder.
+   `cargo-generate` then lists every file as `Skipped`. That is expected: the script has already changed them.
 4. Check the project:
 
    ```bash
