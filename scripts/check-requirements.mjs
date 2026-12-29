@@ -1,6 +1,6 @@
 // Checks that every requirement has a task, that every cited requirement exists, and that every test that
-// `extension-rules.md` names exists.
-import { readdirSync, readFileSync } from 'node:fs';
+// `extension-rules.md` names exists. Each rule there needs such a test, or a reason why it has none.
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 const d = 'docs/specs/reference-server/';
 const read = (f) => readFileSync(d + f, 'utf8');
 const defined = new Set([...read('requirements.md').matchAll(/^- (\d+\.\d+) /gm)].map((m) => m[1]));
@@ -25,7 +25,8 @@ for (const row of read('extension-rules.md').split('\n').filter((line) => /^\| (
   const spans = [...why.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
   const isTest = (span) => /^[\w-]+: \w+$/.test(span);
   for (const span of spans) if (!isTest(span) && (/(?<!:):(?!:)/.test(span) || /[a-z]+[_-][a-z]+[_-][a-z]+/.test(span))) problems.push(`extension-rules.md: '${span}' is not written as 'crate: test'`);
-  if (!spans.some(isTest) && !/^(Does|Do) not apply|^`scripts\//.test(why)) problems.push(`extension-rules.md: this rule has no test and no reason: ${row}`);
+  for (const span of spans) if (span.startsWith('scripts/') && !existsSync(span)) problems.push(`extension-rules.md names ${span}, which does not exist`);
+  if (!spans.some(isTest) && !/^(Does|Do) not apply|^`scripts\//.test(why)) problems.push(`extension-rules.md: this rule names no test, and gives no reason that starts with "Does not apply" or a file in scripts/: ${row}`);
 }
 if (named.length === 0) problems.push('extension-rules.md names no test');
 for (const [, crate, test] of named) {

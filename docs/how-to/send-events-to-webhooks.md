@@ -67,5 +67,9 @@ The server still checks where the address leads.
 - **If a caller loses access**, the server sends nothing more, except one message that the subscription is over. It asks
   `access` before each delivery. If the answer takes longer than 5 seconds, that attempt sends nothing, and the
   client sees `timeout` in `lastError`.
+- **If the code of the event panics**, its subscriptions end with the same kind of message, and the error in it is
+  `-32603`. The log has `webhook_ended` with `panicked`.
+- **One caller cannot hold up the others.** It has at most 8 deliveries and 4 first checks on their way at once, and
+  the rest of its own wait.
 - There can be 1,000 subscriptions, and one caller can have a tenth of them. `--max-webhooks` changes that.
 - To trust the certificate authority of a company, use `--ca-file`.

@@ -12,8 +12,25 @@ use crate::line::Line;
 use crate::pace::Pace;
 use crate::webhooks::Limits;
 
-/// How much one caller may have on its way at once.
-const EACH_AT_ONCE: usize = 8;
+/// What a request is for. Each caller has places for both, so that slow deliveries do not hold up a new
+/// subscription.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Errand {
+    /// Brings a message to a subscription.
+    Deliver,
+    /// Checks or asks a new address.
+    Ask,
+}
+
+impl Errand {
+    /// How many of these one caller may have on their way at once.
+    pub const fn most(self) -> usize {
+        match self {
+            Self::Deliver => 8,
+            Self::Ask => 4,
+        }
+    }
+}
 
 /// How many new addresses may be asked in a minute: by one caller, by one caller on one host, and on one host.
 const ASKS_OF_CALLER: usize = 30;
@@ -24,7 +41,7 @@ const ASKS_ON_HOST: usize = 60;
 struct Kept {
     lines: BTreeMap<String, Arc<Line>>,
     /// The places of each caller. They stay as long as a subscription or a request holds them.
-    places: BTreeMap<String, Weak<Semaphore>>,
+    places: BTreeMap<(String, Errand), Weak<Semaphore>>,
     asks: Pace,
 }
 
@@ -50,13 +67,13 @@ impl Kept {
         Ok(())
     }
 
-    fn places(&mut self, owner: &str) -> Arc<Semaphore> {
+    fn places(&mut self, owner: &str, errand: Errand) -> Arc<Semaphore> {
         self.places.retain(|_, places| places.strong_count() > 0);
-        let known = self.places.get(owner).and_then(Weak::upgrade);
+        let key = (owner.to_owned(), errand);
+        let known = self.places.get(&key).and_then(Weak::upgrade);
         known.unwrap_or_else(|| {
-            let places = Arc::new(Semaphore::new(EACH_AT_ONCE));
-            self.places
-                .insert(owner.to_owned(), Arc::downgrade(&places));
+            let places = Arc::new(Semaphore::new(errand.most()));
+            self.places.insert(key, Arc::downgrade(&places));
             places
         })
     }
@@ -118,8 +135,8 @@ impl Store {
     }
 
     /// How much this caller may have on its way at once, for all of its subscriptions together.
-    pub fn places(&self, owner: &str) -> Arc<Semaphore> {
-        self.kept().places(owner)
+    pub fn places(&self, owner: &str, errand: Errand) -> Arc<Semaphore> {
+        self.kept().places(owner, errand)
     }
 
     pub fn add(&self, line: Line) -> Result<Arc<Line>, ErrorData> {

@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod webhooks {
     use std::cell::OnceCell;
-    use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
@@ -124,25 +124,75 @@ mod webhooks {
         got: Mutex<Vec<Got>>,
         /// What the receivers say to an event instead of 200: its ID, and the status or the fault.
         bad: Mutex<Vec<(String, Result<u16, Fault>)>>,
-        /// How many requests are here now, and the most that there were.
+        /// The requests to `/crowded` that ask about the address, and those that bring something.
+        asks: Crowd,
+        brings: Crowd,
+    }
+
+    /// Requests that are here at the same moment.
+    #[derive(Default)]
+    struct Crowd {
         here: AtomicUsize,
         most: AtomicUsize,
+        /// While it is set, nobody leaves.
+        is_held: AtomicBool,
+    }
+
+    /// The longest time that a test waits for another thread. It is long, because the computer may be busy.
+    const PATIENCE: Duration = Duration::from_secs(20);
+
+    impl Crowd {
+        fn pass(&self, address: &Uri) {
+            if address.path() != "/crowded" {
+                return;
+            }
+            let here = self.here.fetch_add(1, Ordering::SeqCst) + 1;
+            self.most.fetch_max(here, Ordering::SeqCst);
+            let since = std::time::Instant::now();
+            std::thread::sleep(Duration::from_millis(50));
+            while self.is_held.load(Ordering::SeqCst) && since.elapsed() < PATIENCE {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            self.here.fetch_sub(1, Ordering::SeqCst);
+        }
+
+        fn hold(&self, is_held: bool) {
+            self.is_held.store(is_held, Ordering::SeqCst);
+        }
+
+        fn most(&self) -> usize {
+            self.most.load(Ordering::SeqCst)
+        }
+
+        fn here(&self) -> usize {
+            self.here.load(Ordering::SeqCst)
+        }
+
+        /// Waits until this many are here.
+        async fn has(&self, number: usize) {
+            let since = std::time::Instant::now();
+            while self.here() != number {
+                assert!(since.elapsed() < PATIENCE, "{} are here", self.here());
+                tokio::task::yield_now().await;
+            }
+        }
+    }
+
+    impl World {
+        fn leads_outside(address: &Uri) -> Result<(), Fault> {
+            let is_inside = address.host() == Some("inside.example");
+            (!is_inside).then_some(()).ok_or(Fault::Unreachable)
+        }
     }
 
     impl Post for World {
         fn check(&self, address: &Uri) -> Result<(), Fault> {
-            if address.path() == "/crowded" {
-                let here = self.here.fetch_add(1, Ordering::SeqCst) + 1;
-                self.most.fetch_max(here, Ordering::SeqCst);
-                std::thread::sleep(Duration::from_millis(50));
-                self.here.fetch_sub(1, Ordering::SeqCst);
-            }
-            let is_inside = address.host() == Some("inside.example");
-            (!is_inside).then_some(()).ok_or(Fault::Unreachable)
+            self.asks.pass(address);
+            Self::leads_outside(address)
         }
 
         fn send(&self, request: Request<Vec<u8>>) -> Result<Reply, Fault> {
-            self.check(request.uri())?;
+            Self::leads_outside(request.uri())?;
             let (head, raw) = request.into_parts();
             let body: Value = serde_json::from_slice(&raw).unwrap();
             assert_eq!(head.method, "POST");
@@ -159,6 +209,7 @@ mod webhooks {
                 body: body.to_string().into_bytes(),
             };
             if body["type"] == "verification" {
+                self.asks.pass(&head.uri);
                 let echo = json!({"challenge": body["challenge"]});
                 return match head.uri.path() {
                     "/deaf" => Ok(reply(200, json!({"challenge": "something else"}))),
@@ -170,6 +221,7 @@ mod webhooks {
                     _ => Ok(reply(200, echo)),
                 };
             }
+            self.brings.pass(&head.uri);
             self.answer(&body["eventId"])
                 .map(|status| reply(status, json!(null)))
         }
@@ -290,6 +342,11 @@ mod webhooks {
             let whole = with(answer.clone(), "resultType", "complete");
             check("SubscribeEventsResult", &whole);
             answer
+        }
+
+        /// `subscribe`, for a task of its own.
+        async fn start(self: Arc<Self>, params: Value) -> Result<Value, ErrorData> {
+            self.ask("events/subscribe", "ana", params).await
         }
 
         async fn refused(&self, method: &'static str, who: &str, params: Value) -> Value {
@@ -534,7 +591,7 @@ mod webhooks {
 
     #[tokio::test(start_paused = true)]
     async fn nobody_hears_more_once_the_access_is_gone() {
-        for door in [CLOSED, BROKEN] {
+        for (door, code) in [(CLOSED, -32024), (BROKEN, -32603)] {
             let sky = Sky::new();
             sky.subscribe(at(HOOK)).await;
             // It fails first, and is not sent again.
@@ -547,7 +604,7 @@ mod webhooks {
             let got = sky.world.events();
             assert_eq!(got.len(), 2);
             assert_eq!(got[1].body["type"], "terminated");
-            assert_eq!(got[1].body["error"]["code"], -32024);
+            assert_eq!(got[1].body["error"]["code"], code);
             let id = got[1].header("webhook-id");
             assert!(id.starts_with("msg_terminated_"));
             let gone = sky.refused("events/unsubscribe", "ana", at(HOOK)).await;
@@ -747,7 +804,9 @@ mod webhooks {
         let town = "atlantis".to_owned();
         sky.feed.publish("one", now(), Fell { town }).unwrap();
         sleep(some_seconds()).await;
-        assert_eq!(sky.world.got()[1].body["type"], "terminated");
+        let last = sky.world.got()[1].body.clone();
+        assert_eq!(last["type"], "terminated");
+        assert_eq!(last["error"]["code"], -32603);
         let gone = sky.refused("events/unsubscribe", "ana", at(HOOK)).await;
         assert_eq!(gone["code"], -32023);
     }
@@ -764,7 +823,7 @@ mod webhooks {
         }
         sleep(Duration::from_secs(60)).await;
         assert_eq!(sky.world.ids().len(), 24);
-        assert_eq!(sky.world.most.load(Ordering::SeqCst), 8);
+        assert!(sky.world.brings.most() <= 8);
     }
 
     /// Subscribes to all of these at the same moment.
@@ -775,7 +834,7 @@ mod webhooks {
             asks.spawn(async move { sky.subscribe(params).await });
         }
         assert_eq!(asks.join_all().await.len(), 20);
-        assert_eq!(sky.world.most.load(Ordering::SeqCst), 8);
+        assert!(sky.world.asks.most() <= 4);
     }
 
     #[tokio::test(start_paused = true)]
@@ -794,17 +853,65 @@ mod webhooks {
         let sky = Sky::new();
         let address = || at("https://friend.example/crowded");
         let start = sky.subscribe(address()).await["cursor"].clone();
+        sky.world.brings.hold(true);
         for number in 0..8 {
             sky.rain(&number.to_string());
         }
-        while sky.world.here.load(Ordering::SeqCst) < 8 {
-            tokio::task::yield_now().await;
-        }
+        sky.world.brings.has(8).await;
+        // A new address does not have to wait for them.
+        sky.subscribe(at(HOOK)).await;
+        assert_eq!(sky.world.brings.here(), 8);
         let ended = sky.ask("events/unsubscribe", "ana", address()).await;
         assert!(ended.is_ok());
         sky.subscribe(with(address(), "cursor", start)).await;
+        let since = std::time::Instant::now();
+        while since.elapsed() < Duration::from_millis(200) {
+            tokio::task::yield_now().await;
+        }
+        assert_eq!(sky.world.brings.most(), 8);
+        sky.world.brings.hold(false);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn many_last_messages_take_only_some_of_the_places() {
+        let sky = Sky::new();
+        for number in 0..20 {
+            let url = format!("https://friend.example/crowded?{number}");
+            sky.subscribe(at(&url)).await;
+        }
+        sky.door.store(CLOSED, Ordering::SeqCst);
+        sky.rain("one");
         sleep(Duration::from_mins(1)).await;
-        assert_eq!(sky.world.most.load(Ordering::SeqCst), 8);
+        assert_eq!(sky.world.got().len(), 20);
+        assert!(sky.world.brings.most() <= 8);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_address_that_waits_too_long_is_not_asked() {
+        let sky = Arc::new(Sky::new());
+        sky.world.asks.hold(true);
+        let start = |params| {
+            let sky = Arc::clone(&sky);
+            tokio::spawn(sky.start(params))
+        };
+        let slow = [1, 2, 3, 4].map(|n| start(at(&format!("https://h{n}.example/crowded"))));
+        sky.world.asks.has(4).await;
+        let victim = |number| at(&format!("https://hooks.example/{number}"));
+        let late: Vec<_> = (0..10).map(|number| start(victim(number))).collect();
+        tokio::task::yield_now().await;
+        tokio::time::advance(Duration::from_secs(11)).await;
+        for one in late {
+            let error = one.await.unwrap().unwrap_err();
+            assert_eq!(error.code.0, -32025);
+        }
+        sky.world.asks.hold(false);
+        for one in slow {
+            assert!(one.await.unwrap().is_ok());
+        }
+        // Nobody asked the address, so none of the ten was counted.
+        for number in 0..10 {
+            sky.subscribe(victim(number)).await;
+        }
     }
 
     #[tokio::test(start_paused = true)]

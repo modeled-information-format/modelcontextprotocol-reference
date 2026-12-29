@@ -7,7 +7,9 @@ diataxis_type: reference
 The conformance suite has no scenarios for these two extensions. So this page lists each rule that their
 specifications state for a server with the word "MUST", and the test that shows it. It is the gate of Phase 5.
 
-`just check` fails if a test named here does not exist, or if a rule has neither a test nor a reason. The first word of each test is its crate, without `mcpref-`.
+`just check` fails if a test named here does not exist, or if a rule has neither a test nor a reason. A
+reason starts with "Does not apply", or names a file in `scripts/`. The first word of each test is its crate,
+without `mcpref-`.
 
 ## Events
 

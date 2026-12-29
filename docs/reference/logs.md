@@ -59,7 +59,7 @@ With webhooks, there are also these. `subject` is the name of the event:
 | Event | When |
 |---|---|
 | `webhook_started` | An address has agreed, and gets events from now on |
-| `webhook_ended` | A subscription is over. `ok` means that the client ended it, `timed_out` that it was not renewed, `refused` that the caller lost access or the code of the event failed, and `aborted` that the server stopped |
+| `webhook_ended` | A subscription is over. `ok` means that the client ended it, `timed_out` that it was not renewed, `refused` that the caller lost access, `panicked` that the code of the event failed, and `aborted` that the server stopped |
 | `webhook_given_up` | An event did not arrive in five attempts |
 <!-- end: events-webhook -->
 

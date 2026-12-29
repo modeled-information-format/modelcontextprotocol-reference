@@ -11,16 +11,15 @@ use rmcp::ErrorData;
 use rmcp::model::JsonObject;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use tokio::sync::Semaphore;
 use tokio::time::Instant;
 
 use crate::address::{Address, Trusted};
 use crate::identity::identify;
 use crate::line::{Courier, Line};
 use crate::message::Message;
-use crate::post::{Office, Post, reason};
+use crate::post::{Office, Places, Post, reason};
 use crate::secret::{Names, Secret, Secrets, same};
-use crate::store::Store;
+use crate::store::{Errand, Store};
 
 const MODE: &str = "webhook";
 
@@ -30,6 +29,9 @@ const SHORTEST: Duration = Duration::from_secs(60);
 /// The longest time that a client gets. By then the token of the caller may have expired, so the client has to
 /// come back with a valid one.
 const LONGEST: Duration = Duration::from_secs(3600);
+
+/// How long a new subscription waits for the other questions of the same caller.
+const PATIENCE: Duration = Duration::from_secs(10);
 
 /// How many subscriptions there may be.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -132,8 +134,7 @@ impl Webhooks {
             return Ok(answer);
         }
         self.store.room(owner)?;
-        let places = self.store.places(owner);
-        self.confirm(owner, &places, &address, &id, &secret).await?;
+        self.confirm(owner, &address, &id, &secret).await?;
         // The same request may have come twice, and the other one was faster.
         if let Some(answer) = self.renew(&id, &secret, time) {
             return Ok(answer);
@@ -141,6 +142,7 @@ impl Webhooks {
         let (before, until) = self.until(time);
         let reader = Arc::from(asked.reader);
         let who = (id, owner.to_owned(), address);
+        let places = self.store.places(owner, Errand::Deliver);
         let line = Line::new(who, reader, places, secret, (asked.place.at, until));
         let line = self.store.add(line)?;
         let answer = json!({
@@ -182,12 +184,18 @@ impl Webhooks {
         })))
     }
 
+    /// Waits until this caller may ask one more address, but not for long, because the client waits too.
+    async fn places(&self, owner: &str) -> Result<Places, ErrorData> {
+        let own = self.store.places(owner, Errand::Ask);
+        let places = tokio::time::timeout(PATIENCE, self.office.places(&own)).await;
+        places.map_err(|_| fault::exhausted("verificationsAtOnce", Errand::Ask.most()))
+    }
+
     /// Makes sure that the address wants the events. Otherwise anyone could make this server flood somebody
     /// else.
     async fn confirm(
         &self,
         owner: &str,
-        places: &Arc<Semaphore>,
         address: &Address,
         id: &str,
         secret: &Secret,
@@ -195,16 +203,16 @@ impl Webhooks {
         let failed = |fault| fault::callback(reason(fault));
         let is_trusted = self.trusted.iter().any(|one| one.holds(address));
         if is_trusted || self.store.has_asked(owner, address) {
-            let office = &self.office;
-            let checked = office.check(address, office.places(places).await).await;
+            let checked = self.office.check(address, self.places(owner).await?).await;
             return checked.map_err(failed);
         }
-        self.store.may_ask(owner, address)?;
         let names = &self.office.names;
         let challenge = names.next();
         let message = Message::verification(names, &challenge);
         let sent = {
-            let places = self.office.places(places).await;
+            let places = self.places(owner).await?;
+            // After the waiting, so that the questions of many minutes cannot go out in one.
+            self.store.may_ask(owner, address)?;
             let at = (self.office.now)().as_second();
             let signature = Secrets::new(secret.clone()).sign(&message.id, at, &message.body);
             let signed = (at, signature.unwrap_or_default());

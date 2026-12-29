@@ -13,6 +13,7 @@ use jiff::Timestamp;
 use mcpref_core::log::{Event, Outcome};
 use mcpref_events::{Access, Reader, fault};
 use mcpref_https::Fault;
+use rmcp::ErrorData;
 use serde_json::{Value, json};
 use tokio::sync::{Semaphore, watch};
 use tokio::task::JoinSet;
@@ -206,6 +207,24 @@ impl Line {
     }
 }
 
+/// Why the server ends a subscription.
+#[derive(Clone, Copy)]
+enum Why {
+    /// The caller may not hear of the event any more.
+    Refused,
+    /// The author's code panicked, so nobody knows whether the caller may.
+    Panicked,
+}
+
+impl Why {
+    const fn outcome(self) -> Outcome {
+        match self {
+            Self::Refused => Outcome::Refused,
+            Self::Panicked => Outcome::Panicked,
+        }
+    }
+}
+
 /// What is on its way.
 struct Flight {
     /// Where to read next.
@@ -245,9 +264,9 @@ impl Courier {
             () = closing.cancelled() => ended(Outcome::Aborted),
             () = self.line.ended.cancelled() => ended(Outcome::Ok),
             () = self.over() => ended(Outcome::TimedOut),
-            () = self.deliver() => {
-                ended(Outcome::Refused);
-                self.terminate().await;
+            why = self.deliver() => {
+                ended(why.outcome());
+                self.terminate(why).await;
             },
         }
     }
@@ -268,8 +287,8 @@ impl Courier {
         }
     }
 
-    /// Sends events until the caller may not hear of them any more.
-    async fn deliver(&self) {
+    /// Sends events until the caller may not hear of them any more, or nobody knows whether it may.
+    async fn deliver(&self) -> Why {
         let mut news = self.line.reader.news();
         let next = self.line.state().settled;
         let mut flight = Flight {
@@ -280,7 +299,7 @@ impl Courier {
         loop {
             news.borrow_and_update();
             if self.fill(&mut flight).is_none() {
-                return;
+                return Why::Panicked;
             }
             let settled = flight.open.first().copied().unwrap_or(flight.next);
             self.line.state().settled = settled;
@@ -289,8 +308,8 @@ impl Courier {
                     Ok((at, Fate::Settled)) => {
                         flight.open.remove(&at);
                     },
-                    // If the author's code panicked, nobody knows whether the caller may.
-                    Ok((_, Fate::Refused)) | Err(_) => return,
+                    Ok((_, Fate::Refused)) => return Why::Refused,
+                    Err(_) => return Why::Panicked,
                 },
                 _ = news.changed(), if flight.open.len() < WINDOW => {},
             }
@@ -335,10 +354,13 @@ impl Courier {
         flight.sends.spawn(async move { (at, send.await) });
     }
 
-    /// Tells the client that its access is gone. By then the subscription is, too.
-    async fn terminate(&self) {
+    /// Tells the client why nothing more comes. By then the subscription is gone.
+    async fn terminate(&self, why: Why) {
         self.store.remove(&self.line);
-        let error = fault::forbidden("access revoked");
+        let error = match why {
+            Why::Refused => fault::forbidden("access revoked"),
+            Why::Panicked => ErrorData::internal_error("the event failed", None),
+        };
         let message = Message::terminated(&self.office.names, &error);
         let office = &self.office;
         self.line
