@@ -141,14 +141,18 @@ the exception: a call that writes is refused when its record cannot be written.
 
 ## Known gaps in the conformance suite
 
-Of the 37 server scenarios required for 2026-07-28, three ask the server to request Sampling or
-Roots. The owner left those features out, so these three fail by design:
+Of the 37 server scenarios required for 2026-07-28, four pass only if the server requests Sampling
+or Roots. The owner left those features out, so these four fail by design:
 
 | Scenario | Needs |
 |---|---|
 | `input-required-result-basic-sampling` | Sampling |
 | `input-required-result-basic-list-roots` | Roots |
 | `input-required-result-multiple-input-requests` | Both |
+| `input-required-result-capability-check` | Sampling: the test client declares nothing else |
+
+The last one checks that the server never asks for input the client did not declare. A test of our
+own covers that rule with elicitation. (3.6)
 
 The project therefore says "2026-07-28, without the deprecated features", never "fully
 conformant". The suite has no Events or Server Cards scenarios, so this project tests those itself.

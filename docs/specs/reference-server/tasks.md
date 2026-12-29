@@ -42,7 +42,7 @@ stops the server with the file named.
 - [ ] 3.4 Tests and guides for the two authorization extensions (4.8)
 - [ ] 3.5 `mcpref-telemetry`, with the privacy test run over every signal (9.2, 9.6 to 9.8)
 
-**Gate:** 34 of the 37 required server scenarios pass, and the other three are the known gaps.
+**Gate:** 33 of the 37 required server scenarios pass, and the other four are the known gaps.
 
 ## Phase 4: Skills, Tasks, and Apps (v0.4.0)
 

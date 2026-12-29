@@ -115,7 +115,7 @@ that I can sign, approve, and roll back each one.*
 - 8.1 `just check` SHALL run every check that needs no GitHub service, and SHALL fail below 90%
   line coverage.
 - 8.2 THE server SHALL pass every server scenario that the official conformance suite requires for
-  2026-07-28, except the three in the list of known gaps in `design.md`.
+  2026-07-28, except the four in the list of known gaps in `design.md`.
 - 8.3 THE conformance check SHALL fail when a scenario outside that list fails, and when one on
   the list passes.
 - 8.4 THE server SHALL pass the suite's Tasks and Skills server scenarios.
