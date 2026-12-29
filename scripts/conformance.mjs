@@ -124,7 +124,11 @@ clearTimeout(limit);
 server.stdin.end();
 await ended;
 
-if (isLate) stop(`the suite took more than ${LONGEST / 1000} seconds`);
+if (isLate) {
+  // The last lines say which scenario did not end.
+  console.error(output);
+  stop(`the suite took more than ${LONGEST / 1000} seconds. These scenarios began: ${readdirSync(folder).join(', ') || 'none'}`);
+}
 const results = readResults(folder);
 const faults = compare(results);
 if (results.size === 0) console.error(output);
