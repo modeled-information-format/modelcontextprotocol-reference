@@ -54,7 +54,8 @@ pub trait InputProvider: Send + Sync {
 
 /// The questions and answers of one request.
 pub trait Questions: Send + Sync {
-    /// The user's answer. If there is none, or `is_valid` refuses it, the question is kept to be asked.
+    /// The user's answer. If there is none, or it was given to a question that is not the same in every
+    /// part, or `is_valid` refuses it, the question is kept to be asked.
     fn ask(
         &self,
         key: &str,

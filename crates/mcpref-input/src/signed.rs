@@ -1,6 +1,6 @@
 //! Keeps the answers of earlier rounds in signed state.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -12,6 +12,7 @@ use rmcp::model::{
     RequestStateCodec, SealOptions, UrlElicitationCapability,
 };
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 
 /// How long a user may take for one round.
 const LIFETIME: Duration = Duration::from_secs(600);
@@ -72,19 +73,33 @@ impl SignedInput {
 /// What travels through the client. It holds only what the client sent or was asked.
 #[derive(Serialize, Deserialize)]
 struct State {
-    asked: BTreeSet<String>,
-    answers: BTreeMap<String, ElicitResult>,
+    asked: BTreeMap<String, Value>,
+    answers: BTreeMap<String, Answered>,
+}
+
+/// An answer, and the question as the user saw it. A tool can ask something else under the same key the
+/// next time, and a yes to the one is no yes to the other.
+#[derive(Clone, Serialize, Deserialize)]
+struct Answered {
+    question: Value,
+    reply: ElicitResult,
 }
 
 impl State {
     /// Adds the new answers. One to a question that was not asked is ignored.
-    fn with(self, new: InputResponses) -> Result<BTreeMap<String, ElicitResult>, ErrorData> {
-        let mut answers = self.answers;
-        for (key, answer) in new.into_iter().filter(|(key, _)| self.asked.contains(key)) {
-            let answer = serde_json::from_value(answer).map_err(|_| {
+    fn with(self, new: InputResponses) -> Result<BTreeMap<String, Answered>, ErrorData> {
+        let Self {
+            mut asked,
+            mut answers,
+        } = self;
+        for (key, answer) in new {
+            let Some(question) = asked.remove(&key) else {
+                continue;
+            };
+            let reply = serde_json::from_value(answer).map_err(|_| {
                 ErrorData::invalid_params("an answer in inputResponses is not valid", None)
             })?;
-            answers.insert(key, answer);
+            answers.insert(key, Answered { question, reply });
         }
         Ok(answers)
     }
@@ -129,7 +144,7 @@ struct Asked {
 }
 
 struct Talk {
-    answers: BTreeMap<String, ElicitResult>,
+    answers: BTreeMap<String, Answered>,
     waiting: BTreeMap<String, ElicitRequestParams>,
     used: bool,
 }
@@ -174,10 +189,12 @@ impl Questions for Asked {
         is_valid: &dyn Fn(&ElicitResult) -> bool,
     ) -> Option<ElicitResult> {
         let mut talk = self.talk();
-        if let Some(answer) = talk.answers.get(key).filter(|answer| is_valid(answer)) {
-            let answer = answer.clone();
+        let shown = json!(question);
+        let answer = talk.answers.get(key);
+        let answer = answer.filter(|one| one.question == shown && is_valid(&one.reply));
+        if let Some(reply) = answer.map(|one| one.reply.clone()) {
             talk.used = true;
-            return Some(answer);
+            return Some(reply);
         }
         talk.answers.remove(key);
         talk.waiting.insert(key.to_owned(), question);
@@ -198,7 +215,11 @@ impl Questions for Asked {
             return Err(ErrorData::missing_required_client_capability(missing));
         }
         let state = State {
-            asked: talk.waiting.keys().cloned().collect(),
+            asked: talk
+                .waiting
+                .iter()
+                .map(|(k, v)| (k.clone(), json!(v)))
+                .collect(),
             answers: talk.answers.clone(),
         };
         let options = SealOptions::new()

@@ -7,19 +7,33 @@ use mcpref_core::AskError;
 ///
 /// Say what was wrong and what to do next, as in `no note 7; list the notes first`.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("{0}")]
-pub struct ToolError(String);
+#[error("{message}")]
+pub struct ToolError {
+    message: String,
+    /// Whether the tool stopped at a question to the user.
+    is_waiting: bool,
+}
 
 impl ToolError {
     /// An error with this message.
     pub fn new(message: impl Into<String>) -> Self {
-        Self(message.into())
+        Self {
+            message: message.into(),
+            is_waiting: false,
+        }
+    }
+
+    pub(crate) const fn is_waiting(&self) -> bool {
+        self.is_waiting
     }
 }
 
 impl From<AskError> for ToolError {
     fn from(error: AskError) -> Self {
-        Self::new(error.to_string())
+        Self {
+            message: error.to_string(),
+            is_waiting: error == AskError::Waiting,
+        }
     }
 }
 

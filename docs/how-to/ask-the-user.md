@@ -33,12 +33,17 @@ and a client that can show the question.
    };
    ```
 
+   The comment of a choice in an enum is what the user sees for it.
+
    `"confirm"` names the question within the call. Give each question its own name.
 
 ## What to keep in mind
 
 - **The tool runs from the top each time.** At a question without an answer it stops at the `?`. The client
   asks the user and sends the call again with the answer. So do not change anything before the last question.
+- **An answer counts only for the question that the user saw.** If the message, the fields, or the address
+  are different when the tool runs again, the user is asked again. So do not put a time or another value that
+  always changes in a question.
 - **Never ask for a password or another secret in a form**, because the client reads the answer. Send the user
   to a page of your own with `mcpref_input::page`. An accepted page means that the user agreed to open it, not
   that they finished there.

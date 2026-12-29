@@ -93,7 +93,7 @@ impl Tools {
             biased;
             ended = &mut task.handle => match ended {
                 Ok(Ok(result)) => return self.measure(entry, result, &input),
-                Ok(Err(error)) if input.is_waiting() => return (Outcome::InputRequired, Err(error)),
+                Ok(Err(error)) if error.is_waiting() => return (outcome(&error, &input), Err(error)),
                 // The message of a tool that writes may say what was already changed.
                 Ok(Err(error)) if entry.writes => return (Outcome::Error, Err(error)),
                 Ok(Err(error)) => return (Outcome::Error, Err(self.shorten(error))),
@@ -193,6 +193,17 @@ impl Tools {
     }
 }
 
+/// How a call ended that gave this error. A tool may go on without an answer, so a question that waits does
+/// not make every error a question.
+fn outcome(error: &ToolError, input: &UserInput) -> Outcome {
+    if !error.is_waiting() || !input.is_waiting() {
+        return Outcome::Error;
+    }
+    // A client that cannot show the question is refused, so nobody was asked.
+    let question = input.respond::<CallToolResponse>();
+    question.map_or(Outcome::Refused, |_| Outcome::InputRequired)
+}
+
 fn length(block: &ContentBlock) -> usize {
     block.as_text().map_or_else(
         || serde_json::to_string(block).map_or(usize::MAX, |json| json.len()),
@@ -232,7 +243,7 @@ impl ToolProvider for Tools {
                 .outcome(outcome)
                 .took(started.elapsed())
                 .info();
-            if outcome == Outcome::InputRequired {
+            if matches!(&result, Err(error) if error.is_waiting() && input.is_waiting()) {
                 return input.respond();
             }
             let result = result.unwrap_or_else(|error| {
@@ -272,8 +283,7 @@ impl Running {
             });
             guard.ended = result.as_ref().map(|result| match result {
                 Ok(_) => Outcome::Ok,
-                Err(_) if input.is_waiting() => Outcome::InputRequired,
-                Err(_) => Outcome::Error,
+                Err(error) => outcome(error, &input),
             });
             drop(guard);
             result.unwrap_or_else(|| Err(ToolError::new("the call was stopped")))

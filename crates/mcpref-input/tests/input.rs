@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod input {
     use std::io;
+    use std::sync::atomic::{AtomicU32, Ordering};
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
@@ -48,6 +49,29 @@ mod input {
         note: Option<String>,
     }
 
+    #[derive(Debug, Deserialize, JsonSchema)]
+    #[serde(rename_all = "snake_case")]
+    enum Meal {
+        /// Without meat.
+        Garden,
+        /// With fish.
+        Sea,
+        Any,
+    }
+
+    /// Every way to write a choice.
+    #[derive(Debug, Deserialize, JsonSchema)]
+    #[expect(dead_code, reason = "the test reads them as text")]
+    struct Extras {
+        /// What to eat.
+        meal: Meal,
+        other_meal: Option<Meal>,
+        other_seat: Option<Seat>,
+    }
+
+    /// Goes up with each question, as live data may.
+    static COPIES: AtomicU32 = AtomicU32::new(3);
+
     #[derive(Deserialize, JsonSchema)]
     struct Nested {
         #[expect(dead_code, reason = "only its schema is used")]
@@ -67,6 +91,24 @@ mod input {
         async fn run(&self, input: Trip, context: CallContext) -> Result<Text, ToolError> {
             if input.place == "nested" {
                 form::<Nested>(&context, "nested", "Which ones?")?;
+            }
+            if input.place == "extras" {
+                let extras = form::<Extras>(&context, "extras", "What else?")?;
+                return Ok(Text(format!("{extras:?}")));
+            }
+            if input.place == "live" {
+                let copies = COPIES.fetch_add(1, Ordering::Relaxed);
+                page(
+                    &context,
+                    "live",
+                    format!("Remove {copies}?"),
+                    "https://example.com",
+                )?;
+                return Ok(Text("removed".to_owned()));
+            }
+            if input.place == "optional" {
+                let _ = page(&context, "look", "Look?", "https://example.com");
+                return Err(ToolError::new("no such trip"));
             }
             if input.place == "http" {
                 page(&context, "pay", "Pay here", "http://example.com")?;
@@ -107,8 +149,12 @@ mod input {
             (Self, Book::sample())
         }
 
-        async fn run(&self, _: Trip, context: CallContext) -> Result<Text, ToolError> {
-            page(&context, "look", "Look first", "https://example.com")?;
+        async fn run(&self, trip: Trip, context: CallContext) -> Result<Text, ToolError> {
+            let seen = page(&context, "look", "Look first", "https://example.com");
+            if trip.place == "optional" {
+                return Err(ToolError::new("no such trip"));
+            }
+            seen?;
             Ok(Text("done".to_owned()))
         }
     }
@@ -410,6 +456,63 @@ mod input {
         }
     }
 
+    #[tokio::test]
+    async fn every_way_to_write_a_choice_can_be_shown_and_answered() {
+        let mut client = Client::new(signed());
+        let place = json!({"place": "extras"});
+        let first = client.book(place.clone(), json!({})).await;
+        let schema = &first["result"]["inputRequests"]["extras"]["params"]["requestedSchema"];
+        assert_eq!(schema["required"], json!(["meal"]), "{first}");
+        let titled = json!([
+            {"const": "any", "title": "any"},
+            {"const": "garden", "title": "Without meat."},
+            {"const": "sea", "title": "With fish."},
+        ]);
+        let fields = &schema["properties"];
+        let meal = json!({"type": "string", "description": "What to eat.", "oneOf": titled});
+        assert_eq!(fields["meal"], meal);
+        let other = json!({"type": "string", "oneOf": titled});
+        assert_eq!(fields["other_meal"], other);
+        let seat = json!({"type": "string", "enum": ["window", "aisle"]});
+        assert_eq!(fields["other_seat"], seat);
+
+        let content = json!({"meal": "sea", "other_seat": "aisle"});
+        let more = json!({
+            "requestState": first["result"]["requestState"],
+            "inputResponses": {"extras": {"action": "accept", "content": content}},
+        });
+        let second = client.book(place, more).await;
+        let want = "Accepted(Extras { meal: Sea, other_meal: None, other_seat: Some(Aisle) })";
+        assert_eq!(text(&second), want);
+    }
+
+    #[tokio::test]
+    async fn a_yes_to_one_question_is_no_yes_to_another() {
+        let mut client = Client::new(signed());
+        let place = json!({"place": "live"});
+        let shown = |answer: &Value| {
+            let question = &answer["result"]["inputRequests"]["live"]["params"];
+            question["message"].as_str().map(str::to_owned)
+        };
+        let first = client.book(place.clone(), json!({})).await;
+        assert_eq!(shown(&first).as_deref(), Some("Remove 3?"));
+        let more = json!({
+            "requestState": first["result"]["requestState"],
+            "inputResponses": {"live": {"action": "accept"}},
+        });
+        let second = client.book(place, more).await;
+        assert_eq!(shown(&second).as_deref(), Some("Remove 4?"), "{second}");
+    }
+
+    #[tokio::test]
+    async fn an_error_after_a_question_that_was_passed_over_is_told() {
+        let mut client = Client::new(signed());
+        let place = json!({"place": "optional"});
+        let answer = client.book(place, json!({})).await;
+        assert_eq!(answer["result"]["isError"], true, "{answer}");
+        assert_eq!(text(&answer), "no such trip");
+    }
+
     #[test]
     fn a_short_key_is_refused() {
         let error = SignedInput::new(vec![7; 31]).err().unwrap();
@@ -454,11 +557,20 @@ mod input {
         params["inputResponses"] = json!({"look": {"action": "accept"}});
         let second = client.ask("tools/call", params).await;
         assert_eq!(text(&second), "done");
+        // An error of its own is no question, although one waits.
+        let params = json!({"name": "mcpref_remove", "arguments": {"place": "optional"}});
+        let failed = client.ask("tools/call", params).await;
+        assert_eq!(text(&failed), "no such trip");
+        // Nobody is asked when the client cannot show the question.
+        client.elicitation = json!({"form": {}});
+        let params = json!({"name": "mcpref_remove", "arguments": oslo()});
+        let refused = client.ask("tools/call", params).await;
+        assert_eq!(refused["error"]["code"], -32021);
         let records = client.records.0.lock().unwrap().clone();
         let outcomes: Vec<_> = records
             .iter()
             .filter_map(|one| one["outcome"].as_str())
             .collect();
-        assert_eq!(outcomes, ["input_required", "ok"]);
+        assert_eq!(outcomes, ["input_required", "ok", "error", "refused"]);
     }
 }
