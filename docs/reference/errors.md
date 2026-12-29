@@ -44,7 +44,7 @@ than 32 bytes.
 ## certificates-invalid
 
 **The certificates cannot be used.** The file for `--ca-file` cannot be read, holds no certificate, or
-holds something else too, such as a private key.
+holds something else too, such as a private key or a damaged certificate.
 
 | Status | Exit code | What to do |
 |---|---|---|

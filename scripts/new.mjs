@@ -243,7 +243,8 @@ impl Feature for ${pascal} {
   insert(`${server}/Cargo.toml`, /^\[dependencies\]\n/m, `${prefix}-${kebab} = { workspace = true, optional = true }\n`, 'the dependencies');
   const list = `${server}/src/features.rs`;
   insert(list, /^use crate::\{Feature, Transport\};\n\n/m, `#[cfg(feature = "${kebab}")]\nmod ${snake};\n`, 'the modules');
-  insert(list, /^pub\(crate\) const FEATURES: [^=]+= &\[\n/m, `    #[cfg(feature = "${kebab}")]\n    &${snake}::${pascal},\n`, 'the list of features');
+  // At the end, because the first ones may prepare something for the others.
+  insert(list, /^pub\(crate\) const FEATURES: [^=]+= &\[\n(?: {4}[^\n]+\n)*/m, `    #[cfg(feature = "${kebab}")]\n    &${snake}::${pascal},\n`, 'the list of features');
   return `The Cargo feature ${kebab} is off by default. Edit ${root}/src/lib.rs, then run: just check`;
 }
 

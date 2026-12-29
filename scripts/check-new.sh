@@ -41,6 +41,10 @@ refuse 3 feature core
 just new tool say_hello
 just new tool second-one
 just new feature odd-jobs
+if ! grep -B1 '^];' crates/*-server/src/features.rs | grep -q OddJobs; then
+    echo "check-new: the new feature is not the last one in the list" >&2
+    exit 1
+fi
 git add -A
 refuse 3 tool say_hello
 refuse 3 feature odd-jobs

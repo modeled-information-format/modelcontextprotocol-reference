@@ -24,8 +24,8 @@ const MOST_BYTES: u64 = 1024 * 1024;
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum CertificateError {
-    /// Something in it is not PEM.
-    #[error("it is not a valid PEM file")]
+    /// Something in it is not a certificate, or cannot be read as one.
+    #[error("it holds something that is not a valid certificate")]
     Invalid,
     /// It has no certificate.
     #[error("it holds no certificate")]
