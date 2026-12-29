@@ -4,6 +4,7 @@
 //! [`Server`], which answers `-32601` for everything that no provider covers.
 
 pub mod audit;
+mod change;
 mod context;
 mod error;
 mod identity;
@@ -13,6 +14,7 @@ mod page;
 mod provider;
 mod server;
 
+pub use change::{Change, Changes, Listener, SubscriptionProvider};
 pub use context::{CallContext, Caller, Progress};
 pub use error::{AuditError, BuildError, IdentityError, LogError};
 pub use identity::Identity;

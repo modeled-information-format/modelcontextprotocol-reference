@@ -17,6 +17,8 @@ mod prompts;
 mod resources;
 #[cfg(feature = "stdio")]
 mod stdio;
+#[cfg(feature = "subscriptions")]
+mod subscriptions;
 #[cfg(feature = "tools")]
 pub mod tools;
 
@@ -40,6 +42,8 @@ pub(crate) const FEATURES: &[&dyn Feature] = &[
     &completion::Completion,
     #[cfg(feature = "input")]
     &input::Input,
+    #[cfg(feature = "subscriptions")]
+    &subscriptions::Subscriptions,
 ];
 
 /// The folders that the content folder may have, one for each kind of content.

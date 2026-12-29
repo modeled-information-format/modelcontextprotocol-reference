@@ -8,6 +8,7 @@ members = [
     "crates/mcpref-prompts",
     "crates/mcpref-completion",
     "crates/mcpref-input",
+    "crates/mcpref-subscriptions",
     "crates/mcpref-tools",
     "crates/mcpref-stdio",
     "crates/mcpref-example",
@@ -65,6 +66,10 @@ version = "0.1.0"
 
 [workspace.dependencies.mcpref-input]
 path = "crates/mcpref-input"
+version = "0.1.0"
+
+[workspace.dependencies.mcpref-subscriptions]
+path = "crates/mcpref-subscriptions"
 version = "0.1.0"
 
 [workspace.dependencies.mcpref-tools]
