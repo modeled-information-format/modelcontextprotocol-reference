@@ -1,14 +1,20 @@
 //! Work that a tool leaves for a task.
 
 use std::pin::Pin;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 
 use mcpref_core::audit::Change;
 use mcpref_core::log::{Event, Outcome};
-use mcpref_core::{Background, CallContext, Job, JobContext, JobEnd, Progress, TaskControl};
+use mcpref_core::{
+    AskError, Background, CallContext, Job, JobContext, JobEnd, Progress, Questions, TaskControl,
+    UserInput, Waiting,
+};
 use rmcp::ErrorData;
-use rmcp::model::{CallToolResult, ContentBlock};
+use rmcp::model::{
+    CallToolResult, ContentBlock, ElicitRequestParams, ElicitResult, InputRequiredResult,
+};
+use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
 use crate::registry::{Entry, shown};
@@ -123,7 +129,10 @@ async fn run(
         since: Instant::now(),
         outcome: Outcome::Aborted,
     };
-    let control = given.control;
+    let control = Arc::new(Speaker {
+        control: given.control,
+        is_open: Mutex::new(true),
+    });
     // Before the task, or in it.
     let was_answered = context.input.was_answered();
     let cancelled = CancellationToken::new();
@@ -131,9 +140,10 @@ async fn run(
     context.cancelled = cancelled.clone();
     context.progress = Progress::default();
     context.background = Background::default();
+    context.input = UserInput::new(Arc::new(NotHere));
     let stopped = Arc::new(OnceLock::new());
     let guard = Guard::new(records.change.take(), Arc::clone(&stopped), given.place);
-    let with = Arc::clone(&control);
+    let with: Arc<dyn TaskControl> = Arc::clone(&control) as _;
     let mut thread = start(
         move || work(context, with),
         guard,
@@ -170,11 +180,75 @@ async fn run(
     thread.stop(outcome);
     finished.outcome = outcome;
     let message = format!("{message}{}", what_next(&entry, outcome));
-    control.say(message.clone());
+    control.close(message.clone());
     if outcome == Outcome::Cancelled {
         return JobEnd::Cancelled;
     }
     JobEnd::Failed(ErrorData::internal_error(message, None))
+}
+
+/// Work that blocks goes on after its task has ended. What it still says must not replace the last message, which
+/// may warn that the change was made.
+struct Speaker {
+    control: Arc<dyn TaskControl>,
+    is_open: Mutex<bool>,
+}
+
+impl Speaker {
+    fn close(&self, message: String) {
+        let mut is_open = self.is_open.lock().unwrap_or_else(PoisonError::into_inner);
+        *is_open = false;
+        self.control.say(message);
+        drop(is_open);
+    }
+}
+
+impl TaskControl for Speaker {
+    fn ask(&self, key: String, question: ElicitRequestParams) -> Waiting<'_, Option<Value>> {
+        self.control.ask(key, question)
+    }
+
+    fn was_answered(&self) -> bool {
+        self.control.was_answered()
+    }
+
+    fn say(&self, message: String) {
+        let is_open = self.is_open.lock().unwrap_or_else(PoisonError::into_inner);
+        if *is_open {
+            self.control.say(message);
+        }
+        drop(is_open);
+    }
+
+    fn cancelled(&self) -> Waiting<'_, ()> {
+        self.control.cancelled()
+    }
+}
+
+/// The call has its answer, so its own way to ask leads nowhere.
+struct NotHere;
+
+impl Questions for NotHere {
+    fn ask(
+        &self,
+        _: &str,
+        _: ElicitRequestParams,
+        _: &dyn Fn(&ElicitResult) -> bool,
+    ) -> Result<ElicitResult, AskError> {
+        Err(AskError::InTask)
+    }
+
+    fn is_waiting(&self) -> bool {
+        false
+    }
+
+    fn was_answered(&self) -> bool {
+        false
+    }
+
+    fn result(&self) -> Result<InputRequiredResult, ErrorData> {
+        Err(ErrorData::internal_error("nothing to ask", None))
+    }
 }
 
 async fn is_cancelled(control: &dyn TaskControl) -> bool {

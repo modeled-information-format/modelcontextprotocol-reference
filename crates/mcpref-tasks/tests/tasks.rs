@@ -63,6 +63,13 @@ mod tasks {
             "wait" => std::future::pending::<()>().await,
             "long" => return Ok(Text("é".repeat(30_000))),
             "block" => std::thread::sleep(SHORT * 2),
+            "chat" => {
+                std::thread::sleep(SHORT * 2);
+                task.say("still at it");
+            },
+            "elsewhere" => {
+                number(task.call(), "a")?;
+            },
             // Longer than the call may take.
             "slow" => tokio::time::sleep(SHORT / 2).await,
             "say" => {
@@ -483,6 +490,26 @@ mod tasks {
         let id = host.start("test_read", "sure").await;
         let task = host.once(&id, "completed").await;
         assert_eq!(task["result"]["content"][0]["text"], "it cannot work");
+    }
+
+    #[tokio::test]
+    async fn work_that_goes_on_cannot_replace_the_warning() {
+        let host = Host::new(Limits::default());
+        let id = host.start("test_write", "chat").await;
+        host.once(&id, "failed").await;
+        assert_eq!(host.records.outcome().await, "ok");
+        let task = host.get(&id).await;
+        let message = task["statusMessage"].as_str().unwrap();
+        assert!(message.contains("may have been made"), "{message}");
+    }
+
+    #[tokio::test]
+    async fn a_task_that_asks_through_its_call_learns_the_right_way() {
+        let host = Host::new(Limits::default());
+        let id = host.start("test_read", "elsewhere").await;
+        let task = host.once(&id, "completed").await;
+        let text = task["result"]["content"][0]["text"].as_str().unwrap();
+        assert!(text.contains("ask through the task"), "{text}");
     }
 
     #[tokio::test]

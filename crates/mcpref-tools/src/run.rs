@@ -99,7 +99,8 @@ impl Tools {
                     let outcome = result.as_ref().map_or(Outcome::Error, |_| Outcome::Ok);
                     return (outcome, result.map(|result| Reply::Give(result.into())));
                 },
-                Ok(Ok((Ended::Later(later), change))) => {
+                Ok(Ok((Ended::Later(later), record))) => {
+                    let change = record.and_then(|mut record| record.change.take());
                     return hand_over(later.into_job(entry, self.limits, change, kept.clone()), &kept).await;
                 },
                 Ok(Err(error)) if error.is_waiting() => return (outcome(&error, input), Err(error)),
@@ -298,7 +299,7 @@ struct Running {
 }
 
 impl Running {
-    fn start(self, context: CallContext) -> Thread<(Ended, Option<Change>)> {
+    fn start(self, context: CallContext) -> Thread<(Ended, Option<Guard>)> {
         let input = context.input.clone();
         let work = self.work;
         start(
@@ -310,12 +311,11 @@ impl Running {
             self.guard,
             self.stopped,
             move |result, guard| {
-                let is_late = guard.stopped.get().is_some();
-                match result {
-                    // Nobody waits for the call any more, so its task never starts.
-                    Ok((Ended::Later(_), _)) if is_late => return,
-                    Ok((Ended::Later(_), change)) => *change = guard.change.take(),
-                    _ => {},
+                if let Ok((Ended::Later(_), record)) = result {
+                    // If nobody waits for the call any more, its task never starts, and this records why.
+                    let change = guard.change.take();
+                    let stopped = Arc::clone(&guard.stopped);
+                    record.replace(Guard::new(change, stopped, Box::new(())));
                 }
                 guard.ended = Some(match result {
                     Ok(_) => Outcome::Ok,
