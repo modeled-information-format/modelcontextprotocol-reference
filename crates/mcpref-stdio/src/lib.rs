@@ -55,6 +55,31 @@ where
     W: AsyncWrite + Send + Unpin + 'static,
 {
     let server = server.connection();
+    let (closing, ended) = (server.closing().clone(), CancellationToken::new());
+    let serving = serve_until(server, read, write, ended.clone());
+    // The subscriptions hear of the end before `rmcp` does, so that they can say goodbye.
+    let stopping = async {
+        stop.cancelled().await;
+        closing.cancel();
+        ended.cancel();
+        std::future::pending().await
+    };
+    tokio::select! {
+        done = serving => done,
+        never = stopping => never,
+    }
+}
+
+async fn serve_until<R, W>(
+    server: Server,
+    read: R,
+    write: W,
+    ended: CancellationToken,
+) -> Result<(), StdioError>
+where
+    R: AsyncRead + Send + Unpin + 'static,
+    W: AsyncWrite + Send + Unpin + 'static,
+{
     let transport = Current {
         closing: server.closing().clone(),
         inner: AsyncRwTransport::new(read, write),
@@ -62,7 +87,7 @@ where
         open: watch::Sender::default(),
         latest: None,
     };
-    let running = match serve_server_with_ct(server, transport, stop).await {
+    let running = match serve_server_with_ct(server, transport, ended).await {
         Ok(running) => running,
         Err(ServerInitializeError::ConnectionClosed(_) | ServerInitializeError::Cancelled) => {
             return Ok(());

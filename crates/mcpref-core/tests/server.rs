@@ -37,6 +37,22 @@ mod server {
         stopped: Arc<Notify>,
     }
 
+    /// Reports values that do not grow, and one after its answer.
+    async fn report_too_much(
+        context: CallContext,
+        stopped: Arc<Notify>,
+    ) -> Result<CallToolResponse, ErrorData> {
+        for done in [1.0, 1.0, 0.5, f64::NAN, 2.0, f64::INFINITY] {
+            context.progress.report(done, None).await;
+        }
+        tokio::spawn(async move {
+            stopped.notified().await;
+            context.progress.report(3.0, None).await;
+            stopped.notify_one();
+        });
+        Ok(CallToolResult::success(Vec::new()).into())
+    }
+
     impl ToolProvider for Tools {
         fn tools(&self) -> Vec<Tool> {
             let names = (0..150).rev().map(|number| format!("tool_{number:03}"));
@@ -52,6 +68,9 @@ mod server {
         ) -> Answer<'_, CallToolResponse> {
             if request.name == "wait" {
                 return Box::pin(until_cancelled(context, &self.stopped));
+            }
+            if request.name == "tool_002" {
+                return Box::pin(report_too_much(context, Arc::clone(&self.stopped)));
             }
             Box::pin(async move {
                 context.progress.report(1.0, Some(2.0)).await;
@@ -367,6 +386,90 @@ mod server {
             answer["result"]["content"][0]["text"],
             "tool_001 for tester"
         );
+    }
+
+    #[tokio::test]
+    async fn progress_only_grows_and_ends_with_the_answer() {
+        let stopped = Arc::new(Notify::new());
+        let tools = Tools {
+            stopped: Arc::clone(&stopped),
+        };
+        let mut client = Client::connect(builder().tools(Arc::new(tools)).build().unwrap());
+        let mut message = request("tools/call", json!({"name": "tool_002"}));
+        message["params"]["_meta"]["progressToken"] = 7.into();
+        client.send(message).await;
+        for want in [1.0, 2.0] {
+            let progress = client.next().await;
+            assert_eq!(progress["params"]["progressToken"], 7, "{progress}");
+            assert_eq!(progress["params"]["progress"].as_f64(), Some(want));
+        }
+        assert!(client.next().await["result"].is_object());
+        // The tool left something running that reports once more.
+        stopped.notify_one();
+        tokio::task::yield_now().await;
+        stopped.notified().await;
+        let next = client.ask("server/discover", json!({})).await;
+        assert!(next["result"].is_object(), "{next}");
+    }
+
+    #[tokio::test]
+    async fn every_result_has_its_type_and_says_how_long_it_counts() {
+        let server = builder()
+            .tools(Arc::new(Tools::default()))
+            .resources(Arc::new(Shelf("a:", &["a:1"])))
+            .prompts(Arc::new(Greeting("hello")))
+            .completion(Arc::new(Echo))
+            .build();
+        let mut client = Client::connect(server.unwrap());
+        let of = json!({"type": "ref/prompt", "name": "hello"});
+        let argument = json!({"name": "who", "value": ""});
+        for (method, params, is_kept) in [
+            ("server/discover", json!({}), true),
+            ("tools/list", json!({}), true),
+            ("prompts/list", json!({}), true),
+            ("resources/list", json!({}), true),
+            ("resources/templates/list", json!({}), true),
+            ("resources/read", json!({"uri": "a:1"}), true),
+            ("prompts/get", json!({"name": "hello"}), false),
+            ("tools/call", json!({"name": "tool_001"}), false),
+            (
+                "completion/complete",
+                json!({"ref": of, "argument": argument}),
+                false,
+            ),
+        ] {
+            let answer = client.ask(method, params).await;
+            assert_eq!(answer["id"], 1, "{method}");
+            let result = &answer["result"];
+            assert_eq!(result["resultType"], "complete", "{method}: {answer}");
+            let hints = (result["ttlMs"].is_u64(), result["cacheScope"] == "private");
+            assert_eq!(hints, (is_kept, is_kept), "{method}: {answer}");
+        }
+    }
+
+    #[test]
+    fn an_extension_needs_a_name_with_a_prefix() {
+        let refused = |identifier| {
+            let extension = Extension(identifier, &[]);
+            let built = builder().extension(Arc::new(extension)).build();
+            built.err() == Some(BuildError::Identifier { identifier })
+        };
+        for good in ["com.example/echo", "a/b", "x-1.y/a_b.c-d", "com.example/1"] {
+            assert!(!refused(good), "{good}");
+        }
+        for bad in [
+            "echo",
+            "/echo",
+            "com.example/",
+            "com..example/a",
+            "1com/a",
+            "com-/a",
+            "com.example/-a",
+            "com.example/a b",
+            "com.example/a/b",
+        ] {
+            assert!(refused(bad), "{bad}");
+        }
     }
 
     #[tokio::test]

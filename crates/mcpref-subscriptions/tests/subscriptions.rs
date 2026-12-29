@@ -274,10 +274,12 @@ mod subscriptions {
         client
     }
 
-    /// The subscription ends with a result, and then the server stops at once.
+    /// The server says that it ends the subscription, which ends with a result, and then stops at once.
     async fn ends_well(mut client: Client) {
         // `rmcp` would wait for two seconds or more.
         let start = Instant::now();
+        let cancelled = client.hears("notifications/cancelled", 1).await;
+        assert_eq!(cancelled["params"]["requestId"], 1);
         let end = client.next().await;
         assert_eq!(end["id"], 1);
         assert_eq!(end["result"]["resultType"], "complete");
@@ -318,6 +320,7 @@ mod subscriptions {
         live.0.report(&Change::Tools);
         stays.hears(TOOLS, 1).await;
         server.closing().cancel();
+        stays.hears("notifications/cancelled", 1).await;
         assert_eq!(stays.next().await["result"]["resultType"], "complete");
     }
 

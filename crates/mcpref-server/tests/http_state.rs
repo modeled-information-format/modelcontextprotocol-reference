@@ -70,7 +70,9 @@ mod http_state {
         assert!(Command::new("kill").arg(id).status().unwrap().success());
         let mut rest = String::new();
         answer.read_to_string(&mut rest).unwrap();
-        assert!(rest.contains(r#""id":1,"result""#), "{rest}");
+        let goodbye = rest.find("notifications/cancelled").expect(&rest);
+        let result = rest.find(r#""id":1,"result""#).expect(&rest);
+        assert!(goodbye < result, "{rest}");
         assert_eq!(child.wait().unwrap().code(), Some(0));
     }
 }

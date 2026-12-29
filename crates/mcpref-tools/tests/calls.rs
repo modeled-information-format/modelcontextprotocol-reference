@@ -669,6 +669,54 @@ mod calls {
         assert!(Registry::new().is_empty());
     }
 
+    /// Clients leave out a tool whose headers break one of these rules, and say so to nobody.
+    #[test]
+    fn a_header_that_clients_would_not_send_is_refused_at_the_start() {
+        macro_rules! input {
+            ($name:ident, $($header:literal $field:ident: $type:ty),+) => {
+                #[derive(Default, Serialize, Deserialize, JsonSchema)]
+                #[serde(deny_unknown_fields)]
+                struct $name { $(#[schemars(extend("x-mcp-header" = $header))] $field: $type,)+ }
+            };
+        }
+        input!(Good, "Region" region: String, "Big-Room" room: u8, "Is_Open" open: bool);
+        input!(Empty, "" region: String);
+        input!(Space, "My Region" region: String);
+        input!(Break, "Region\r\nHost" region: String);
+        input!(Twice, "Region" region: String, "region" room: u8);
+        input!(List, "Region" region: Vec<String>);
+        input!(Part, "Region" region: f64);
+        #[derive(Default, Serialize, Deserialize, JsonSchema)]
+        #[serde(deny_unknown_fields)]
+        struct Inside {
+            regions: Vec<Good>,
+        }
+        #[derive(Default, Serialize, Deserialize, JsonSchema)]
+        #[serde(deny_unknown_fields)]
+        #[schemars(extend("x-mcp-header" = "All"))]
+        struct Whole {}
+
+        fn refused<I: mcpref_tools::Input + Default>() -> Option<String> {
+            let mut tools = Registry::new();
+            tools.read(Odd::<I, Counted>(std::marker::PhantomData));
+            let error = tools.offer(Limits::default(), None).err();
+            error.map(|error| error.to_string())
+        }
+        assert_eq!(refused::<Good>(), None);
+        for error in [
+            refused::<Empty>(),
+            refused::<Space>(),
+            refused::<Break>(),
+            refused::<Twice>(),
+            refused::<List>(),
+            refused::<Part>(),
+            refused::<Inside>(),
+            refused::<Whole>(),
+        ] {
+            assert!(error.unwrap().contains("x-mcp-header"));
+        }
+    }
+
     fn names(tools: &[Tool]) -> Vec<&str> {
         tools.iter().map(|tool| &*tool.name).collect()
     }

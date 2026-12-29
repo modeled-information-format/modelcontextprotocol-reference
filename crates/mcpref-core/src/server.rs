@@ -203,6 +203,9 @@ impl ServerBuilder {
         let mut methods = BTreeMap::new();
         for provider in self.extensions {
             let identifier = provider.identifier();
+            if !is_identifier(identifier) {
+                return Err(BuildError::Identifier { identifier });
+            }
             if declared
                 .insert(identifier.to_owned(), provider.settings())
                 .is_some()
@@ -346,6 +349,24 @@ fn check_skills(
 type Methods = BTreeMap<&'static str, Arc<dyn ExtensionProvider>>;
 
 /// Gives each of an extension's methods to it, unless the method already has an owner.
+/// Whether the identifier of an extension has the form that the specification gives the keys of `_meta`, with a
+/// prefix: labels with dots between them, a slash, and a name.
+fn is_identifier(text: &str) -> bool {
+    let is_plain = |letter: char| letter.is_ascii_alphanumeric();
+    let is_label = |label: &str| {
+        label.starts_with(|first: char| first.is_ascii_alphabetic())
+            && label.ends_with(is_plain)
+            && label.chars().all(|one| is_plain(one) || one == '-')
+    };
+    let is_name = |name: &str| {
+        name.starts_with(is_plain)
+            && name.ends_with(is_plain)
+            && name.chars().all(|one| is_plain(one) || "-_.".contains(one))
+    };
+    let parts = text.split_once('/');
+    parts.is_some_and(|(prefix, name)| prefix.split('.').all(is_label) && is_name(name))
+}
+
 fn claim(methods: &mut Methods, provider: &Arc<dyn ExtensionProvider>) -> Result<(), BuildError> {
     for method in provider.methods().iter().copied() {
         let taken = TAKEN
@@ -443,13 +464,10 @@ impl Server {
         let started = Instant::now();
         let trace = request.meta.get_traceparent();
         let trace = trace.and_then(TraceParent::parse);
-        let result = work(CallContext::new(
-            number,
-            request,
-            self.2.caller,
-            self.1.clone(),
-        ))
-        .await;
+        let context = CallContext::new(number, request, self.2.caller, self.1.clone());
+        let progress = context.progress.clone();
+        let result = work(context).await;
+        progress.end().await;
         let outcome = if result.is_ok() {
             Outcome::Ok
         } else {
