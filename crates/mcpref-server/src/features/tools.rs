@@ -27,7 +27,8 @@ struct ToolOptions {
     /// Add a record of every change to this file. It can hold names of clients.
     #[arg(long, value_name = "PATH")]
     audit_file: Option<PathBuf>,
-    /// The longest result or error of a tool that only reads, in characters.
+    /// The longest result or error of a tool that only reads, and the longest error when a call is
+    /// refused, in characters.
     #[arg(long, value_name = "NUMBER", default_value_t = Limits::default().characters)]
     max_result_characters: usize,
     /// How many tool calls may run at once, at least 1.
