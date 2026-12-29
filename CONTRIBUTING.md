@@ -3,7 +3,7 @@
 ## Set up
 
 You need stable Rust, Rust 1.95, [`just`](https://just.systems), `cargo-llvm-cov`, `cargo-deny`,
-`actionlint`, ShellCheck, and Node 22 or later. Then turn on the Git hooks, once for each clone:
+`actionlint`, ShellCheck, and Node 22 or later. `just gate` also needs Docker. Then turn on the Git hooks, once for each clone:
 
 ```bash
 just hooks

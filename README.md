@@ -28,7 +28,8 @@ from yet.** The
 | Core: discovery, versions, lists in pages, logs, and the audit log | Built |
 | Tools over standard input/output, with safety tests for each tool | Built |
 | Feature switches, and `just new` for a tool or a feature | Built |
-| A `scratch` container, and generating a project | Next |
+| A `scratch` container for x86-64 and ARM64 | Built |
+| Generating a project | Next |
 | Prompts, resources, network, authorization, and extensions | Planned |
 
 ## Try it
