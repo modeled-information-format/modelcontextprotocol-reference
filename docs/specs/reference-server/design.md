@@ -73,6 +73,7 @@ The core does the safety work, so that the author of a tool writes only what the
 | One Rust type for the input | The JSON Schema, and refusal of unknown or invalid arguments (3.9, 10.3) |
 | A description, and `ReadOnly` or `Writes` | The four annotations, and a build error if either is missing (10.4) |
 | The audit target, for a tool that writes | The audit record, and a switch that starts off (9.3, 10.5) |
+| A sample input for a read-only tool, or a stand-in for what a writing tool changes | The safety tests (10.7) |
 | The work itself, returning a result or an error | The time limit, size limit, logs, traces, and error format (3.10, 10.6) |
 
 `Writes` takes the function that names the audit target, so a tool cannot say that it writes and
@@ -93,7 +94,8 @@ also finds tools that are switched off. It fails if it tested fewer tools than a
 each definition for a name, a description, and annotations.
 
 It also calls each tool, to test unknown arguments, the size limit, and private text in logs. A
-read-only tool runs with a sample input from its author. A tool that writes never runs for real here:
+read-only tool runs with a sample input from its author, and with a very low size limit so that the
+limit is always reached. A tool that writes never runs for real here:
 its author supplies a stand-in for whatever it changes, and the build fails without one. A new tool is covered from its first build. (10.7)
 
 **A new feature crate** implements a provider trait. It is added in two places: `Cargo.toml` and the
@@ -263,7 +265,8 @@ protects `{{argument}}` in prompts and `${{ }}` in workflows. A hook script then
   underscores and an underscore, because Rust code cannot use a hyphen.
 - It writes the description and namespace into the project's settings and manifests, escaped for each
   file format. It first refuses a description that is empty or over 100 characters, and a namespace
-  that the server card's schema does not allow.
+  that the server card's schema does not allow, or that makes a name of over 200 characters with the
+  project's name.
 - It removes the crates that were not chosen.
 - It removes `mcpref-conformance` and its step in `just check`. That suite tests the template, and
   needs features that a small project does not have.
@@ -326,4 +329,4 @@ result. The status says that it came from a local run.
 | D15 | A call that writes is refused when its first audit record cannot be written | Derived from 9.3 |
 | D16 | The result must allow safe, rapid extension and implementation | Owner, 2026-12-28 |
 | D17 | The release build unwinds on a panic, unlike the owner's usual `abort` | Derived from 10.6 |
-| D18 | A tool's author designs its pages; the server refuses a result that is too long and never cuts it | Derived from 3.10 |
+| D18 | A tool's author designs its pages; the server refuses a read-only tool's result that is too long, unless the tool asked for input, and never cuts one | Derived from 3.10 |

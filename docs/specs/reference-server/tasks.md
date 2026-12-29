@@ -30,7 +30,7 @@ edit.
 - [ ] 2.1 `mcpref-content` and the sample content image (5.1 to 5.6)
 - [ ] 2.2 `mcpref-resources` (1.5, 3.5)
 - [ ] 2.3 `mcpref-prompts` and `mcpref-completion` (1.5, 3.5)
-- [ ] 2.4 `mcpref-input` (3.6, 3.7)
+- [ ] 2.4 `mcpref-input` (3.6, 3.7, 3.10)
 - [ ] 2.5 `mcpref-subscriptions`, progress, and cancellation (3.5)
 
 **Gate:** prompts and resources are served from a mounted OCI image, and each kind of bad content
@@ -56,7 +56,7 @@ stops the server with the file named.
 
 ## Phase 5: Server Cards and Events (v0.5.0)
 
-- [ ] 5.1 `mcpref-server-card`, checked against the published schema (6.1, 6.6)
+- [ ] 5.1 `mcpref-server-card`, checked against the published schema (4.4, 6.1, 6.6)
 - [ ] 5.2 `mcpref-events`: the push test first, then poll and push (6.4, 6.9)
 - [ ] 5.3 `mcpref-events-webhook` (6.3 to 6.5, 6.7 to 6.9)
 
