@@ -181,7 +181,7 @@ for arch in amd64 arm64; do
     }
     if has http; then
         serve --allow-no-authorization --allow-plain-http
-        answer="$(ask)" || fail "$arch: no answer over HTTP"
+        answer="$(ask --fail)" || fail "$arch: no answer over HTTP"
         expect "$answer"
         stops
         echo "ok: $arch answers over HTTP"
