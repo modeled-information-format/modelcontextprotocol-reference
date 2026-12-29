@@ -18,7 +18,7 @@ use rmcp::model::{
     ListResourcesResult, ListToolsRequestMethod, ListToolsResult, PaginatedRequestParams,
     ProtocolVersion, ReadResourceRequestMethod, ReadResourceRequestParams, ReadResourceResponse,
     Reference, ServerCapabilities, ServerConfig, SubscriptionFilter,
-    SubscriptionsListenRequestMethod,
+    SubscriptionsListenRequestMethod, Tool,
 };
 use rmcp::service::{RequestContext, RoleServer, SubscriptionContext};
 use serde_json::{Value, json};
@@ -463,6 +463,12 @@ impl ServerHandler for Server {
             Ok(result)
         })
         .await
+    }
+
+    /// Lets the HTTP transport compare the headers that repeat an argument with the call itself.
+    fn get_tool(&self, name: &str) -> Option<Tool> {
+        let mut tools = self.0.tools.as_ref()?.tools().into_iter();
+        tools.find(|tool| tool.name == name)
     }
 
     async fn call_tool(

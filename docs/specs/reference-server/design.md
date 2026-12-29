@@ -140,11 +140,15 @@ webhooks are on. (3.4, 6.3)
 
 ## Security
 
-- The program refuses to listen beyond this computer without authorization. (4.5)
+- The program refuses to be open to other computers without authorization. That is so when it listens beyond
+  this computer, and also when it accepts a public address or another host, because a proxy on the same
+  computer can open a local address. (4.5, D24)
 - A proxy in front of the server supplies HTTPS. The operator has to say so in the settings, so that
-  tokens do not cross a network in clear text by accident. A separate option accepts plain HTTP, for
+  tokens do not cross a network in clear text by accident. The public address says it: it has to be `https`,
+  and the server has no HTTPS of its own. A separate option accepts plain HTTP, for
   example in a local container with no proxy. (4.9)
-- `rmcp` does not check `Origin` when no origins are set, so `mcpref-http` always turns the check on. (4.4)
+- `rmcp` checks `Origin` only at the path of the protocol, and not at all when no origins are set. So `mcpref-http`
+  checks it itself, at every path. (4.4)
 - Tokens are checked for signature, issuer, audience, expiry, and scope. They are never passed on. (4.6)
 - `rmcp`'s `TaskManager` finds a task by its ID alone, so `mcpref-tasks` keeps the caller with each task
   and checks it on every task method. Another caller gets the same answer as for an unknown ID. (6.3)
@@ -244,7 +248,7 @@ that a small project does not have.
   Node.
 - `just features` builds and tests no features, each alone, and all.
 - `just check-new` adds a tool and a feature to a copy of the project, and runs the copy's checks.
-- `just template` generates three projects (smallest, default, everything), each with a hyphen in its
+- `just template` generates four projects (smallest, small, HTTP alone, everything), each with a hyphen in its
   name, and runs each one's own checks.
 - `just container` builds the `scratch` image and runs it with content mounted, with a read-only
   file system and a non-root user.
@@ -315,3 +319,4 @@ result. The status says that it came from a local run.
 | D21 | The two authorization extensions share `mcpref-auth`, each with a setting | Derived from 4.8: the server's token checks are the same, and separate crates would be nearly empty |
 | D22 | The `cargo-generate` hook runs one script and passes answers in files (ADR-008) | Derived from 1.2 and 1.4 while building 1.6: a hook cannot read a file. Owner agreed, 2026-12-28 |
 | D23 | Every type inside a tool's input carries `deny_unknown_fields`, except a struct that keeps any name in a map. No choice is `untagged`. Both are checked at the start | Derived from 3.9 in the Phase 1 review: three checks from outside the type each refused valid calls or missed wrong names. Three exceptions to 3.9, because the schema looks the same: a variant without fields, written `All` and not `All {}`, ignores other names; an untagged choice between one struct and nothing refuses a wrong name without naming it; and a flattened `Option` takes a wrong name deeper inside as no value |
+| D24 | A server at a local address counts as open to others when it accepts a public address or a host that is not this computer | Derived from 4.5 and 4.9 while building 3.1: a proxy on the same computer would otherwise open it with no decision |

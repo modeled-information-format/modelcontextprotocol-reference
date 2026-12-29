@@ -15,6 +15,11 @@ pub trait Feature: Sync {
         command
     }
 
+    /// Refuses to start where the transport needs something that the options lack.
+    fn check(&self, _: &ArgMatches, _: &dyn Transport) -> Result<(), StartError> {
+        Ok(())
+    }
+
     /// Adds the feature to the server.
     fn add(
         &self,
@@ -37,6 +42,12 @@ pub trait Transport: Sync {
     /// Adds the transport's own options to its command.
     fn options(&self, command: Command) -> Command {
         command
+    }
+
+    /// Whether several copies of the program can serve one client in turn, so that they need the same
+    /// keys.
+    fn is_shared(&self) -> bool {
+        false
     }
 
     /// Serves until the client leaves or `stop` is cancelled.

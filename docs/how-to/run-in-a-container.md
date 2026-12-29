@@ -12,7 +12,8 @@ The image is built `FROM scratch`: it holds the program and nothing else. You ne
    docker build --tag mcpref .
    ```
 
-   To choose the features, add `--build-arg FEATURES=` and a list, such as `stdio`.
+   To choose the features, add `--build-arg FEATURES=` and a list. It needs at least one transport.
+   <!-- only: stdio -->
 2. Run it with nothing that it does not need:
 
    ```bash
@@ -36,8 +37,15 @@ The image is built `FROM scratch`: it holds the program and nothing else. You ne
      }
    }
    ```
+   <!-- end: stdio -->
 
+<!-- only: http -->
+To serve clients over HTTP, [run it on the network](serve-over-http.md#run-it-in-a-container).
+<!-- end: http -->
+
+<!-- only: stdio -->
 Remove `--network none` if one of your tools reaches another system.
+<!-- end: stdio -->
 
 <!-- only: tools -->
 ## Keep an audit log
@@ -45,12 +53,20 @@ Remove `--network none` if one of your tools reaches another system.
 The file system is read-only, and the program runs as user 65532. Give it a volume that this user may
 write to. Docker's `tmpfs` option does that for a trial, and forgets the file at the end:
 
+1. Before the name of the image, add `--tmpfs /audit:uid=65532,mode=0700`.
+2. At the end of the command, add the transport if it is not there yet, and then
+   `--allow-writes --audit-file /audit/audit.jsonl`.
+
+<!-- only: stdio -->
+For example:
+
 ```bash
 docker run --rm --interactive --read-only --cap-drop ALL \
   --security-opt no-new-privileges --network none \
   --tmpfs /audit:uid=65532,mode=0700 \
   mcpref stdio --allow-writes --audit-file /audit/audit.jsonl
 ```
+<!-- end: stdio -->
 
 For real use, mount a folder that belongs to user 65532, with `--volume /path/to/folder:/audit`.
 <!-- end: tools -->

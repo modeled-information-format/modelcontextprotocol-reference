@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds the image for x86-64 and ARM64, and runs each one with a read-only file system, no Linux
-# capabilities, no network, and no root user. Needs Docker, which has to run programs for both.
+# capabilities, and no root user, and with no network unless it serves HTTP. Needs Docker, which has to run programs for both.
 #
 # usage: scripts/container.sh [FEATURES]      FEATURES is a list for Cargo, such as stdio,tools
 # exit:  0 ok, 1 a check failed, 4 Docker is not running
@@ -26,7 +26,7 @@ if ! docker info >/dev/null 2>&1; then
     echo "container: Docker is not running; start it and try again" >&2
     exit 4
 fi
-limits=(--read-only --cap-drop ALL --security-opt no-new-privileges --network none)
+limits=(--read-only --cap-drop ALL --security-opt no-new-privileges)
 
 build() {
     docker buildx build --quiet --load --platform "linux/$1" --build-arg "FEATURES=$features" \
@@ -60,7 +60,7 @@ fi
 # end: content
 
 for arch in amd64 arm64; do
-    run=(docker run --rm --interactive --platform "linux/$arch" "${limits[@]}" "$image:$arch")
+    run=(docker run --rm --interactive --platform "linux/$arch" "${limits[@]}" --network none "$image:$arch")
 
     # The image holds the program and nothing else.
     files_of --platform "linux/$arch" "$image:$arch"
@@ -72,21 +72,28 @@ for arch in amd64 arm64; do
     [ "$(docker image inspect --format '{{.Config.User}}' "$image:$arch")" = 65532:65532 ] || fail "$arch: runs as another user"
 
     # `scratch` has no loader and no libraries, so a program that starts is static.
+    "${run[@]}" --help >"$work/help" || fail "$arch: the program does not start"
+    has() { grep -qE "^  $1( |$)" "$work/help"; }
     meta='"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"check","version":"1"},"io.modelcontextprotocol/clientCapabilities":{}}'
-    answer="$(printf '{"jsonrpc":"2.0","id":1,"method":"server/discover","params":{%s}}\n' "$meta" | "${run[@]}" 2>"$work/log")" ||
-        fail "$arch: the program failed: $(cat "$work/log")"
-    case "$answer" in *'"supportedVersions":["2026-07-28"]'*) ;; *) fail "$arch: unexpected answer: $answer" ;; esac
+    discover="$(printf '{"jsonrpc":"2.0","id":1,"method":"server/discover","params":{%s}}' "$meta")"
+    expect() {
+        case "$1" in *'"supportedVersions":["2026-07-28"]'*) ;; *) fail "$arch: unexpected answer: $1" ;; esac
+    }
+    if has stdio; then
+        answer="$("${run[@]}" stdio <<<"$discover" 2>"$work/log")" || fail "$arch: the program failed: $(cat "$work/log")"
+        expect "$answer"
+    fi
 
     # only: content
     # A file that cannot be served would stop the server, and one that is lost would change the number.
     for kind in resources prompts; do
-        if [ ${#content[@]} -eq 0 ] || [ ! -d "content/$kind" ]; then continue; fi
+        if ! has stdio || [ ${#content[@]} -eq 0 ] || [ ! -d "content/$kind" ]; then continue; fi
         want="$(find "content/$kind" -type f ! -path content/resources/resources.toml | wc -l | xargs)"
         got=0
         cursor=""
         while :; do
             answer="$(printf '{"jsonrpc":"2.0","id":1,"method":"%s/list","params":{%s%s}}\n' "$kind" "$cursor" "$meta" |
-                docker run --rm --interactive --platform "linux/$arch" "${limits[@]}" "${content[@]}" "$image:$arch" \
+                docker run --rm --interactive --platform "linux/$arch" "${limits[@]}" --network none "${content[@]}" "$image:$arch" \
                     stdio --content /content 2>"$work/log")" || fail "$arch: with content, the program failed: $(cat "$work/log")"
             page="$(node -p 'const r = JSON.parse(require("fs").readFileSync(0)).result; r[process.argv[1]].length + " " + (r.nextCursor ?? "")' "$kind" <<<"$answer")"
             got=$((got + ${page%% *}))
@@ -98,16 +105,47 @@ for arch in amd64 arm64; do
     done
     # end: content
 
+    started() {
+        for _ in $(seq 1 50); do
+            docker logs "$name" 2>&1 | grep -q "$1" && return
+            sleep 0.1
+        done
+        fail "$arch: it did not start: $(docker logs "$name" 2>&1)"
+    }
     # As process 1, it has to stop by itself when the platform asks.
-    docker run --detach --interactive --name "$name" --platform "linux/$arch" "${limits[@]}" "$image:$arch" >/dev/null
-    for _ in $(seq 1 50); do
-        docker logs "$name" 2>&1 | grep -q server_started && break
-        sleep 0.1
-    done
-    docker stop --time 10 "$name" >/dev/null
-    code="$(docker inspect --format '{{.State.ExitCode}}' "$name")"
-    docker rm "$name" >/dev/null
-    [ "$code" = 0 ] || fail "$arch: it did not stop when asked, and ended with $code"
+    stops() {
+        docker stop --time 10 "$name" >/dev/null
+        code="$(docker inspect --format '{{.State.ExitCode}}' "$name")"
+        docker rm "$name" >/dev/null
+        [ "$code" = 0 ] || fail "$arch: it did not stop when asked, and ended with $code"
+    }
+    if has stdio; then
+        docker run --detach --interactive --name "$name" --platform "linux/$arch" "${limits[@]}" --network none "$image:$arch" stdio >/dev/null
+        started server_started
+        stops
+    fi
+    if has http; then
+        options=(http --listen 0.0.0.0:8080 --allow-no-authorization --allow-plain-http)
+        key=()
+        "${run[@]}" http --help >"$work/http"
+        if grep -q -- --state-key-file "$work/http"; then
+            openssl rand -hex 32 >"$work/key"
+            chmod a+r "$work/key"
+            key=(--volume "$work/key:/key:ro")
+            options+=(--state-key-file /key)
+        fi
+        docker run --detach --name "$name" --platform "linux/$arch" "${limits[@]}" --network bridge \
+            --publish 127.0.0.1::8080 ${key[@]+"${key[@]}"} "$image:$arch" "${options[@]}" >/dev/null
+        started http_listening
+        at="http://$(docker port "$name" 8080/tcp | head -1)"
+        curl --silent --fail --max-time 10 "$at/readyz" || fail "$arch: it is not ready"
+        answer="$(curl --silent --max-time 10 "$at/mcp" --data "$discover" --header 'Content-Type: application/json' \
+            --header 'Accept: application/json, text/event-stream' --header 'MCP-Protocol-Version: 2026-07-28' \
+            --header 'Mcp-Method: server/discover')" || fail "$arch: no answer over HTTP"
+        expect "$answer"
+        stops
+        echo "ok: $arch answers over HTTP"
+    fi
 
     size="$(wc -c <"$work/server" | xargs)"
     echo "ok: $arch, $((size / 1024)) KiB"

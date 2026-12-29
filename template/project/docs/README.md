@@ -10,6 +10,9 @@ description: Where to find each page about this server.
 
 - [Add a feature](how-to/add-a-feature.md): a crate that can be turned on and off, such as an extension
 - [Run the server in a container](how-to/run-in-a-container.md): build a minimal image, and connect a client
+<!-- only: http -->
+- [Serve clients over HTTP](how-to/serve-over-http.md): let many clients use one server, safely
+<!-- end: http -->
 <!-- only: tools -->
 - [Add a tool](how-to/add-a-tool.md): give the server something new to do
 <!-- end: tools -->

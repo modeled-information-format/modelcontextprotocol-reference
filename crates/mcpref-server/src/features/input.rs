@@ -8,7 +8,7 @@ use clap::{ArgMatches, Args, Command, FromArgMatches};
 use mcpref_core::ServerBuilder;
 use mcpref_input::SignedInput;
 
-use crate::{Feature, StartError};
+use crate::{Feature, StartError, Transport};
 
 /// Lets the tools ask the user.
 pub struct Input;
@@ -16,7 +16,8 @@ pub struct Input;
 #[derive(Args)]
 struct InputOptions {
     /// The file with the key that signs what a client keeps while the user answers a question. It
-    /// needs at least 32 bytes. Without it, the server makes a new key each time it starts.
+    /// needs at least 32 bytes. Over standard input and output, the server makes a new key
+    /// each time it starts if you give none.
     #[arg(long, value_name = "PATH")]
     state_key_file: Option<PathBuf>,
 }
@@ -24,6 +25,14 @@ struct InputOptions {
 impl Feature for Input {
     fn options(&self, command: Command) -> Command {
         InputOptions::augment_args(command)
+    }
+
+    fn check(&self, options: &ArgMatches, transport: &dyn Transport) -> Result<(), StartError> {
+        let options = InputOptions::from_arg_matches(options).map_err(StartError::parts)?;
+        if transport.is_shared() && options.state_key_file.is_none() {
+            return Err(StartError::NoStateKey);
+        }
+        Ok(())
     }
 
     fn add(

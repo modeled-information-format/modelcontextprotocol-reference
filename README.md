@@ -18,7 +18,7 @@ clients do not support that revision yet, and they cannot use a server built fro
 
 ## Status
 
-This is early work. **You can generate a server with tools, resources, and prompts over standard input and output.
+This is early work. **You can generate a server with tools, resources, and prompts over standard input and output, or over HTTP.
 The rest of the protocol is not there yet.** The
 [tasks](docs/specs/reference-server/tasks.md) show what is planned and what is done.
 
@@ -32,7 +32,8 @@ The rest of the protocol is not there yet.** The
 | Generating a project with only the features you choose | Built |
 | Resources and prompts from a mounted content image, and completion | Built |
 | Questions to the user, and subscriptions to changes | Built |
-| Network, authorization, and extensions | Planned |
+| Streamable HTTP, with health checks | Built |
+| Authorization, telemetry, and extensions | Planned |
 
 ## Create a server
 

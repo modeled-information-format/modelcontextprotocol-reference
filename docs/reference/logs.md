@@ -25,16 +25,20 @@ write to the file but not read it. Leave them out when you read the file.
 | `outcome` | `ok`, `error`, `refused`, `panicked`, `timed_out`, `cancelled`, `input_required`, or `aborted` |
 | `duration_ms` | How long it took |
 | `count` | How many |
+| `status` | The HTTP status |
+| `port` | The port that the server listens on |
 | `file`, `line` | Where the code failed |
 
 | Event | When |
 |---|---|
 | `server_started`, `server_stopped` | The program starts to serve, and stops. If a problem stopped it, even before it served, the level and the `outcome` are `error`. The [problem](errors.md) itself is on standard error |
+| `http_listening` | The server takes connections on `port` |
+| `http_refused` | A request over HTTP got an error `status`, such as 403 for a `Host` or `Origin` that is not allowed, or 404 for a method or path that does not exist. If it reached the server, it also has a `request_finished` |
 | `content_skipped` | The server started without some of the content. `count` says how many problems it passed over |
 | `request_finished` | A request was answered |
 | `request_refused` | An older client sent `initialize` or `ping`, which this version of the protocol does not have |
 | `tool_finished` | A tool call was answered. `refused` means that the tool did not run, or that the client cannot show its question. `input_required` means that it asked the user first |
-| `calls_unfinished` | The input ended, and calls still ran ten minutes later. The server stops them a few seconds after this |
+| `calls_unfinished` | Calls still ran when the time to finish was over: ten minutes after the input ended, or 25 seconds after a server on the network was told to stop. The server stops them within a few seconds |
 | `audit_failed` | The second record of a change could not be written |
 | `panic` | Code failed. The fields `file` and `line` say where. Its message is left out |
 

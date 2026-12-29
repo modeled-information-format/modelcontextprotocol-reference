@@ -58,13 +58,48 @@ the reason. If the reason is about the folder itself, `--skip-bad-content` does 
 |---|---|---|
 | 400 | 2 | add --audit-file PATH, or leave out --allow-writes |
 
+## state-key-missing
+
+**No key for the state of a question.** What a client keeps while the user answers is signed. Any copy of a
+server on the network can get the answer, so all of them need the same key.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 400 | 2 | make a key with `openssl rand -hex 32`, and name its file with --state-key-file |
+
+## authorization-missing
+
+**The server would be open to anyone.** Other computers could reach it, because of `--listen`, `--public-url`, or
+`--allow-host`, and nothing checks who they are.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 400 | 2 | use only addresses of this computer, or add --allow-no-authorization to accept the risk |
+
+## https-missing
+
+**Requests would not be encrypted.** Other computers could reach the server, and nothing says that a proxy in
+front of it uses HTTPS.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 400 | 2 | give the https address of the proxy with --public-url, or add --allow-plain-http to accept the risk |
+
+## address-unusable
+
+**The address cannot be used.** Another program uses the port, or the address is not one of this computer.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 500 | 5 | stop the other program that uses the port, or choose another address with --listen |
+
 ## no-transport
 
 **No transport is built in.** The program was built without any Cargo feature that lets a client connect.
 
 | Status | Exit code | What to do |
 |---|---|---|
-| 500 | 70 | build the program with a transport, such as the Cargo feature `stdio` |
+| 500 | 70 | build the program with a transport, such as the Cargo feature `stdio` or `http` |
 
 ## connection-failed
 

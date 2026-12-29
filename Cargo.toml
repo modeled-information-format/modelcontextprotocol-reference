@@ -11,6 +11,7 @@ members = [
     "crates/mcpref-subscriptions",
     "crates/mcpref-tools",
     "crates/mcpref-stdio",
+    "crates/mcpref-http",
     "crates/mcpref-example",
     "crates/mcpref-custom",
     "crates/mcpref-testkit",
@@ -26,9 +27,12 @@ repository = "https://github.com/modeled-information-format/modelcontextprotocol
 
 # Declare each dependency once, at full precision, with only the features used.
 [workspace.dependencies]
+axum = { version = "0.8.9", default-features = false }
 base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 clap = { version = "4.6.10", default-features = false, features = ["std", "help", "usage", "error-context", "derive"] }
 getrandom = "0.4.4"
+hyper = { version = "1.13.1", default-features = false, features = ["http1", "server"] }
+hyper-util = { version = "0.1.22", default-features = false, features = ["http1", "server-graceful", "service", "tokio"] }
 jiff = { version = "1.1.1", default-features = false, features = ["std"] }
 # Exact, because its interface changes often. Read its changes before raising it.
 rmcp = { version = "=3.17.1", default-features = false, features = ["server"] }
@@ -40,6 +44,7 @@ thiserror = "2.0.27"
 tokio = { version = "1.55.1", default-features = false, features = ["rt-multi-thread", "sync", "time"] }
 tokio-util = { version = "0.7.18", default-features = false }
 toml = { version = "1.2.3", default-features = false, features = ["parse", "serde", "std"] }
+tower-http = { version = "0.6.11", default-features = false, features = ["cors", "timeout"] }
 tracing = { version = "0.1.45", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "0.3.24", default-features = false, features = ["registry", "std"] }
 yaml_serde = "0.10.7"
@@ -78,6 +83,10 @@ version = "0.1.0"
 
 [workspace.dependencies.mcpref-stdio]
 path = "crates/mcpref-stdio"
+version = "0.1.0"
+
+[workspace.dependencies.mcpref-http]
+path = "crates/mcpref-http"
 version = "0.1.0"
 
 [workspace.dependencies.mcpref-example]

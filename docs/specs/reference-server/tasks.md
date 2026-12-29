@@ -27,11 +27,11 @@ passes with no other edit, and that tool answers a call from a `scratch` contain
 
 ## Phase 2: The rest of the core, with mounted content (v0.2.0)
 
-- [ ] 2.1 `mcpref-content` (5.2, 5.3)
-- [ ] 2.2 `mcpref-resources`, the option that names the content folder, and the sample content image (1.5, 3.5, 5.1, 5.4 to 5.6)
-- [ ] 2.3 `mcpref-prompts` and `mcpref-completion` (1.5, 3.5)
-- [ ] 2.4 `mcpref-input` (3.6, 3.7, 3.10)
-- [ ] 2.5 `mcpref-subscriptions` (3.5, 10.9)
+- [x] 2.1 `mcpref-content` (5.2, 5.3)
+- [x] 2.2 `mcpref-resources`, the option that names the content folder, and the sample content image (1.5, 3.5, 5.1, 5.4 to 5.6)
+- [x] 2.3 `mcpref-prompts` and `mcpref-completion` (1.5, 3.5)
+- [x] 2.4 `mcpref-input` (3.6, 3.7, 3.10)
+- [x] 2.5 `mcpref-subscriptions` (3.5, 10.9)
 
 **Gate:** prompts and resources are served from a mounted OCI image, and each kind of bad content
 stops the server with the file named.

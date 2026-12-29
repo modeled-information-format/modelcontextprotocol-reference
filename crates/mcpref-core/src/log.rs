@@ -76,6 +76,8 @@ pub struct Event {
     outcome: Option<&'static str>,
     duration_ms: Option<u64>,
     count: Option<u64>,
+    status: Option<u16>,
+    port: Option<u16>,
 }
 
 macro_rules! write_event {
@@ -90,6 +92,8 @@ macro_rules! write_event {
             outcome = $event.outcome,
             duration_ms = $event.duration_ms,
             count = $event.count,
+            status = $event.status,
+            port = $event.port,
         )
     };
 }
@@ -105,6 +109,8 @@ impl Event {
             outcome: None,
             duration_ms: None,
             count: None,
+            status: None,
+            port: None,
         }
     }
 
@@ -141,6 +147,18 @@ impl Event {
     /// Adds a number of things.
     pub const fn count(mut self, count: u64) -> Self {
         self.count = Some(count);
+        self
+    }
+
+    /// Adds an HTTP status.
+    pub const fn status(mut self, status: u16) -> Self {
+        self.status = Some(status);
+        self
+    }
+
+    /// Adds the port of this server.
+    pub const fn port(mut self, port: u16) -> Self {
+        self.port = Some(port);
         self
     }
 

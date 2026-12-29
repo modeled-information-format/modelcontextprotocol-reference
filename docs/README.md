@@ -21,6 +21,7 @@ description: Where to find the plan and the decisions of the MCP server template
 | [Create a project](how-to/create-a-project.md) | Make your own server from this template |
 | [Add a tool](how-to/add-a-tool.md) | Give the server something new to do |
 | [Run the server in a container](how-to/run-in-a-container.md) | Build a minimal image, and connect a client to it |
+| [Serve clients over HTTP](how-to/serve-over-http.md) | Let many clients use one server, safely |
 | [Mount content](how-to/mount-content.md) | Serve files from an image of their own |
 | [Ask the user](how-to/ask-the-user.md) | Let a tool ask a question before it goes on |
 | [Tell clients what changed](how-to/report-changes.md) | Let clients subscribe to changes |

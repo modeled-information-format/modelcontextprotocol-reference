@@ -6,13 +6,13 @@ mod errors {
     use std::io;
 
     use mcpref_core::LogError;
-    use mcpref_server::{BadFile, Problem, StartError};
+    use mcpref_server::{BadFile, NetworkFault, Problem, StartError};
 
     const PAGE: &str = include_str!("../../../docs/reference/errors.md");
 
     fn every_problem() -> Vec<Problem> {
         let source = || io::Error::other("no");
-        let errors: [StartError; 12] = [
+        let errors: [StartError; 16] = [
             StartError::usage(&usage_error()),
             StartError::SameFile { path: "x".into() },
             StartError::File {
@@ -31,6 +31,10 @@ mod errors {
                 }],
             },
             StartError::NoAuditFile,
+            StartError::NoStateKey,
+            network(NetworkFault::NoAuthorization),
+            network(NetworkFault::NoHttps),
+            network(NetworkFault::Address),
             StartError::NoTransport,
             StartError::connection(source()),
             StartError::fault(source()),
@@ -39,6 +43,11 @@ mod errors {
             StartError::Runtime { source: source() },
         ];
         errors.iter().map(Problem::from).collect()
+    }
+
+    fn network(kind: NetworkFault) -> StartError {
+        let source = Box::new(io::Error::other("no"));
+        StartError::Network { kind, source }
     }
 
     fn usage_error() -> clap::Error {
