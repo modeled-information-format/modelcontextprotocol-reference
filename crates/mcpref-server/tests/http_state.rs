@@ -12,6 +12,11 @@ mod http_state {
         let mut command = Command::new(env!("CARGO_BIN_EXE_mcpref"));
         command.args(["http", "--listen", "127.0.0.1:0"]);
         command.stderr(Stdio::piped());
+        // only: server-card
+        if cfg!(feature = "server-card") {
+            command.args(["--public-url", "http://localhost:8080/mcp"]);
+        }
+        // end: server-card
         command
     }
 

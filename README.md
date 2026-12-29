@@ -39,7 +39,8 @@ The rest of the protocol is not there yet.** The
 | Skills from a mounted content image, off by default | Built |
 | Tasks for long work, off by default | Built, without status notifications, which the Rust SDK cannot send yet |
 | Pages that show the result of a tool, off by default | Built |
-| The other extensions | Planned |
+| Server card and AI Catalog, off by default | Built |
+| Events | Planned |
 
 ## Create a server
 

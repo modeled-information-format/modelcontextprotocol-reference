@@ -33,6 +33,9 @@ description: Where to find each page about this server.
 <!-- only: apps -->
 - [Show a result as a page](how-to/show-a-page.md): link a tool to a page, such as a chart
 <!-- end: apps -->
+<!-- only: server-card -->
+- [Tell clients about the server](how-to/publish-a-card.md): let them find it before they connect
+<!-- end: server-card -->
 <!-- only: content -->
 - [Mount content](how-to/mount-content.md): serve files from an image of their own
 <!-- end: content -->

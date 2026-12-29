@@ -94,6 +94,15 @@ front of it uses HTTPS.
 |---|---|---|
 | 400 | 2 | give the https address of the proxy with --public-url, or add --allow-plain-http to accept the risk |
 
+## public-url-missing
+
+**The server card has no address.** The card tells clients where to connect, and the server cannot find that out
+by itself.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 400 | 2 | give the address that clients use with --public-url |
+
 ## traces-invalid
 
 **Traces cannot be sent with these settings.** The variables for OpenTelemetry hold headers, which can be a

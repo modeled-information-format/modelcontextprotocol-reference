@@ -9,7 +9,7 @@ mod http {
     use mcpref_core::{
         Answer, CallContext, ExtensionProvider, Identity, Server, ServerBuilder, ToolProvider,
     };
-    use mcpref_http::{Http, HttpError, PublicUrl, Settings};
+    use mcpref_http::{Document, Http, HttpError, PublicUrl, Settings};
     use rmcp::ErrorData;
     use rmcp::model::{CallToolRequestParams, CallToolResponse, CallToolResult, JsonObject, Tool};
     use serde_json::{Value, json};
@@ -379,6 +379,122 @@ mod http {
         }
     }
 
+    fn documents() -> Settings {
+        let mut settings = local();
+        settings.documents = vec![Document {
+            path: "/about",
+            media_type: "application/about+json",
+            text: "{}".to_owned(),
+        }];
+        settings
+    }
+
+    #[tokio::test]
+    async fn any_web_page_can_read_a_document() {
+        let server = start(documents(), Duration::ZERO).await;
+        let page = "Host: localhost\r\nConnection: close\r\nOrigin: https://any.example";
+        let answer = server
+            .send(&format!("GET /about HTTP/1.1\r\n{page}\r\n\r\n"))
+            .await;
+        assert_eq!(status(&answer), 200, "{answer}");
+        for header in [
+            "access-control-allow-origin: *",
+            "access-control-expose-headers: etag",
+            "cache-control: public, max-age=3600",
+            "content-type: application/about+json",
+        ] {
+            assert!(answer.contains(&format!("\r\n{header}\r\n")), "{answer}");
+        }
+        assert!(answer.ends_with("\r\n\r\n{}"), "{answer}");
+        let ask = format!(
+            "OPTIONS /about HTTP/1.1\r\n{page}\r\nAccess-Control-Request-Method: GET\r\n\
+             Access-Control-Request-Headers: if-none-match\r\n\r\n"
+        );
+        let answer = server.send(&ask).await;
+        assert_eq!(status(&answer), 200, "{answer}");
+        for header in [
+            "access-control-allow-origin: *",
+            "access-control-allow-methods: GET",
+            "access-control-allow-headers: content-type,if-none-match",
+        ] {
+            assert!(answer.contains(&format!("\r\n{header}\r\n")), "{answer}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_reader_who_has_the_document_does_not_get_it_again() {
+        let server = start(documents(), Duration::ZERO).await;
+        let ask = "GET /about HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n";
+        let answer = server.send(&format!("{ask}\r\n")).await;
+        let tag = answer.lines().find_map(|line| line.strip_prefix("etag: "));
+        let tag = tag.unwrap();
+        for (known, want) in [
+            (tag, 304),
+            (&format!("\"old\", W/{tag}"), 304),
+            ("*", 304),
+            ("\"old\"", 200),
+        ] {
+            let answer = server
+                .send(&format!("{ask}If-None-Match: {known}\r\n\r\n"))
+                .await;
+            assert_eq!(status(&answer), want, "{known}: {answer}");
+            assert!(answer.contains(&format!("\r\netag: {tag}\r\n")), "{answer}");
+            assert!(
+                answer.contains("\r\naccess-control-allow-origin: *\r\n"),
+                "{answer}"
+            );
+            assert_eq!(answer.ends_with("{}"), want == 200, "{answer}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_client_may_leave_out_the_usual_port() {
+        let mut settings = documents();
+        settings.public_url = Some("https://mcp.example.com:443/mcp".parse().unwrap());
+        settings.allow_no_authorization = true;
+        let server = start(settings, Duration::ZERO).await;
+        for host in ["mcp.example.com", "mcp.example.com:443"] {
+            let lines = format!("Host: {host}\r\nConnection: close");
+            let answer = server
+                .send(&format!("GET /about HTTP/1.1\r\n{lines}\r\n\r\n"))
+                .await;
+            assert_eq!(status(&answer), 200, "{answer}");
+            let answer = server
+                .send(&format!("GET /mcp HTTP/1.1\r\n{lines}\r\n\r\n"))
+                .await;
+            assert_ne!(status(&answer), 403, "{answer}");
+        }
+    }
+
+    #[tokio::test]
+    async fn every_path_but_the_health_checks_needs_a_known_host() {
+        let mut settings = documents();
+        settings.hosts = vec!["inside:8080".parse().unwrap()];
+        settings.allow_no_authorization = true;
+        settings.allow_plain_http = true;
+        let server = start(settings, Duration::ZERO).await;
+        for (hosts, about, lost) in [
+            ("Host: LocalHost:9\r\n", 200, 404),
+            ("Host: inside:8080\r\n", 200, 404),
+            ("Host: inside\r\n", 403, 403),
+            ("Host: inside:9090\r\n", 403, 403),
+            ("Host: evil.example\r\n", 403, 403),
+            ("Host: a@localhost\r\n", 403, 403),
+            (
+                "Host: localhost\r\nOrigin: https://any.example\r\n",
+                200,
+                403,
+            ),
+            ("", 400, 400),
+        ] {
+            let ask = |path| format!("GET {path} HTTP/1.1\r\nConnection: close\r\n{hosts}\r\n");
+            let answer = server.send(&ask("/about")).await;
+            assert_eq!(status(&answer), about, "{hosts}: {answer}");
+            let answer = server.send(&ask("/no-such-path")).await;
+            assert_eq!(status(&answer), lost, "{hosts}: {answer}");
+        }
+    }
+
     #[tokio::test]
     async fn a_server_that_others_can_reach_needs_a_decision() {
         let open = |change: fn(&mut Settings)| {
@@ -485,6 +601,7 @@ mod http {
             "mcp.example.com",
             "ftp://mcp.example.com",
             "http://mcp.example.com/mcp",
+            "httpS://mcp.example.com/mcp",
             "https://user@mcp.example.com/mcp",
             "https://mcp.example.com/mcp?a=b",
             "https://mcp.example.com/mcp#a",

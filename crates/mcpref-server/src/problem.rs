@@ -122,6 +122,8 @@ pub enum NetworkFault {
     NoAuthorization,
     /// Requests would cross a network in clear text.
     NoHttps,
+    /// The server card cannot say where clients connect.
+    NoPublicUrl,
     /// Traces cannot be sent as the settings say.
     Traces,
     /// Others could read the metrics.
@@ -149,6 +151,13 @@ impl NetworkFault {
                 400,
                 2,
                 "give the https address of the proxy with --public-url, or add --allow-plain-http to accept the risk",
+            ),
+            Self::NoPublicUrl => (
+                "public-url-missing",
+                "The server card has no address",
+                400,
+                2,
+                "give the address that clients use with --public-url",
             ),
             Self::Traces => (
                 "traces-invalid",

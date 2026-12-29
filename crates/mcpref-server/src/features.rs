@@ -23,6 +23,8 @@ mod input;
 mod prompts;
 #[cfg(feature = "resources")]
 mod resources;
+#[cfg(feature = "server-card")]
+mod server_card;
 #[cfg(feature = "skills")]
 mod skills;
 #[cfg(feature = "stdio")]
