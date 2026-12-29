@@ -43,7 +43,7 @@ check-new:
 conformance:
     node scripts/conformance.mjs
 
-# Generate four projects, and run each one's own checks
+# Generate five projects, and run each one's own checks
 template:
     scripts/check-template.sh
 # end: template

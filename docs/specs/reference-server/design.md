@@ -261,8 +261,8 @@ that a small project does not have.
   fails for any other result, also for one that is better than listed. (8.3)
 - `just features` builds and tests no features, each alone, and all.
 - `just check-new` adds a tool and a feature to a copy of the project, and runs the copy's checks.
-- `just template` generates four projects (smallest, small, HTTP alone, everything), each with a hyphen in its
-  name, and runs each one's own checks.
+- `just template` generates five projects (smallest, small, HTTP alone, authorization alone, everything), each
+  with a hyphen in its name, and runs each one's own checks.
 - `just container` builds the `scratch` image and runs it with content mounted, with a read-only
   file system and a non-root user.
 

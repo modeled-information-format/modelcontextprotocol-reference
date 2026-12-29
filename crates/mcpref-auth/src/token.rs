@@ -79,7 +79,6 @@ impl From<jsonwebtoken::errors::Error> for Fault {
             ErrorKind::MissingRequiredClaim(name) => match name.as_str() {
                 "aud" => Self::Audience,
                 "exp" => Self::Time,
-                "iss" => Self::Issuer,
                 _ => Self::Form,
             },
             ErrorKind::InvalidAudience => Self::Audience,
@@ -96,7 +95,7 @@ impl From<jsonwebtoken::errors::Error> for Fault {
 /// Who a token says it is from, before anyone has checked that.
 #[derive(Deserialize)]
 struct Unchecked {
-    iss: String,
+    iss: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -194,6 +193,7 @@ impl Tokens {
         }
         // Only chooses the keys. The signature below proves it.
         let Unchecked { iss } = dangerous::insecure_decode_claims(token)?;
+        let iss = iss.ok_or(Fault::Issuer)?;
         let mut issuers = self.issuers.iter();
         let keys = issuers.find(|keys| keys.issuer.as_str() == iss);
         let keys = keys.ok_or(Fault::Issuer)?;
@@ -271,15 +271,28 @@ impl Guard for Tokens {
 
 #[cfg(test)]
 mod tests {
-    use super::{ErrorKind, Fault};
+    use super::{ErrorKind, Fault, Tokens};
+    use crate::{Https, Settings};
+
+    #[tokio::test]
+    async fn the_log_says_that_a_token_names_no_issuer() {
+        let settings = Settings {
+            issuers: vec!["https://login.example.com".parse().unwrap()],
+            address: "https://mcp.example.com/mcp".parse().unwrap(),
+            audience: None,
+            scope: None,
+            write_scope: "mcp:write".parse().unwrap(),
+        };
+        let tokens = Tokens::new(settings, &Https::new(None).unwrap());
+        // {"alg":"ES256","typ":"JWT"} and {"sub":"ana"}
+        let (header, claims) = ("eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCJ9", "eyJzdWIiOiJhbmEifQ");
+        let answer = tokens.read(&format!("{header}.{claims}.AA")).await;
+        assert_eq!(answer.err(), Some(Fault::Issuer));
+    }
 
     #[test]
     fn the_log_says_which_claim_is_missing() {
-        for (claim, fault) in [
-            ("aud", Fault::Audience),
-            ("exp", Fault::Time),
-            ("iss", Fault::Issuer),
-        ] {
+        for (claim, fault) in [("aud", Fault::Audience), ("exp", Fault::Time)] {
             let error = ErrorKind::MissingRequiredClaim(claim.to_owned());
             assert_eq!(Fault::from(jsonwebtoken::errors::Error::from(error)), fault);
         }
