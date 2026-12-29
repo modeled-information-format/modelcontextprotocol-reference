@@ -126,7 +126,7 @@ that I can sign, approve, and roll back each one.*
 - 8.3 THE conformance check SHALL fail when a scenario outside that list fails, and when one on
   the list passes. It SHALL also fail when a scenario is skipped, unless the skip is listed.
 - 8.4 THE server SHALL pass the suite's Tasks and Skills server scenarios. The suite always skips
-  `tasks-status-notifications`, so a test of the project's own SHALL cover it.
+  `tasks-status-notifications`, which is a known gap in `design.md`.
 - 8.5 THE repository SHALL contain CI and release workflows. They SHALL NOT run while the
   repository is private.
 - 8.6 A traceability page SHALL map each server "MUST" in the specification and the included

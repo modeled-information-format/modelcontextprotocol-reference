@@ -48,7 +48,7 @@ stops the server with the file named.
 ## Phase 4: Skills, Tasks, and Apps (v0.4.0)
 
 - [ ] 4.1 `mcpref-skills`, from a mounted image (1.5, 5.1 to 5.4, 6.1)
-- [ ] 4.2 `mcpref-tasks` (6.1 to 6.3)
+- [ ] 4.2 `mcpref-tasks`: check `rmcp` for status notifications first (6.1 to 6.3, 8.4)
 - [ ] 4.3 `mcpref-apps` (6.1)
 
 **Gate:** the suite's Skills and Tasks server scenarios pass (8.4).
