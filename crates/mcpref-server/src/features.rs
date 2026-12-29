@@ -13,6 +13,8 @@ mod completion;
 pub mod content;
 #[cfg(feature = "http")]
 mod http;
+#[cfg(feature = "https")]
+mod https;
 #[cfg(feature = "input")]
 mod input;
 #[cfg(feature = "prompts")]
@@ -23,6 +25,8 @@ mod resources;
 mod stdio;
 #[cfg(feature = "subscriptions")]
 mod subscriptions;
+#[cfg(feature = "telemetry")]
+mod telemetry;
 #[cfg(feature = "tools")]
 pub mod tools;
 
@@ -36,6 +40,8 @@ pub(crate) const TRANSPORTS: &[&dyn Transport] = &[
 
 /// What the server offers.
 pub(crate) const FEATURES: &[&dyn Feature] = &[
+    #[cfg(feature = "https")]
+    &https::Certificates,
     #[cfg(feature = "content")]
     &content::Content,
     #[cfg(feature = "tools")]
@@ -52,6 +58,8 @@ pub(crate) const FEATURES: &[&dyn Feature] = &[
     &subscriptions::Subscriptions,
     #[cfg(feature = "auth")]
     &auth::Extensions,
+    #[cfg(feature = "telemetry")]
+    &telemetry::Telemetry,
 ];
 
 /// The folders that the content folder may have, one for each kind of content.

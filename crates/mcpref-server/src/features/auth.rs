@@ -1,10 +1,9 @@
 //! Joins the token checks to the HTTP transport.
 
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use clap::{ArgMatches, Args, Command, FromArgMatches};
-use mcpref_auth::{GrantExtension, Https, Issuer, Scope, Tokens};
+use mcpref_auth::{GrantExtension, Issuer, Scope, Tokens};
 use mcpref_core::ServerBuilder;
 use mcpref_http::Settings;
 
@@ -30,9 +29,6 @@ struct AuthOptions {
         default_value = "mcp:write"
     )]
     write_scope: Scope,
-    /// Also trust the certificate authorities in this PEM file, for an issuer inside a company.
-    #[arg(long, value_name = "PATH", requires = "issuer")]
-    ca_file: Option<PathBuf>,
     /// Tell clients that a program can get a token for itself from the issuer, with OAuth Client Credentials.
     #[arg(long, requires = "issuer")]
     client_credentials: bool,
@@ -71,18 +67,13 @@ pub fn options(command: Command) -> Command {
 }
 
 /// Turns authorization on if there is an issuer.
-pub fn guarded(mut settings: Settings, options: &ArgMatches) -> Result<Settings, StartError> {
-    let options = AuthOptions::from_arg_matches(options).map_err(StartError::parts)?;
+pub fn guarded(mut settings: Settings, matches: &ArgMatches) -> Result<Settings, StartError> {
+    let options = AuthOptions::from_arg_matches(matches).map_err(StartError::parts)?;
     let address = settings.public_url.clone();
     let Some(address) = address.filter(|_| !options.issuer.is_empty()) else {
         return Ok(settings);
     };
-    let more = options.ca_file.as_ref();
-    let more = more
-        .map(|path| std::fs::read(path).map_err(|error| StartError::certificates(path, &error)));
-    let more = more.transpose()?;
-    let https = Https::new(more.as_deref())
-        .map_err(|error| StartError::certificates(&options.ca_file.unwrap_or_default(), &error))?;
+    let https = super::https::client(matches)?;
     let rules = mcpref_auth::Settings {
         issuers: options.issuer,
         address,

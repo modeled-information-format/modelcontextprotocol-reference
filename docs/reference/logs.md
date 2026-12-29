@@ -52,6 +52,15 @@ With authorization on, there are also these:
 | `keys_unavailable` | The keys of an issuer cannot be read. The last ones count for a day |
 <!-- end: auth -->
 
+<!-- only: telemetry -->
+With traces or metrics on, there are also these:
+
+| Event | When |
+|---|---|
+| `metrics_listening` | The server answers at `/metrics` on `port` |
+| `traces_lost` | The collector did not take some traces. The server goes on |
+<!-- end: telemetry -->
+
 <!-- only: tools -->
 ## The audit log
 

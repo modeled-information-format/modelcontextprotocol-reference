@@ -29,6 +29,7 @@ crate, because it uses ordinary tools and resources.
 | `mcpref-completion` | `completion` | `prompts` | Completion for prompt arguments and templates | 2 |
 | `mcpref-input` | `input` | `tools` | Multi round-trip requests, elicitation, signed `requestState` | 2 |
 | `mcpref-subscriptions` | `subscriptions` | `resources` | `subscriptions/listen` | 2 |
+| `mcpref-https` | through others | | Requests to other systems, with the root certificates | 3 |
 | `mcpref-http` | `http` | | Streamable HTTP, `Origin` and `Host` checks, health checks | 3 |
 | `mcpref-telemetry` | `telemetry` | | OpenTelemetry export and the metrics endpoint | 3 |
 | `mcpref-auth` | `auth` | `http` | Protected Resource Metadata, token and scope checks, and the two authorization extensions | 3 |
@@ -46,7 +47,8 @@ because the specification asks developers to choose each one.
 ## How crates join
 
 The "Needs" column lists the features that a feature turns on. Apart from those, a feature crate
-depends only on `mcpref-core` and, where it reads files, on `mcpref-content`. (2.3, 2.4)
+depends only on `mcpref-core` and, where it reads files, on `mcpref-content`, or, where it calls other
+systems, on `mcpref-https`. (2.3, 2.4)
 
 Skills and Apps serve their files as resources, so the `resources` capability is advertised whenever
 one of them is on. A program built with no transport stops at start-up and says so.
@@ -192,8 +194,9 @@ The server emits signals. Whoever runs the platform decides who hears about them
 - **Telemetry** is not in the default build, because OpenTelemetry brings many dependencies. Export and
   the metrics endpoint have separate switches, both off. No label holds a user, tenant, or document.
   (9.6, 9.8)
-- `rmcp` reads `traceparent` and `tracestate` from a request's `_meta`. They come from the client, so
-  they only link traces. (9.7)
+- Traces and metrics are made from the events of the log, so they can hold nothing that it does not. (9.2)
+- `traceparent` comes from the client, in a request's `_meta`. The core reads only its two numbers, and only
+  the trace uses them. `tracestate`, `baggage`, and the client's choice to record nothing are ignored. (9.7)
 - If a log or telemetry signal fails while the server runs, the server drops it and keeps serving. The
   audit log is the exception. (9.3)
 
@@ -338,3 +341,6 @@ result. The status says that it came from a local run.
 | D27 | Only signed JSON Web Tokens count, with a key that the issuer publishes | Derived from 4.6: asking the issuer about every token would need credentials for it in the server |
 | D28 | The issuer's keys are read when the first token comes. They count as new for an hour, and for a day if the issuer is away | Derived from 4.6: the server starts and goes on without the issuer, and a withdrawn key stops counting |
 | D29 | A caller's name holds the issuer, whether it is a user or a client, and its name there | Derived from 4.11 and 6.3: two issuers can give the same name to different people. A token names no user when `sub` is missing or repeats the client, as RFC 9068 asks |
+| D30 | Traces and metrics are made from the events of the log. The core passes each event on, whatever the level of the log | Derived from 9.2 while building 3.5: a second set of signals would need its own proof that it holds nothing private |
+| D31 | One crate, `mcpref-https`, makes every request to another system, and `--ca-file` counts for all of them | Derived from 7.3 while building 3.5: two features now make requests |
+| D32 | The headers for a collector come from the variables of OpenTelemetry, and need `https`, except on this computer | Derived from 9.2: they can hold a credential, which has no place in a command line |

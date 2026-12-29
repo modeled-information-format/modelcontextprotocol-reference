@@ -13,6 +13,7 @@ pub mod log;
 mod page;
 mod provider;
 mod server;
+mod trace;
 
 pub use change::{Change, Changes, Listener, SubscriptionProvider};
 pub use context::{CallContext, Caller, Progress};
@@ -24,6 +25,7 @@ pub use provider::{
     Answer, CompletionProvider, ExtensionProvider, PromptProvider, ResourceProvider, ToolProvider,
 };
 pub use server::{Server, ServerBuilder};
+pub use trace::TraceParent;
 
 /// The one protocol revision that the server supports.
 pub const PROTOCOL_VERSION: rmcp::model::ProtocolVersion =

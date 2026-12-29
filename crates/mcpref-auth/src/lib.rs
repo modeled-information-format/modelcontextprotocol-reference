@@ -5,12 +5,10 @@
 //! never logs one.
 
 mod extension;
-mod https;
 mod keys;
 mod settings;
 mod token;
 
 pub use extension::GrantExtension;
-pub use https::{CertificateError, Https};
 pub use settings::{AuthError, Issuer, Scope, Settings};
 pub use token::Tokens;

@@ -39,8 +39,8 @@ refuse() {
     if [ -d "$work/$1" ]; then rmdir "$work/$1" || fail "it left files behind for: $*"; fi
 }
 
-# Every feature is offered, and nothing else is. `content` comes with the features that need it.
-known="$(sed -n '/^\[features\]/,/^$/s/^\([a-z-]*\) = .*/\1/p' crates/mcpref-server/Cargo.toml | grep -vxE 'default|content' | sort | xargs)"
+# Every feature is offered, and nothing else is. `content` and `https` come with the features that need them.
+known="$(sed -n '/^\[features\]/,/^$/s/^\([a-z-]*\) = .*/\1/p' crates/mcpref-server/Cargo.toml | grep -vxE 'default|content|https' | sort | xargs)"
 offered="$(sed -n 's/^choices = \[\(.*\)\]/\1/p' cargo-generate.toml | tr -d '" ' | tr ',' '\n' | sort | xargs)"
 [ "$known" = "$offered" ] || fail "cargo-generate.toml offers '$offered', and the features are '$known'"
 
@@ -63,7 +63,7 @@ check() {
     git add -A
     if git grep -nIi mcpref; then fail "$name still has the name of the template"; fi
     if git grep -nI 'modelcontextprotocol-reference' -- ':!README.md'; then fail "$name still points to the template"; fi
-    if git grep -nIE "(only|end): (template|content|${known// /|})"; then fail "$name still has a mark"; fi
+    if git grep -nIE "(only|end): (template|content|https|${known// /|})"; then fail "$name still has a mark"; fi
     for gone in "$@"; do
         if git grep -nIE "$gone" -- ':!scripts/features.mjs' ':!scripts/new.mjs'; then fail "$name still refers to $gone"; fi
     done
@@ -74,11 +74,11 @@ check() {
 }
 
 generate my-smallest "A server" com.example stdio || fail "$(cat "$work/log")"
-check my-smallest 'my[-_]smallest[-_](http|auth|tools|custom|example|testkit|content|resources|prompts|completion|input|subscriptions)' \
-    'feature = "(http|auth|tools|example|content|resources|prompts|completion|input|subscriptions)"' 'mount-content|content\.Dockerfile|ask-the-user|report-changes|serve-over-http|check-callers|let-programs-in|let-a-company|test-issuer'
+check my-smallest 'my[-_]smallest[-_](https?|auth|tools|custom|example|testkit|content|resources|prompts|completion|input|subscriptions|telemetry)' \
+    'feature = "(https?|auth|tools|example|content|resources|prompts|completion|input|subscriptions|telemetry)"' 'mount-content|content\.Dockerfile|ask-the-user|report-changes|serve-over-http|check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
 
 generate my-small "A server" org.example.tools-team stdio,http,tools || fail "$(cat "$work/log")"
-check my-small 'my[-_]small[-_](auth|example|content|resources|prompts|completion|input|subscriptions)' 'feature = "(auth|example|content|resources|prompts|completion|input|subscriptions)"' 'check-callers|let-programs-in|let-a-company|test-issuer'
+check my-small 'my[-_]small[-_](https|auth|example|content|resources|prompts|completion|input|subscriptions|telemetry)' 'feature = "(https|auth|example|content|resources|prompts|completion|input|subscriptions|telemetry)"' 'check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
 (
     cd "$work/my-small"
     just new tool say_hello

@@ -1,8 +1,11 @@
 //! Requests to other systems, over HTTPS.
+//!
+//! The program holds the root certificates itself, because an empty container has none. The operator can add
+//! more from a file.
 
 use std::time::Duration;
 
-use axum::http::Uri;
+use http::{Request, Response, Uri};
 use serde::de::DeserializeOwned;
 use ureq::Agent;
 use ureq::tls::{Certificate, PemItem, RootCerts, TlsConfig, parse_pem};
@@ -48,22 +51,27 @@ impl Https {
         let config = Agent::config_builder()
             .tls_config(tls)
             .max_redirects(0)
+            .http_status_as_error(false)
             .timeout_global(Some(LONGEST_ANSWER))
             .build();
         Ok(Self(config.into()))
     }
 
-    /// Reads a JSON document, or gives `None` if there is none to be had. It blocks.
-    pub(crate) fn json<T: DeserializeOwned>(&self, url: &str) -> Option<T> {
+    /// Reads a JSON document from a safe address, or gives `None` if there is none to be had. It blocks.
+    pub fn json<T: DeserializeOwned>(&self, url: &str) -> Option<T> {
         if !is_safe(url) {
             return None;
         }
-        let mut answer = self.0.get(url).call().ok()?;
-        if answer.status() != 200 {
-            return None;
-        }
-        let body = answer.body_mut().with_config().limit(MOST_BYTES);
-        serde_json::from_slice(&body.read_to_vec().ok()?).ok()
+        let answer = self.send(Request::get(url).body(Vec::new()).ok()?)?;
+        let is_found = answer.status() == 200;
+        is_found.then(|| serde_json::from_slice(answer.body()).ok())?
+    }
+
+    /// Sends a request, encrypted or not, as its address says. Gives `None` if there is no answer. It blocks.
+    pub fn send(&self, request: Request<Vec<u8>>) -> Option<Response<Vec<u8>>> {
+        let (head, body) = self.0.run(request).ok()?.into_parts();
+        let body = body.into_with_config().limit(MOST_BYTES).read_to_vec();
+        Some(Response::from_parts(head, body.ok()?))
     }
 }
 

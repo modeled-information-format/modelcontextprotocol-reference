@@ -13,6 +13,8 @@ members = [
     "crates/mcpref-stdio",
     "crates/mcpref-http",
     "crates/mcpref-auth",
+    "crates/mcpref-https",
+    "crates/mcpref-telemetry",
     "crates/mcpref-example",
     "crates/mcpref-custom",
     "crates/mcpref-testkit",
@@ -31,10 +33,13 @@ repository = "https://github.com/modeled-information-format/modelcontextprotocol
 
 # Declare each dependency once, at full precision, with only the features used.
 [workspace.dependencies]
+async-trait = "0.1"
 axum = { version = "0.8.9", default-features = false }
+bytes = "1"
 base64 = { version = "0.23.1", default-features = false, features = ["std"] }
 clap = { version = "4.6.10", default-features = false, features = ["std", "help", "usage", "error-context", "derive"] }
 getrandom = "0.4.4"
+http = "1"
 hyper = { version = "1.13.1", default-features = false, features = ["http1", "server"] }
 hyper-util = { version = "0.1.22", default-features = false, features = ["http1", "server-graceful", "service", "tokio"] }
 jiff = { version = "1.1.1", default-features = false, features = ["std"] }
@@ -54,6 +59,11 @@ toml = { version = "1.2.3", default-features = false, features = ["parse", "serd
 tower-http = { version = "0.6.11", default-features = false, features = ["cors", "timeout"] }
 tracing = { version = "0.1.45", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "0.3.24", default-features = false, features = ["registry", "std"] }
+opentelemetry = { version = "0.33.1", default-features = false, features = ["trace"] }
+opentelemetry-http = { version = "0.33.1", default-features = false }
+opentelemetry-otlp = { version = "0.33.1", default-features = false, features = ["http-proto", "trace"] }
+opentelemetry_sdk = { version = "0.33.1", default-features = false, features = ["trace"] }
+prometheus-client = "0.26.0"
 ureq = { version = "3.6.1", default-features = false, features = ["_aws-lc-rs", "rustls-no-provider"] }
 webpki-root-certs = "1.0.12"
 yaml_serde = "0.10.7"
@@ -100,6 +110,14 @@ version = "0.1.0"
 
 [workspace.dependencies.mcpref-auth]
 path = "crates/mcpref-auth"
+version = "0.1.0"
+
+[workspace.dependencies.mcpref-https]
+path = "crates/mcpref-https"
+version = "0.1.0"
+
+[workspace.dependencies.mcpref-telemetry]
+path = "crates/mcpref-telemetry"
 version = "0.1.0"
 
 [workspace.dependencies.mcpref-example]

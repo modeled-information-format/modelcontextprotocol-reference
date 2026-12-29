@@ -7,11 +7,12 @@ use jsonwebtoken::{Algorithm, DecodingKey, Validation, dangerous, decode, decode
 use mcpref_core::Caller;
 use mcpref_core::log::Event;
 use mcpref_http::{Checked, Guard, Refusal};
+use mcpref_https::Https;
 use serde::Deserialize;
 use serde_json::json;
 
+use crate::Settings;
 use crate::keys::{Keys, NoKey};
-use crate::{Https, Settings};
 
 /// The signatures that count. Each needs a key that only the issuer has, so a secret that an issuer
 /// publishes by mistake signs nothing.

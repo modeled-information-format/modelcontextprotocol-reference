@@ -15,5 +15,8 @@ Over HTTP, it opens the port that `--listen` names.
 <!-- only: auth -->
 It connects over HTTPS to the issuers that `--issuer` names, and to the address of the keys in their metadata.
 <!-- end: auth -->
+<!-- only: telemetry -->
+It sends traces to the collector that `--trace-export` names, and opens the port that `--metrics` names.
+<!-- end: telemetry -->
 
 Your own code can do more: it runs with all the rights of the program. Keep this section up to date.

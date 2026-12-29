@@ -122,6 +122,10 @@ pub enum NetworkFault {
     NoAuthorization,
     /// Requests would cross a network in clear text.
     NoHttps,
+    /// Traces cannot be sent as the settings say.
+    Traces,
+    /// Others could read the metrics.
+    OpenMetrics,
     /// The address cannot be used.
     Address,
 }
@@ -146,12 +150,26 @@ impl NetworkFault {
                 2,
                 "give the https address of the proxy with --public-url, or add --allow-plain-http to accept the risk",
             ),
+            Self::Traces => (
+                "traces-invalid",
+                "Traces cannot be sent with these settings",
+                400,
+                2,
+                "use https for a collector that needs headers, and check the variables that start with OTEL_",
+            ),
+            Self::OpenMetrics => (
+                "metrics-open",
+                "The metrics would be open to others",
+                400,
+                2,
+                "use an address of this computer, or add --allow-open-metrics to accept the risk",
+            ),
             Self::Address => (
                 "address-unusable",
                 "The address cannot be used",
                 500,
                 5,
-                "stop the other program that uses the port, or choose another address with --listen",
+                "stop the other program that uses the port, or choose another address",
             ),
         }
     }

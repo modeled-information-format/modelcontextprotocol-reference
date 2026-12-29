@@ -5,8 +5,7 @@ use std::str::FromStr;
 
 use axum::http::Uri;
 use mcpref_http::PublicUrl;
-
-use crate::https::is_safe;
+use mcpref_https::is_safe;
 
 /// Why a setting cannot be used.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]

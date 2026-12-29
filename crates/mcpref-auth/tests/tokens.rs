@@ -10,9 +10,10 @@ mod tokens {
     use axum::http::header::AUTHORIZATION;
     use axum::http::{HeaderMap, HeaderValue, StatusCode};
     use jsonwebtoken::{Algorithm, EncodingKey, Header, encode, get_current_timestamp};
-    use mcpref_auth::{AuthError, CertificateError, Https, Issuer, Scope, Settings, Tokens};
+    use mcpref_auth::{AuthError, Issuer, Scope, Settings, Tokens};
     use mcpref_core::Caller;
     use mcpref_http::{Guard, Refusal};
+    use mcpref_https::Https;
     use serde_json::{Value, json};
 
     use super::issuer::{FakeIssuer, SERVER, Signer};
@@ -495,19 +496,6 @@ mod tokens {
             let tokens = Tokens::new(settings(&issuer), &Https::new(more).unwrap());
             let answer = send(&tokens, &token, false).await;
             assert_eq!(answer.is_ok(), trusted);
-        }
-    }
-
-    #[test]
-    fn a_file_without_certificates_is_refused() {
-        let key = rcgen::KeyPair::generate().unwrap().serialize_pem();
-        for (text, expected) in [
-            ("", CertificateError::Missing),
-            ("not a certificate", CertificateError::Missing),
-            (key.as_str(), CertificateError::Invalid),
-        ] {
-            let error = Https::new(Some(text.as_bytes())).unwrap_err();
-            assert_eq!(error, expected, "{text}");
         }
     }
 
