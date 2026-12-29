@@ -64,6 +64,17 @@ mod http {
     }
 
     #[test]
+    fn only_this_computer_is_served_unless_an_option_says_otherwise() {
+        let mut help = Command::new(env!("CARGO_BIN_EXE_mcpref"));
+        let output = help.args(["http", "--help"]).output().unwrap();
+        let text = String::from_utf8(output.stdout).unwrap();
+        let (_, listen) = text.split_once("--listen <ADDRESS>").expect(&text);
+        let (listen, _) = listen.split_once("\n  --").unwrap_or((listen, ""));
+        let default = listen.split_once("[default: ").expect(listen).1;
+        assert!(default.starts_with("127.0.0.1:"), "{default}");
+    }
+
+    #[test]
     fn a_client_is_served_until_the_system_stops_the_program() {
         let (mut child, mut log, port) = start();
         let body =

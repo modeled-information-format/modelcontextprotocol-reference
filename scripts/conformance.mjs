@@ -65,6 +65,11 @@ function compare(results) {
     if (status !== want) faults.push([`${scenario}: ${status}, and not ${want}`, ...reasons].join('\n    '));
   }
   for (const scenario of [...Object.keys(EXPECTED), ...MORE]) if (!results.has(scenario)) faults.push(`${scenario} is listed and did not run`);
+  // A scenario that a page names as the test of a rule has to pass.
+  const pages = ['specification-rules.md', 'evidence.md'].map((page) => readFileSync(`docs/specs/reference-server/${page}`, 'utf8'));
+  for (const [, scenario] of pages.join('').matchAll(/`suite: ([\w-]+)`/g)) {
+    if (results.get(scenario)?.status !== 'SUCCESS') faults.push(`${scenario} is named as the test of a rule, and did not pass`);
+  }
   return faults;
 }
 

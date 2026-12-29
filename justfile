@@ -20,6 +20,8 @@ rust-checks: lint doc-test doc-build
 gate: check features container
     # only: template
     just check-new template
+    # What shows that each requirement is met
+    node scripts/check-requirements.mjs --show
     # end: template
 
 # Build and test with no feature, each one, and all of them
