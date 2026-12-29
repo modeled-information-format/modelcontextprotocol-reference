@@ -27,7 +27,8 @@ pub trait Event: Send + Sync + 'static {
     const DESCRIPTION: &'static str;
 
     /// What a client can choose, such as a filter. A struct with `#[serde(deny_unknown_fields)]`, so that a
-    /// mistake in a filter does not give the client more than it asked for.
+    /// mistake in a filter does not give the client more than it asked for. In an enum with a tag, write a
+    /// variant without fields as `All {}`, not `All`, which ignores other names without a sign in the schema.
     type Arguments: DeserializeOwned + JsonSchema + Send + Sync + 'static;
 
     /// What the client gets. Keep it small: enough to know what happened, and not all of the content.

@@ -3,7 +3,7 @@
 #   smallest   only standard input and output
 #   small      with tools and tasks; then adds a tool, which has to answer from a container
 #   web-only   over HTTP alone, with skills and other files
-#   by-auth    authorization, which turns HTTP on, and pages without tasks
+#   by-auth    authorization, which turns HTTP on, pages without tasks, a server card, and events
 #   everything all features, with a description full of marks that mean something to a shell or to Rust
 # Also checks that an answer that cannot be used is refused.
 #

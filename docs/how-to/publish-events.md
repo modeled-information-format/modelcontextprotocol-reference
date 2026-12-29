@@ -18,7 +18,8 @@ then, or keep a stream open. This needs the feature `events`.
    - `DESCRIPTION`, to say what the event is and when it happens. A model reads it to choose the event.
    - `Arguments`, to what a client can choose. The comment of each field becomes its description. Every struct
      in it needs `#[serde(deny_unknown_fields)]`, or the server does not start. Otherwise a misspelled filter
-     would give the client more than it asked for.
+     would give the client more than it asked for. In an enum with a tag, write a variant without fields as `All {}`,
+     not `All`: the server cannot see that `All` ignores other names.
    - `Payload`, to what the client gets: enough to know what happened, and not the full content. A tool can give
      the rest. The limit is 64 KiB.
    - `access`, to say who may hear of the event. Until you do, the answer is nobody. If you cannot find out,
@@ -91,6 +92,9 @@ A tool built like this always needs the feature `events`.
   there. Another copy of the server has its own feed, so run one copy, or publish the same events to each.
 - **An event is data from outside.** A model may read it, so treat it as you would the result of a tool.
 - **Once clients use an event, only add to it.** If an old client would fail, make an event with a new name.
-- At most 64 streams can be open at once. `--max-event-streams` changes that. Polls have no such limit.
+- At most 64 streams can be open at once. `--max-event-streams` changes that. A caller with a token can have a quarter
+  of them. Polls have no such limit.
+- If `access` takes longer than 5 seconds, or your code panics, the client gets an error, and a stream ends with that
+  error. Nothing is sent, because nobody knows who may have it.
 - With authorization on, a stream ends after an hour, because the token may have expired. The client opens a new
   one with a valid token, goes on from its cursor, and misses nothing.

@@ -1,7 +1,6 @@
 //! Answers the methods of the extension.
 
 use std::collections::BTreeMap;
-use std::sync::Arc;
 
 use jiff::Timestamp;
 use mcpref_core::{Answer, CallContext, Caller, ExtensionProvider, page};
@@ -10,11 +9,11 @@ use rmcp::model::JsonObject;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-use tokio::sync::Semaphore;
 
 use crate::feed::{Place, Reader, oldest};
+use crate::places::Places;
 use crate::registry::Entry;
-use crate::{Access, fault, stream};
+use crate::{Access, author, fault, stream};
 
 /// How many types of events go on one page of the list.
 const PAGE_SIZE: usize = 50;
@@ -29,8 +28,7 @@ const NEXT_POLL: u64 = 5000;
 pub struct Events {
     entries: BTreeMap<&'static str, Entry>,
     now: fn() -> Timestamp,
-    streams: Arc<Semaphore>,
-    most_streams: usize,
+    streams: Places,
 }
 
 /// What a client wants to hear of, and from where on.
@@ -76,12 +74,10 @@ impl Events {
         streams: usize,
         now: fn() -> Timestamp,
     ) -> Self {
-        let most_streams = streams.min(Semaphore::MAX_PERMITS);
         Self {
             entries,
             now,
-            streams: Arc::new(Semaphore::new(most_streams)),
-            most_streams,
+            streams: Places::new(streams),
         }
     }
 
@@ -106,7 +102,7 @@ impl Events {
         let entry = self.entries.get(wanted.name.as_str());
         let entry = entry.ok_or_else(|| fault::not_found("event"))?;
         let reader = (entry.open)(wanted.arguments.take(), caller)?;
-        if reader.access().await == Access::Refused {
+        if author::access(reader.as_ref()).await? == Access::Refused {
             return Err(fault::forbidden("no access"));
         }
         let oldest = wanted.max_age_ms.map(|age| oldest((self.now)(), age));
@@ -140,8 +136,7 @@ impl Events {
     ) -> Result<JsonObject, ErrorData> {
         let mut wanted: Wanted = read(params)?;
         let (reader, place) = self.open(&mut wanted, call.caller.clone()).await?;
-        let full = |_| fault::exhausted("streams", self.most_streams);
-        let _place = self.streams.try_acquire().map_err(full)?;
+        let _held = self.streams.take(&call.caller)?;
         let heartbeat = stream::heartbeat(wanted.heartbeat_ms);
         stream::run(reader.as_ref(), place, heartbeat, &call).await;
         Ok(object(json!({"_meta": call.notices.meta()})))
@@ -187,13 +182,13 @@ impl ExtensionProvider for Events {
         params: Option<Value>,
         context: CallContext,
     ) -> Answer<'_, JsonObject> {
-        Box::pin(async move {
+        Box::pin(author::answered(async move {
             match method {
                 "events/list" => self.list(params),
                 "events/poll" => self.poll(params, context).await,
                 "events/stream" => self.stream(params, context).await,
                 _ => Err(self.no_webhook(method, params, &context.caller)),
             }
-        })
+        }))
     }
 }

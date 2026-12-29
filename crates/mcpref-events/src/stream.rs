@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use tokio::time::Instant;
 
 use crate::feed::{Place, Reader};
-use crate::{Access, fault};
+use crate::{Access, author, fault};
 
 /// How long a stream may be silent, unless the client suggests something else.
 const USUAL_HEARTBEAT: Duration = Duration::from_secs(30);
@@ -105,20 +105,29 @@ impl Stream<'_> {
 
     /// Ends the stream if the caller may not hear of the event any more.
     async fn check(&mut self) -> Result<(), Over> {
-        if self.reader.access().await == Access::Allowed {
-            self.checked = Instant::now();
-            return Ok(());
-        }
-        let params = json!({"error": fault::forbidden("access revoked")});
+        let error = match author::access(self.reader).await {
+            Ok(Access::Allowed) => {
+                self.checked = Instant::now();
+                return Ok(());
+            },
+            Ok(Access::Refused) => fault::forbidden("access revoked"),
+            Err(error) => error,
+        };
+        let params = json!({"error": error});
         self.send("notifications/events/terminated", params).await?;
         Err(Over)
     }
 
     async fn tell(&mut self, start: Place) -> Over {
-        match self.tell_all(start).await {
-            Err(over) => over,
-            Ok(never) => match never {},
+        match author::caught(self.tell_all(start)).await {
+            Ok(Err(Over)) => {},
+            Ok(Ok(never)) => match never {},
+            Err(error) => {
+                let params = json!({"error": error});
+                let _ = self.send("notifications/events/terminated", params).await;
+            },
         }
+        Over
     }
 
     async fn tell_all(&mut self, start: Place) -> Result<std::convert::Infallible, Over> {

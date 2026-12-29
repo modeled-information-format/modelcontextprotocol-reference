@@ -58,7 +58,15 @@ mod events {
         type Payload = Fell;
 
         async fn access(&self, _: &Caller, place: &Place) -> Access {
-            if place.town != "atlantis" && self.open.load(Ordering::SeqCst) {
+            let is_open = self.open.load(Ordering::SeqCst);
+            assert!(
+                is_open || place.town != "broken",
+                "the author made a mistake"
+            );
+            if !is_open && place.town == "stuck" {
+                std::future::pending::<()>().await;
+            }
+            if place.town != "atlantis" && is_open {
                 Access::Allowed
             } else {
                 Access::Refused
@@ -66,6 +74,7 @@ mod events {
         }
 
         fn matches(&self, place: &Place, fell: &Fell) -> bool {
+            assert_ne!(place.town, "strange", "the author made a mistake");
             place.town == fell.town
         }
     }
@@ -562,6 +571,63 @@ mod events {
         assert_eq!(third.hear("Event").await["eventId"], "one");
         open[0].id = 9;
         open[0].poll(oslo()).await;
+    }
+
+    #[tokio::test]
+    async fn one_caller_does_not_take_every_stream() {
+        let sky = Sky::new(9);
+        let ana = |_: &_| Some(Caller::verified("ana"));
+        let bo = |_: &_| Some(Caller::verified("bo"));
+        let mut first = Client::new(sky.server.clone().with_callers(ana));
+        first.ask("events/stream", oslo()).await;
+        first.hear("Active").await;
+        let mut second = Client::new(sky.server.clone().with_callers(ana));
+        let error = second.error("events/stream", oslo()).await;
+        check("ResourceExhaustedError", &error);
+        assert_eq!(error["data"], json!({"limit": "streamsOfCaller", "max": 1}));
+        let mut other = Client::new(sky.server.clone().with_callers(bo));
+        other.ask("events/stream", oslo()).await;
+        other.hear("Active").await;
+    }
+
+    fn town(name: &str) -> Value {
+        json!({"name": "rain.fell", "arguments": {"town": name}})
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn code_that_fails_or_hangs_still_gets_an_answer() {
+        let sky = Sky::new(9);
+        let mut client = sky.client();
+        let start = client.poll(town("strange")).await["cursor"].clone();
+        sky.rain("one", "oslo", 0);
+        let strange = with(town("strange"), "cursor", start);
+        let error = client.error("events/poll", strange).await;
+        assert_eq!(error["code"], -32603);
+        sky.open.store(false, Ordering::SeqCst);
+        for (method, name) in [
+            ("events/poll", "broken"),
+            ("events/poll", "stuck"),
+            ("events/stream", "broken"),
+            ("events/stream", "stuck"),
+        ] {
+            let error = client.error(method, town(name)).await;
+            assert_eq!(error["code"], -32603, "{method} {name}");
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_stream_ends_with_a_reason_when_code_fails_or_hangs() {
+        for name in ["strange", "broken", "stuck"] {
+            let sky = Sky::new(9);
+            let mut client = sky.client();
+            client.ask("events/stream", town(name)).await;
+            client.hear("Active").await;
+            sky.open.store(false, Ordering::SeqCst);
+            sky.rain("one", name, 0);
+            let said = client.hear("Terminated").await;
+            assert_eq!(said["error"]["code"], -32603, "{name}");
+            client.end().await;
+        }
     }
 
     #[tokio::test]

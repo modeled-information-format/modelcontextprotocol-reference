@@ -3,9 +3,11 @@
 //! An author describes a type of event, and publishes what happens to its [`Feed`]. The client asks for the
 //! news now and then, or keeps a stream open. Both read the same feed.
 
+mod author;
 mod event;
 mod fault;
 mod feed;
+mod places;
 mod provider;
 mod registry;
 mod stream;

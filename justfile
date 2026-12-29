@@ -35,7 +35,7 @@ container FEATURES="":
     scripts/container.sh {{quote(FEATURES)}}
 
 # only: template
-# Add a tool and a feature to a copy of this project, and check the copy
+# Add a tool, an event, and a feature to a copy of this project, and check the copy
 check-new:
     scripts/check-new.sh
 

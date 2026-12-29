@@ -228,7 +228,10 @@ streams read the same feed, so a client can change from one to the other with it
   it asks at the start, before each batch of events, and at least once for each heartbeat. (6.9)
 - Every struct in the arguments has to refuse names that it does not know, or the server does not start. A
   misspelled filter would otherwise give a client more than it asked for.
-- Streams have a limit of their own, and do not count as tool calls. (10.9)
+- Streams have a limit of their own, and do not count as tool calls. A caller with a token may have a quarter of
+  them, so that it does not keep the others out. (10.9)
+- If the code of an event panics, or takes more than 5 seconds to say who may hear of it, the client gets an error and
+  nothing else. A stream ends with that error. (6.9)
 - A stream of a caller with a token ends after an hour. `rmcp` checks a token only when a request arrives, so the
   client has to come back with a valid one.
 - The core gives an extension a way to send notifications for the request that it answers. It also compares the

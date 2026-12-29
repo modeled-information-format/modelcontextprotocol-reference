@@ -121,7 +121,7 @@ This option is for events. [Tell clients about events](../how-to/publish-events.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--max-event-streams NUMBER` | 64 | How many streams of events may be open at once, from 1 to 1024. The next one is told to try again |
+| `--max-event-streams NUMBER` | 64 | How many streams of events may be open at once, from 1 to 1024. One caller with a token may have a quarter of them. The next one is told to try again |
 <!-- end: events -->
 
 <!-- only: tasks -->
