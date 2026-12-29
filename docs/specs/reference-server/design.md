@@ -255,7 +255,8 @@ access, and gives the rest to the trait `Delivery`. (6.4, 6.9, D39)
 - An address that agreed counts for this caller while one of its subscriptions there lasts. How often the server asks
   is limited for each caller and each host. (6.7)
 - Each message is signed when it is sent. After a change of the secret, both count for 10 minutes. (6.8)
-- The access is asked before each attempt, also when a message is sent again. Code that panics counts as a refusal. (6.9)
+- The access is asked before each attempt, also when a message is sent again. After a panic
+  nothing more is sent, and the subscription ends with an internal error. (6.9)
 - A caller has a limit for subscriptions and for requests on their way, so that a slow address holds up only its owner.
 
 | The specification says | Here |
@@ -410,3 +411,4 @@ result. The status says that it came from a local run.
 | D37 | Events are published to a feed in memory, and have a crate for the project's own ones, as tools do. There is no trait for a durable source yet | Derived from 6.4 and 10.1 while building 5.2: a feed takes one line to use and never waits for a client. A project that needs a durable source can write an extension of its own |
 | D38 | Requests to an address that a stranger names have a client of their own, `Outside` in `mcpref-https`, which checks the address where it is looked up | Derived from 6.5 while building 5.3: a check before the connection could be passed by a name that changes in between |
 | D39 | `mcpref-events` gives webhooks to a trait, `Delivery`, and the subscriptions are in memory behind it | Derived from 3.4, 6.3, and 6.4 while building 5.3: the feature can be left out, and a project that needs subscriptions that outlast a restart can write its own |
+| D40 | The template itself may add general hooks to `mcpref-core` and `mcpref-http` while it is built. Rule 10.8 holds for a feature that a developer adds | Derived from 10.8 while building phase 5: a stream needs notifications for its request, a sign that the server stops, and the check of `Mcp-Name`, and a card needs a path of its own. None of these hooks names a feature, so the next extension uses them as they are |

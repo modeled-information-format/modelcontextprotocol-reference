@@ -11,13 +11,13 @@ use rmcp::ErrorData;
 use rmcp::model::JsonObject;
 use serde::Deserialize;
 use serde_json::{Value, json};
-use tokio::time::Instant;
+use tokio::time::{Instant, timeout_at};
 
 use crate::address::{Address, Trusted};
 use crate::identity::identify;
 use crate::line::{Courier, Line};
 use crate::message::Message;
-use crate::post::{Office, Places, Post, reason};
+use crate::post::{MOST_AT_ONCE, Office, Places, Post, reason};
 use crate::secret::{Names, Secret, Secrets, same};
 use crate::store::{Errand, Store};
 
@@ -187,8 +187,13 @@ impl Webhooks {
     /// Waits until this caller may ask one more address, but not for long, because the client waits too.
     async fn places(&self, owner: &str) -> Result<Places, ErrorData> {
         let own = self.store.places(owner, Errand::Ask);
-        let places = tokio::time::timeout(PATIENCE, self.office.places(&own)).await;
-        places.map_err(|_| fault::exhausted("verificationsAtOnce", Errand::Ask.most()))
+        let now = Instant::now();
+        let by = now.checked_add(PATIENCE).unwrap_or(now);
+        let own = timeout_at(by, own.acquire_owned()).await;
+        let own = own.map_err(|_| fault::exhausted("verificationsAtOnce", Errand::Ask.most()))?;
+        let shared = timeout_at(by, self.office.shared()).await;
+        let shared = shared.map_err(|_| fault::exhausted("requestsAtOnce", MOST_AT_ONCE))?;
+        Ok(Places::new(own.ok(), shared))
     }
 
     /// Makes sure that the address wants the events. Otherwise anyone could make this server flood somebody

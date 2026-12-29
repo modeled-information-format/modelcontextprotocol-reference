@@ -345,8 +345,8 @@ mod webhooks {
         }
 
         /// `subscribe`, for a task of its own.
-        async fn start(self: Arc<Self>, params: Value) -> Result<Value, ErrorData> {
-            self.ask("events/subscribe", "ana", params).await
+        async fn start(self: Arc<Self>, who: String, params: Value) -> Result<Value, ErrorData> {
+            self.ask("events/subscribe", &who, params).await
         }
 
         async fn refused(&self, method: &'static str, who: &str, params: Value) -> Value {
@@ -873,6 +873,31 @@ mod webhooks {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn a_client_hears_which_limit_it_met() {
+        let sky = Arc::new(Sky::new());
+        sky.world.asks.hold(true);
+        let mut asks = Vec::new();
+        for number in 0..64 {
+            let url = format!("https://friend.example/crowded?{number}");
+            let (sky, who) = (Arc::clone(&sky), format!("caller {}", number / 4));
+            asks.push(tokio::spawn(sky.start(who, at(&url))));
+        }
+        sky.world.asks.has(64).await;
+        let late = tokio::spawn(Arc::clone(&sky).start("ana".to_owned(), at(HOOK)));
+        tokio::task::yield_now().await;
+        tokio::time::advance(Duration::from_secs(11)).await;
+        let error = late.await.unwrap().unwrap_err();
+        assert_eq!(
+            error.data,
+            Some(json!({"limit": "requestsAtOnce", "max": 64}))
+        );
+        sky.world.asks.hold(false);
+        for one in asks {
+            assert!(one.await.unwrap().is_ok());
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn many_last_messages_take_only_some_of_the_places() {
         let sky = Sky::new();
         for number in 0..20 {
@@ -892,7 +917,7 @@ mod webhooks {
         sky.world.asks.hold(true);
         let start = |params| {
             let sky = Arc::clone(&sky);
-            tokio::spawn(sky.start(params))
+            tokio::spawn(sky.start("ana".to_owned(), params))
         };
         let slow = [1, 2, 3, 4].map(|n| start(at(&format!("https://h{n}.example/crowded"))));
         sky.world.asks.has(4).await;

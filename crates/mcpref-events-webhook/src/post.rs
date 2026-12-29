@@ -12,7 +12,7 @@ use crate::message::Message;
 use crate::secret::Names;
 
 /// How many requests may be on their way at once. Each has a thread.
-const MOST_AT_ONCE: usize = 64;
+pub const MOST_AT_ONCE: usize = 64;
 
 /// Sends requests to addresses that a stranger chose. Both functions block, and end by themselves in a few
 /// seconds.
@@ -49,6 +49,18 @@ pub struct Places {
     _shared: Option<OwnedSemaphorePermit>,
 }
 
+impl Places {
+    pub const fn new(
+        own: Option<OwnedSemaphorePermit>,
+        shared: Option<OwnedSemaphorePermit>,
+    ) -> Self {
+        Self {
+            _own: own,
+            _shared: shared,
+        }
+    }
+}
+
 /// What every subscription needs to send something.
 pub struct Office {
     post: Arc<dyn Post>,
@@ -72,11 +84,12 @@ impl Office {
     /// caller with a slow address does not take the places of the others.
     pub async fn places(&self, own: &Arc<Semaphore>) -> Places {
         let own = Arc::clone(own).acquire_owned().await.ok();
-        let shared = Arc::clone(&self.places).acquire_owned().await.ok();
-        Places {
-            _own: own,
-            _shared: shared,
-        }
+        Places::new(own, self.shared().await)
+    }
+
+    /// Waits for one of the places that all callers share. The caller needs one of its own first.
+    pub async fn shared(&self) -> Option<OwnedSemaphorePermit> {
+        Arc::clone(&self.places).acquire_owned().await.ok()
     }
 
     /// Checks where an address leads. It keeps `places` as `send` does.

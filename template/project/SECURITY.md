@@ -15,6 +15,10 @@ Over HTTP, it opens the port that `--listen` names.
 <!-- only: auth -->
 It connects over HTTPS to the issuers that `--issuer` names, and to the address of the keys in their metadata.
 <!-- end: auth -->
+<!-- only: events-webhook -->
+It sends requests over HTTPS to addresses that callers with a token choose, but only on the public internet, and
+never through a proxy.
+<!-- end: events-webhook -->
 <!-- only: telemetry -->
 It sends traces to the collector that `--trace-export` names, and opens the port that `--metrics` names.
 <!-- end: telemetry -->
