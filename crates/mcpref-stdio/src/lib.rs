@@ -54,7 +54,9 @@ where
     R: AsyncRead + Send + Unpin + 'static,
     W: AsyncWrite + Send + Unpin + 'static,
 {
+    let server = server.connection();
     let transport = Current {
+        closing: server.closing().clone(),
         inner: AsyncRwTransport::new(read, write),
         refusal: None,
         open: watch::Sender::default(),
@@ -89,6 +91,8 @@ struct Current<T> {
     /// Once the input has ended, when to stop waiting for answers. It is kept here because `receive` can
     /// be dropped and called again, which must not start the time again.
     latest: Option<Instant>,
+    /// Tells the subscriptions to end.
+    closing: CancellationToken,
 }
 
 fn close(open: &watch::Sender<HashSet<RequestId>>, id: Option<&RequestId>) {
@@ -169,6 +173,7 @@ where
                 return None;
             }
             let Some(message) = self.inner.receive().await else {
+                self.closing.cancel();
                 self.latest = Some(Instant::now() + LONGEST_WAIT);
                 continue;
             };

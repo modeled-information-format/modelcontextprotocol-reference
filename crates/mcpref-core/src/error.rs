@@ -13,6 +13,9 @@ pub enum BuildError {
     /// Two providers were given for questions to the user.
     #[error("the user input was given twice; remove one")]
     InputTwice,
+    /// Two providers were given for subscriptions.
+    #[error("the subscriptions were given twice; remove one")]
+    SubscriptionsTwice,
     /// Two prompts have the same name.
     #[error("two prompts are named '{name}'; rename one")]
     PromptTwice {

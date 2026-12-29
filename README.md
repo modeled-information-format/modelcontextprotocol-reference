@@ -31,8 +31,7 @@ The rest of the protocol is not there yet.** The
 | A `scratch` container for x86-64 and ARM64 | Built |
 | Generating a project with only the features you choose | Built |
 | Resources and prompts from a mounted content image, and completion | Built |
-| Questions to the user | Built |
-| Subscriptions | Next |
+| Questions to the user, and subscriptions to changes | Built |
 | Network, authorization, and extensions | Planned |
 
 ## Create a server

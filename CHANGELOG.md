@@ -27,4 +27,6 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
   for them and for the names in resource templates, and is off by default.
 - Questions to the user: a tool, prompt, or resource can ask with a form or send the user to a page. The answers travel
   in signed state, which is refused if it was changed, is older than ten minutes, or is for another request or caller.
+- Subscriptions: a provider written in code can report that a list or resource changed, and each client that
+  subscribed is told. A subscription ends with a result when the server stops.
 - A sample content image that holds only files, and a guide to mount it in Docker and Kubernetes.

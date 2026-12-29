@@ -11,7 +11,7 @@ use rmcp::model::{
 };
 use serde_json::Value;
 
-use crate::CallContext;
+use crate::{CallContext, Changes};
 
 /// An answer that is ready later.
 pub type Answer<'a, T> = Pin<Box<dyn Future<Output = Result<T, ErrorData>> + Send + 'a>>;
@@ -27,6 +27,12 @@ pub trait ToolProvider: Send + Sync {
         request: CallToolRequestParams,
         context: CallContext,
     ) -> Answer<'_, CallToolResponse>;
+
+    /// Where this provider reports changes to its list. `None` if there are none while the server
+    /// runs.
+    fn changes(&self) -> Option<Changes> {
+        None
+    }
 }
 
 /// Offers resources: `resources/list`, `resources/templates/list`, and `resources/read`. A server can
@@ -61,6 +67,12 @@ pub trait ResourceProvider: Send + Sync {
         let _ = (template, name, given);
         None
     }
+
+    /// Where this provider reports changes to its list or to a resource. `None` if there are none while the server
+    /// runs.
+    fn changes(&self) -> Option<Changes> {
+        None
+    }
 }
 
 /// Offers prompts: `prompts/list` and `prompts/get`. A server can have several of these.
@@ -88,6 +100,12 @@ pub trait PromptProvider: Send + Sync {
         let found = prompts.iter().find(|one| one.name == prompt)?;
         let mut arguments = found.arguments.iter().flatten();
         arguments.any(|one| one.name == argument).then(Vec::new)
+    }
+
+    /// Where this provider reports changes to its list. `None` if there are none while the server
+    /// runs.
+    fn changes(&self) -> Option<Changes> {
+        None
     }
 }
 

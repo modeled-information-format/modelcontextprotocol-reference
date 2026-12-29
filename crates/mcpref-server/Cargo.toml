@@ -25,6 +25,10 @@ name = "input"
 required-features = ["input", "stdio"]
 
 [[test]]
+name = "subscriptions"
+required-features = ["subscriptions", "example", "stdio"]
+
+[[test]]
 name = "own_content"
 required-features = ["content", "stdio"]
 
@@ -57,6 +61,7 @@ resources = ["content", "dep:mcpref-resources"]
 prompts = ["content", "dep:mcpref-prompts"]
 completion = ["prompts", "dep:mcpref-completion"]
 input = ["tools", "dep:mcpref-input"]
+subscriptions = ["resources", "dep:mcpref-subscriptions"]
 # only: content
 # Turned on by each feature that reads files. It serves nothing by itself.
 # end: content
@@ -78,6 +83,7 @@ mcpref-input = { workspace = true, optional = true }
 mcpref-prompts = { workspace = true, optional = true }
 mcpref-resources = { workspace = true, optional = true }
 mcpref-stdio = { workspace = true, optional = true }
+mcpref-subscriptions = { workspace = true, optional = true }
 mcpref-tools = { workspace = true, optional = true }
 serde.workspace = true
 serde_json.workspace = true

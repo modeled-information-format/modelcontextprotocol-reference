@@ -487,6 +487,7 @@ dependencies = [
  "mcpref-prompts",
  "mcpref-resources",
  "mcpref-stdio",
+ "mcpref-subscriptions",
  "mcpref-testkit",
  "mcpref-tools",
  "serde",
@@ -505,6 +506,18 @@ dependencies = [
  "rmcp",
  "serde_json",
  "thiserror",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "mcpref-subscriptions"
+version = "0.1.0"
+dependencies = [
+ "mcpref-core",
+ "mcpref-stdio",
+ "rmcp",
+ "serde_json",
  "tokio",
  "tokio-util",
 ]

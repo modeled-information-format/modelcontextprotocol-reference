@@ -17,21 +17,25 @@ use rmcp::model::{
     ListResourceTemplatesRequestMethod, ListResourceTemplatesResult, ListResourcesRequestMethod,
     ListResourcesResult, ListToolsRequestMethod, ListToolsResult, PaginatedRequestParams,
     ProtocolVersion, ReadResourceRequestMethod, ReadResourceRequestParams, ReadResourceResponse,
-    Reference, ServerCapabilities, ServerConfig,
+    Reference, ServerCapabilities, ServerConfig, SubscriptionFilter,
+    SubscriptionsListenRequestMethod,
 };
-use rmcp::service::{RequestContext, RoleServer};
+use rmcp::service::{RequestContext, RoleServer, SubscriptionContext};
 use serde_json::{Value, json};
+use tokio_util::sync::CancellationToken;
 
 use crate::log::{Event, Outcome};
 use crate::{
-    BuildError, CallContext, CompletionProvider, ExtensionProvider, Identity, InputProvider,
-    PROTOCOL_VERSION, Page, PromptProvider, ResourceProvider, Round, ToolProvider, UserInput, page,
+    BuildError, CallContext, Changes, CompletionProvider, ExtensionProvider, Identity,
+    InputProvider, PROTOCOL_VERSION, Page, PromptProvider, ResourceProvider, Round,
+    SubscriptionProvider, ToolProvider, UserInput, page,
 };
 
 /// How many items one page of a list holds.
 const PAGE_SIZE: usize = 100;
 
-/// How long a client may keep a list: five minutes. The lists do not change while the server runs.
+/// How long a client may keep a list: five minutes. Most lists do not change while the server runs, and a
+/// client that listens is told when one does.
 const FRESH_FOR_MS: u64 = 300_000;
 
 /// The start of every method name that the specification or `rmcp` answers itself. An extension that
@@ -64,6 +68,7 @@ pub struct ServerBuilder {
     prompts: Vec<Arc<dyn PromptProvider>>,
     completion: Option<Arc<dyn CompletionProvider>>,
     input: Option<Arc<dyn InputProvider>>,
+    subscriptions: Option<Arc<dyn SubscriptionProvider>>,
     extensions: Vec<Arc<dyn ExtensionProvider>>,
     error: Option<BuildError>,
 }
@@ -80,6 +85,7 @@ impl ServerBuilder {
             prompts: Vec::new(),
             completion: None,
             input: None,
+            subscriptions: None,
             extensions: Vec::new(),
             error: None,
         }
@@ -133,6 +139,15 @@ impl ServerBuilder {
         self
     }
 
+    /// Tells clients what changed.
+    #[must_use]
+    pub fn subscriptions(mut self, provider: Arc<dyn SubscriptionProvider>) -> Self {
+        if self.subscriptions.replace(provider).is_some() {
+            self.error.get_or_insert(BuildError::SubscriptionsTwice);
+        }
+        self
+    }
+
     /// Adds an extension.
     #[must_use]
     pub fn extension(mut self, provider: Arc<dyn ExtensionProvider>) -> Self {
@@ -159,16 +174,30 @@ impl ServerBuilder {
             }
             claim(&mut methods, &provider)?;
         }
+        // Without subscriptions, nobody could hear of a change.
+        let is_on = self.subscriptions.is_some();
+        let kept = |found: Vec<Changes>| if is_on { found } else { Vec::new() };
+        let tools = kept(self.tools.iter().filter_map(|one| one.changes()).collect());
+        let resources = kept(self.resources.iter().filter_map(|x| x.changes()).collect());
+        let prompts = kept(self.prompts.iter().filter_map(|x| x.changes()).collect());
         let mut capabilities = ServerCapabilities::default();
         if self.tools.is_some() {
-            capabilities.tools = Some(rmcp::model::ToolsCapability::default());
+            let mut shown = rmcp::model::ToolsCapability::default();
+            shown.list_changed = (!tools.is_empty()).then_some(true);
+            capabilities.tools = Some(shown);
         }
         if !self.resources.is_empty() {
-            capabilities.resources = Some(rmcp::model::ResourcesCapability::default());
+            let mut shown = rmcp::model::ResourcesCapability::default();
+            shown.list_changed = (!resources.is_empty()).then_some(true);
+            shown.subscribe = shown.list_changed;
+            capabilities.resources = Some(shown);
         }
         if !self.prompts.is_empty() {
-            capabilities.prompts = Some(rmcp::model::PromptsCapability::default());
+            let mut shown = rmcp::model::PromptsCapability::default();
+            shown.list_changed = (!prompts.is_empty()).then_some(true);
+            capabilities.prompts = Some(shown);
         }
+        let sources = [tools, resources, prompts].concat();
         if self.completion.is_some() {
             capabilities.completions = Some(rmcp::model::JsonObject::new());
         }
@@ -181,16 +210,21 @@ impl ServerBuilder {
             .with_server_info(about)
             .with_protocol_version(PROTOCOL_VERSION);
         config.instructions = self.instructions;
-        Ok(Server(Arc::new(Parts {
-            config,
-            tools: self.tools,
-            resources: self.resources,
-            prompts: self.prompts,
-            completion: self.completion,
-            input: self.input,
-            methods,
-            count: AtomicU64::new(0),
-        })))
+        Ok(Server(
+            Arc::new(Parts {
+                config,
+                tools: self.tools,
+                resources: self.resources,
+                prompts: self.prompts,
+                completion: self.completion,
+                input: self.input,
+                subscriptions: self.subscriptions,
+                sources,
+                methods,
+                count: AtomicU64::new(0),
+            }),
+            CancellationToken::new(),
+        ))
     }
 }
 
@@ -251,15 +285,31 @@ struct Parts {
     prompts: Vec<Arc<dyn PromptProvider>>,
     completion: Option<Arc<dyn CompletionProvider>>,
     input: Option<Arc<dyn InputProvider>>,
+    subscriptions: Option<Arc<dyn SubscriptionProvider>>,
+    /// Where the providers report changes. Empty without subscriptions.
+    sources: Vec<Changes>,
     methods: Methods,
     count: AtomicU64,
 }
 
 /// A server that is ready for a transport. A copy shares everything with the original.
 #[derive(Clone)]
-pub struct Server(Arc<Parts>);
+pub struct Server(Arc<Parts>, CancellationToken);
 
 impl Server {
+    /// The transport cancels this when no more requests can come, so that subscriptions end with a result.
+    /// They have no end of their own.
+    pub const fn closing(&self) -> &CancellationToken {
+        &self.1
+    }
+
+    /// The same server for one connection. Its [`Self::closing`] can be cancelled without an end to the
+    /// subscriptions of the others, and is cancelled with that of the original.
+    #[must_use]
+    pub fn connection(&self) -> Self {
+        Self(Arc::clone(&self.0), self.1.child_token())
+    }
+
     /// Runs one request and logs how it ended.
     async fn answer<T, F>(
         &self,
@@ -350,9 +400,10 @@ impl Parts {
 fn requested<T>(
     items: Vec<T>,
     request: Option<PaginatedRequestParams>,
+    name: impl Fn(&T) -> &str,
 ) -> Result<Page<T>, ErrorData> {
     let cursor = request.and_then(|request| request.cursor);
-    page(items, cursor.as_deref(), PAGE_SIZE)
+    page(items, cursor.as_deref(), PAGE_SIZE, name)
 }
 
 impl ServerHandler for Server {
@@ -404,7 +455,7 @@ impl ServerHandler for Server {
         self.answer(ListToolsRequestMethod::VALUE, context, |_| async {
             let mut tools = provider.tools();
             tools.sort_by(|a, b| a.name.cmp(&b.name));
-            let page = requested(tools, request)?;
+            let page = requested(tools, request, |tool| &tool.name)?;
             let mut result = ListToolsResult::with_all_items(page.items);
             result.next_cursor = page.next;
             result.ttl_ms = Some(FRESH_FOR_MS);
@@ -431,6 +482,47 @@ impl ServerHandler for Server {
             let call = self.0.with_input(call, &about, responses, state)?;
             provider.call(request, call).await
         })
+        .await
+    }
+
+    fn accepted_subscription_filter(
+        &self,
+        requested: &SubscriptionFilter,
+    ) -> Option<SubscriptionFilter> {
+        let provider = self.0.subscriptions.as_ref()?;
+        let mut accepted = requested.supported_by(&self.0.config.capabilities);
+        if let Some(uris) = &mut accepted.resource_subscriptions {
+            let live = |uri: &String| {
+                let mut all = self.0.resources.iter();
+                all.any(|one| one.changes().is_some() && one.owns(uri))
+            };
+            uris.retain(live);
+        }
+        accepted.resource_subscriptions = accepted
+            .resource_subscriptions
+            .filter(|uris| !uris.is_empty());
+        provider.prepare(&accepted, &self.0.sources);
+        Some(accepted)
+    }
+
+    async fn listen(&self, subscription: SubscriptionContext) -> Result<(), ErrorData> {
+        let context = subscription.request_context().clone();
+        let Some(provider) = &self.0.subscriptions else {
+            return self
+                .missing::<SubscriptionsListenRequestMethod, _>(context)
+                .await;
+        };
+        let closing = self.1.clone();
+        self.answer(
+            SubscriptionsListenRequestMethod::VALUE,
+            context,
+            |_| async {
+                provider
+                    .listen(&self.0.sources, subscription, closing)
+                    .await;
+                Ok(())
+            },
+        )
         .await
     }
 
@@ -519,7 +611,7 @@ impl ServerHandler for Server {
         self.answer(ListPromptsRequestMethod::VALUE, context, |_| async {
             let mut all: Vec<_> = providers.iter().flat_map(|one| one.prompts()).collect();
             all.sort_by(|a, b| a.name.cmp(&b.name));
-            let page = requested(all, request)?;
+            let page = requested(all, request, |prompt| &prompt.name)?;
             let mut result = ListPromptsResult::with_all_items(page.items);
             result.next_cursor = page.next;
             Ok(result
@@ -541,7 +633,7 @@ impl ServerHandler for Server {
         self.answer(ListResourcesRequestMethod::VALUE, context, |_| async {
             let mut all: Vec<_> = providers.iter().flat_map(|one| one.resources()).collect();
             all.sort_by(|a, b| a.uri.cmp(&b.uri));
-            let page = requested(all, request)?;
+            let page = requested(all, request, |resource| &resource.uri)?;
             let mut result = ListResourcesResult::with_all_items(page.items);
             result.next_cursor = page.next;
             Ok(result
@@ -564,7 +656,7 @@ impl ServerHandler for Server {
         self.answer(Method::VALUE, context, |_| async {
             let mut all: Vec<_> = providers.iter().flat_map(|one| one.templates()).collect();
             all.sort_by(|a, b| a.uri_template.cmp(&b.uri_template));
-            let page = requested(all, request)?;
+            let page = requested(all, request, |template| &template.uri_template)?;
             let mut result = ListResourceTemplatesResult::with_all_items(page.items);
             result.next_cursor = page.next;
             Ok(result
