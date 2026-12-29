@@ -187,6 +187,7 @@ impl ServerBuilder {
         check_owners(&self.resources)?;
         check_names(&self.prompts)?;
         check_skills(&self.skills, &self.resources)?;
+        check_pages(self.tools.as_deref(), &self.resources)?;
         let mut declared = BTreeMap::new();
         if !self.skills.is_empty() {
             let settings = json!({"directoryRead": true}).as_object().cloned();
@@ -282,6 +283,22 @@ fn check_owners(providers: &[Arc<dyn ResourceProvider>]) -> Result<(), BuildErro
             if owners > 1 || !seen.insert(uri.clone()) {
                 return Err(BuildError::ResourceTwice { uri });
             }
+        }
+    }
+    Ok(())
+}
+
+/// A client reads the page of a tool as a resource.
+fn check_pages(
+    tools: Option<&dyn ToolProvider>,
+    resources: &[Arc<dyn ResourceProvider>],
+) -> Result<(), BuildError> {
+    for tool in tools.map(ToolProvider::tools).into_iter().flatten() {
+        let page = tool.meta.as_ref().and_then(|meta| meta.get("ui"));
+        let page = page.and_then(|ui| ui["resourceUri"].as_str());
+        if let Some(uri) = page.filter(|uri| !resources.iter().any(|one| one.owns(uri))) {
+            let (tool, uri) = (tool.name.to_string(), uri.to_owned());
+            return Err(BuildError::PageNotOwned { tool, uri });
         }
     }
     Ok(())

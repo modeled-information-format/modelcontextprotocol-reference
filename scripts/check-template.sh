@@ -76,11 +76,11 @@ check() {
 }
 
 generate my-smallest "A server" com.example stdio || fail "$(cat "$work/log")"
-check my-smallest 'my[-_]smallest[-_](https?|auth|tools|custom|example|testkit|content|resources|prompts|skills|completion|input|tasks|subscriptions|telemetry)' \
-    'feature = "(https?|auth|tools|example|content|resources|prompts|skills|completion|input|tasks|subscriptions|telemetry)"' 'mount-content|content\.Dockerfile|ask-the-user|run-long-work|report-changes|serve-over-http|check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
+check my-smallest 'my[-_]smallest[-_](https?|auth|tools|custom|example|testkit|content|resources|prompts|skills|completion|input|tasks|apps|subscriptions|telemetry)' \
+    'feature = "(https?|auth|tools|example|content|resources|prompts|skills|completion|input|tasks|apps|subscriptions|telemetry)"' 'mount-content|content\.Dockerfile|ask-the-user|run-long-work|show-a-page|report-changes|serve-over-http|check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
 
 generate my-small "A server" org.example.tools-team stdio,http,tools,tasks || fail "$(cat "$work/log")"
-check my-small 'my[-_]small[-_](https|auth|example|content|resources|prompts|skills|completion|input|subscriptions|telemetry)' 'feature = "(https|auth|example|content|resources|prompts|skills|completion|input|subscriptions|telemetry)"' 'check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
+check my-small 'my[-_]small[-_](https|auth|example|content|resources|prompts|skills|completion|input|apps|subscriptions|telemetry)' 'feature = "(https|auth|example|content|resources|prompts|skills|completion|input|apps|subscriptions|telemetry)"' 'check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
 (
     cd "$work/my-small"
     just new tool say_hello

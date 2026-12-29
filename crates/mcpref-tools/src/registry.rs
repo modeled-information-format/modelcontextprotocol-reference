@@ -12,7 +12,7 @@ use serde_json::Value;
 use crate::input::{close, parse};
 use crate::run::{Limits, Tools, Work};
 use crate::tool::check;
-use crate::{Ended, Input, Output, ReadTool, RegistryError, ToolError, WriteTool};
+use crate::{Ended, Input, Linked, Output, ReadTool, RegistryError, ToolError, WriteTool};
 
 /// A call whose arguments were accepted.
 pub struct Ready {
@@ -32,6 +32,7 @@ pub struct Entry {
     pub time_limit: Duration,
     pub is_task: bool,
     pub start: Arc<Start>,
+    linked: fn() -> Option<Linked>,
     sample: fn() -> Value,
     stand_in: Option<fn(&mut Registry)>,
 }
@@ -64,6 +65,7 @@ impl Registry {
             writes: false,
             time_limit: T::TIME_LIMIT,
             is_task: T::Output::IS_TASK,
+            linked: T::Output::linked,
             start: Arc::new(move |arguments| {
                 let input: T::Input = parse(arguments, &schema)?;
                 let tool = Arc::clone(&tool);
@@ -93,6 +95,7 @@ impl Registry {
             writes: true,
             time_limit: T::TIME_LIMIT,
             is_task: T::Output::IS_TASK,
+            linked: T::Output::linked,
             start: Arc::new(move |arguments| {
                 let input: T::Input = parse(arguments, &schema)?;
                 let target = Some(T::target(&input));
@@ -132,6 +135,7 @@ impl Registry {
                 let mut shown =
                     Tool::new(name, description, Arc::clone(&schema)).with_annotations(hints);
                 shown.output_schema = O::schema();
+                shown.meta = O::linked().map(|linked| linked.meta);
                 self.entries.push(Entry {
                     shown,
                     ..entry(schema)
@@ -160,6 +164,11 @@ impl Registry {
         self.entries
             .iter()
             .map(|entry| (&entry.shown, entry.writes, (entry.sample)()))
+    }
+
+    /// The resources that go with the tools, on or off.
+    pub fn linked(&self) -> impl Iterator<Item = Linked> {
+        self.entries.iter().filter_map(|entry| (entry.linked)())
     }
 
     /// The same tools, where each one that writes has its harmless stand-in.

@@ -50,6 +50,12 @@ A call may take 30 seconds, or what the tool sets as `TIME_LIMIT`. For longer wo
 [run it as a task](run-long-work.md).
 <!-- end: tasks -->
 
+<!-- only: apps -->
+## If the result is better seen than read
+
+[Show it as a page](show-a-page.md), such as a chart or a map.
+<!-- end: apps -->
+
 ## If the tool can return a lot
 
 A result of more than 25,000 characters is refused, not shortened. Add a `cursor` to `Input`, and use

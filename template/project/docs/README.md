@@ -30,6 +30,9 @@ description: Where to find each page about this server.
 <!-- only: tasks -->
 - [Run long work as a task](how-to/run-long-work.md): answer at once, and let the client fetch the result later
 <!-- end: tasks -->
+<!-- only: apps -->
+- [Show a result as a page](how-to/show-a-page.md): link a tool to a page, such as a chart
+<!-- end: apps -->
 <!-- only: content -->
 - [Mount content](how-to/mount-content.md): serve files from an image of their own
 <!-- end: content -->

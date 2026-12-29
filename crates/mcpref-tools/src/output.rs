@@ -3,16 +3,34 @@
 use std::sync::Arc;
 
 use rmcp::handler::server::common::schema_for_output;
-use rmcp::model::{CallToolResult, ContentBlock, JsonObject};
+use rmcp::model::{
+    CallToolResult, ContentBlock, JsonObject, MetaObject, Resource, ResourceContents,
+};
 use schemars::JsonSchema;
 use serde::Serialize;
 
 use crate::{Ended, ToolError};
 
+/// A resource that belongs to a tool, such as the page that shows its result.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Linked {
+    /// What the list says about the tool, such as the link itself.
+    pub meta: MetaObject,
+    /// What the list says about the resource.
+    pub resource: Resource,
+    /// The resource.
+    pub contents: ResourceContents,
+}
+
 /// A result that the server can send.
 pub trait Output: Sized + Send + 'static {
     /// The schema of the structured part, if there is one.
     fn schema() -> Option<Arc<JsonObject>> {
+        None
+    }
+
+    /// The resource that goes with the tool, if there is one. A type that holds another output passes it on.
+    fn linked() -> Option<Linked> {
         None
     }
 

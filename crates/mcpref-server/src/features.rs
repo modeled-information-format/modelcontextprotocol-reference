@@ -5,6 +5,8 @@
 
 use crate::{Feature, Transport};
 
+#[cfg(feature = "apps")]
+mod apps;
 #[cfg(feature = "auth")]
 pub mod auth;
 #[cfg(feature = "completion")]
@@ -67,6 +69,8 @@ pub(crate) const FEATURES: &[&dyn Feature] = &[
     &input::Input,
     #[cfg(feature = "tasks")]
     &tasks::Tasks,
+    #[cfg(feature = "apps")]
+    &apps::Apps,
     #[cfg(feature = "subscriptions")]
     &subscriptions::Subscriptions,
     #[cfg(feature = "auth")]

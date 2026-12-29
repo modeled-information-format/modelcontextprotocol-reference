@@ -8,6 +8,7 @@ members = [
     "crates/mcpref-prompts",
     "crates/mcpref-skills",
     "crates/mcpref-tasks",
+    "crates/mcpref-apps",
     "crates/mcpref-completion",
     "crates/mcpref-input",
     "crates/mcpref-subscriptions",
@@ -92,6 +93,10 @@ version = "0.1.0"
 
 [workspace.dependencies.mcpref-tasks]
 path = "crates/mcpref-tasks"
+version = "0.1.0"
+
+[workspace.dependencies.mcpref-apps]
+path = "crates/mcpref-apps"
 version = "0.1.0"
 
 [workspace.dependencies.mcpref-completion]

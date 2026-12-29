@@ -17,7 +17,7 @@ mod tool;
 pub use error::{RegistryError, ToolError};
 pub use input::Input;
 pub use later::{Ended, Later};
-pub use output::{Output, Structured, Text};
+pub use output::{Linked, Output, Structured, Text};
 pub use pages::{Part, page_items, page_text};
 pub use registry::Registry;
 pub use run::{Limits, Tools};
