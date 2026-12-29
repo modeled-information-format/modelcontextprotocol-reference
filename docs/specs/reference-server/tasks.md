@@ -1,7 +1,8 @@
 # Tasks: MCP reference server template
 
 Each phase is one stack of pull requests. Each numbered item is one pull request, lowest first,
-and holds its own tests and documentation. A task is ticked when its work is on `main`.
+and holds its own tests and documentation. It also settles the parts that "Settled when built" in
+`design.md` gives it. A task is ticked when its work is on `main`.
 
 Every phase ends with the same gate:
 

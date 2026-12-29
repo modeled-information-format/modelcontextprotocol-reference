@@ -57,7 +57,8 @@ special cases.*
   IF a result is larger, THEN THE server SHALL answer with an error that says how to ask for less,
   unless the tool asked the user for input during the call, when it SHALL return it whole. It
   SHALL never shorten a result, a resource, a prompt, or a skill file.
-- 3.11 WHERE a tool returns its result in pages, all pages joined SHALL equal the whole result.
+- 3.11 WHERE a tool returns its result in pages, all pages joined SHALL equal the whole result. IF the
+  result changed between pages, THEN THE server SHALL answer with an error that says so.
 
 ## 4. Transports and authorization
 
@@ -105,7 +106,7 @@ that I can sign, approve, and roll back each one.*
 - 6.4 THE Events crate SHALL support poll, push, and webhook delivery.
 - 6.5 IF a webhook address is not `https`, or leads to a private or local network, THEN THE server
   SHALL refuse it, both when subscribing and on each delivery.
-- 6.6 THE server card SHALL be built from the same values as `server/discover`, and SHALL be valid
+- 6.6 WHERE HTTP is in use, THE server card SHALL be built from the same values as `server/discover`, and SHALL be valid
   against the published schema. IF it would not be, THEN THE server SHALL refuse to start.
   Any web page SHALL be able to read the card without a token.
 - 6.7 THE server SHALL NOT deliver events to a webhook address until that address has confirmed that
@@ -148,9 +149,9 @@ exposing private data.*
 - 9.2 THE server SHALL NOT put arguments, content, credentials, or personal data in a log, trace,
   or metric at any level. The audit log is separate, and 9.3 says what it holds.
 - 9.3 WHERE tools that write are on, THE server SHALL write an audit record before each call to one,
-  with the time, client, action, and target, and another after it with the outcome. It SHALL hold no
-  other argument, content, or credential. IF the first record cannot be written, THEN THE server
-  SHALL refuse the call.
+  with the time, client, action, and target, and another with the outcome when the work ends, also when
+  it fails, is stopped, or expires. It SHALL hold no other argument, content, or credential. IF the
+  first record cannot be written, THEN THE server SHALL refuse the call.
 - 9.4 IF the log or audit file cannot be opened, or tools that write are on and no place for the audit
   log is set, THEN THE server SHALL refuse to start.
 - 9.5 THE HTTP transport SHALL answer `/livez` and `/readyz` without a token, whatever the `Host`,

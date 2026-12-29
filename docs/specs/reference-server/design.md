@@ -72,51 +72,25 @@ The core does the safety work, so that the author of a tool writes only what the
 |---|---|
 | One Rust type for the input | The JSON Schema, and refusal of unknown or invalid arguments (3.9, 10.3) |
 | A description, and `ReadOnly` or `Writes` | The four annotations, and a build error if either is missing (10.4) |
-| The audit target, for a tool that writes | The audit record, and a switch that starts off (9.3, 10.5) |
+| The audit target, for a tool that writes | The audit records, and a switch that starts off (9.3, 10.5) |
 | A sample input for a read-only tool, or a stand-in for what a writing tool changes | The safety tests (10.7) |
 | The work itself, returning a result or an error | The time limit, size limit, logs, traces, and error format (3.10, 10.6) |
 
-`Writes` takes the function that names the audit target, so a tool cannot say that it writes and
-leave that out. A tool gets only what it declares: its input, the caller, a cancellation signal, and
-the settings it asks for. It never gets the caller's token.
-
-**A failing tool does not stop the server.** Each call runs in its own Tokio task, with a time limit
-and a limit on calls at the same time. The release build uses `panic = "unwind"`, because with
-`abort` one panic would end the server for everyone. The server replaces Rust's panic message, which
-could hold private text, with a fixed log event that gives only the place in the code. (9.2, 10.6)
-
-A time limit, a cancellation, or a closed HTTP connection first signals the call and then, after a
-short wait, aborts it. Work that blocks a thread cannot be aborted: it keeps its place in the limit
-until it ends, and its second audit record is written then.
-
-**The safety tests find the tools themselves.** `mcpref-testkit` reads the registry itself, so it
-also finds tools that are switched off. It fails if it tested fewer tools than are registered. It tests
-each definition for a name, a description, and annotations.
-
-It also calls each tool, to test unknown arguments, the size limit, and private text in logs. A
-read-only tool runs with a sample input from its author, and with a very low size limit so that the
-limit is always reached. A tool that writes never runs for real here:
-its author supplies a stand-in for whatever it changes, and the build fails without one. A new tool is covered from its first build. (10.7)
-
-**A new feature crate** implements a provider trait. It is added in two places: `Cargo.toml` and the
-one file in `mcpref-server` that lists the features. `just new feature` writes both. (10.2, 10.8)
-
-**Long results come in pages, and the tool's author decides how.** MCP has no cursor for tool results,
-so a tool that can return a lot has a `cursor` field in its own input type. The core supplies a helper
-that splits a list or a text and makes the cursor, and the sample tool uses it. The limit counts text
-and structured output together. The result of a tool that writes, or that asked the user for input, is
-returned whole at any size, because running it again could repeat the change or the question. (3.10,
-3.11, 10.3)
+- A tool gets only what it declares: its input, the caller, a cancellation signal, and the settings
+  it asks for. It never gets the caller's token.
+- A tool that can return a lot has a `cursor` in its own input type, because MCP has none for tool
+  results. The core supplies a helper for it. (3.11)
+- The release build uses `panic = "unwind"`, because with `abort` one faulty tool would stop the server
+  for everyone. (10.6)
+- `mcpref-testkit` reads the registry itself, so that it also tests tools that are switched off. (10.7)
+- A new feature crate implements a provider trait. It is added to `Cargo.toml` and to the one file in
+  `mcpref-server` that lists the features. (10.8)
 
 ## Older clients
 
 `rmcp` accepts older versions by default, so the server lists only 2026-07-28 as supported. Over
 HTTP it also turns off the older session mode, and turns on `stateless_protocol_metadata_required`.
-Without that option, `rmcp` treats a request with no version as an older one instead of refusing it.
-
-Tests send an older `initialize` request, and a `tools/call` with no `_meta`, over each transport. The
-second has to give `-32602`. Over HTTP it carries the version header, because `rmcp` answers a missing
-header with `-32020`, which has its own test. (3.2, 3.3)
+Without that option, `rmcp` treats a request with no version as an older one instead of refusing it. (3.2, 3.3)
 
 ## Mounted content
 
@@ -161,76 +135,43 @@ webhooks are on. (3.4, 6.3)
 ## Security
 
 - The program refuses to listen beyond this computer without authorization. (4.5)
-- `rmcp` does not check `Origin` when no origins are set, so `mcpref-http` always turns the check on.
-  A test sends an unknown `Origin` with a valid `Host` and no origins set. (4.4)
-- Tokens are checked for signature, issuer, audience, expiry, and scope. They are never passed on.
-- The two authorization extensions change how a client gets a token, not how this server checks
-  it. They need tests and documentation here, not crates. (4.8)
-- A webhook address is resolved, checked, and then connected to at that same address, so that it
-  cannot change in between. Redirects are not followed. (6.5)
-- Before the first delivery, the server sends the address a signed, single-use challenge, which it has
-  to return. Without this, a caller could flood someone else's address. An operator can also list
-  trusted addresses, which skip the challenge. The result is kept for each caller and address. (6.7)
-- The event provider trait has a function that says whether a caller may see an event type with given
-  arguments. It has no default, so an author has to decide. It runs on every
-  poll, when a push stream or webhook subscription starts, and at a set interval while that lasts. When
-  access ends, so does the subscription. (6.9)
-- Each delivery is signed as the Events specification describes, and signed again on each retry. (6.8)
-- `rmcp`'s `TaskManager` finds a task by its ID alone. So `mcpref-tasks` stores the caller with each
-  task and checks it before `tasks/get`, `tasks/update`, and `tasks/cancel`. Another caller gets the same answer as for an unknown ID. A test uses two callers. (6.3)
-- Tools are read-only by default. The sample that writes sits behind a switch that starts off.
+- `rmcp` does not check `Origin` when no origins are set, so `mcpref-http` always turns the check on. (4.4)
+- Tokens are checked for signature, issuer, audience, expiry, and scope. They are never passed on. (4.6)
+- The two authorization extensions change how a client gets a token, not how this server checks it.
+  They need tests and documentation here, not crates. (4.8)
+- `rmcp`'s `TaskManager` finds a task by its ID alone, so `mcpref-tasks` keeps the caller with each task
+  and checks it on every task method. Another caller gets the same answer as for an unknown ID. (6.3)
+- A webhook address is checked again at each delivery, and the server connects to the address that it
+  checked. Redirects are not followed. (6.5)
+- A webhook address confirms that it wants events by returning a signed, single-use challenge, unless
+  an operator has listed it as trusted. (6.7)
+- An event provider has to say who may see an event. There is no default. (6.9)
 
 ## Logs and telemetry
 
 The server emits signals. Whoever runs the platform decides who hears about them.
 
-**Logs** use `tracing`. Each event has a name and a fixed set of fields: `at`, `level`, `event`,
-`request_id`, `method`, `outcome`, and `duration_ms`. Start-up and health events also have `file`, for
-a content or settings file, and `reason`, from a fixed list. A panic
-event has `location`, the place in the code. There is no free-text field, because that is
-where private text leaks. Events from libraries are dropped, since some log whole requests. (9.1, 9.2)
-
-**The audit log** is separate from the ordinary log and does not depend on its level. Each tool
-that writes names its target through a function that the author supplies, so that no argument is
-copied by default. The client is the token's subject, or `local` without authorization. Both can
-identify a person, so the operator has to choose where the records go: `--audit-file <path>`, or
-`--audit-file -` for standard error. (9.3, 9.4)
-
-There are at most two records for a call, joined by an ID, because the outcome is not known until the
-change is made. A first record without a second means that the outcome is unknown. When a call returns
-a task, the second record is written when the task ends. If only the second one fails, the caller still gets the real result, the log reports the
-failure, and the server refuses further writes until the audit log works again.
-
-**Health checks** give only a status code. They skip the `Host` check, because Kubernetes calls them by
-the pod's IP address. `/readyz` succeeds once the content has loaded. The
-reasons for a failure go to the log. (9.5)
-
-**Telemetry** is not in the default build, because OpenTelemetry brings many dependencies.
-Export and the metrics endpoint have separate switches, both off. Metric names look like
-`<server>_requests_total`, and no label holds a user, tenant, or document. The metrics endpoint has no token check, so listening
-beyond this computer needs a separate option that accepts that risk by name. (9.6, 9.8)
-
-`rmcp` reads `traceparent` and `tracestate` from a request's `_meta`. Both come from the client, so
-a value that is not valid W3C Trace Context is ignored, and `baggage` is never recorded. (9.7)
-
-One test proves 9.2: it puts a unique string in an argument, a document, and a token, runs at the
-most detailed level with telemetry on, and looks for that string in every output. It also makes a tool
-panic with that string in its message. In the audit log, the string may appear only as a target.
-
-If a signal fails while the server runs, the server drops it and keeps serving. The audit log is
-the exception, as described above.
+- **Logs** use `tracing`. Each event has a name and typed fields from a fixed list. There is no
+  free-text field, because that is where private text leaks. Events from libraries, and Rust's own
+  panic message, are kept out. (9.1, 9.2)
+- **The audit log** is separate from the ordinary log and does not depend on its level. The operator
+  has to choose where it goes, because a client or target can identify a person. (9.3, 9.4)
+- **Health checks** skip the `Host` check, because Kubernetes calls them by the pod's IP address. (9.5)
+- **Telemetry** is not in the default build, because OpenTelemetry brings many dependencies. Export and
+  the metrics endpoint have separate switches, both off. No label holds a user, tenant, or document.
+  (9.6, 9.8)
+- `rmcp` reads `traceparent` and `tracestate` from a request's `_meta`. They come from the client, so
+  they only link traces. (9.7)
+- If a log or telemetry signal fails while the server runs, the server drops it and keeps serving. The
+  audit log is the exception. (9.3)
 
 ## Server card
 
 The card's schema is stricter than `server/discover`. Its `name` is `<namespace>/<project name>`, such
-as `com.example/weather`, and its description is required and has at most 100 characters. The same
-name and description are used in `server/discover`, so the two always agree. (6.6)
-
-The card is at `<MCP address>/server-card`, and the AI Catalog is at `/.well-known/ai-catalog.json`. Both
-are public, so they need no token, skip the `Origin` check, and send the CORS and caching headers that
-the specification gives. They hold only the public address, name, version, and description. The
-server cannot know its public address, so `server-card` needs it as a setting and refuses to start
-without it.
+as `com.example/weather`, and its description is required and has at most 100 characters. Both use the
+same name and description, so that they always agree. The server cannot know its public address, so
+that is a setting. The card and the AI Catalog are public: they need no token and skip the `Origin`
+check. (4.4, 6.6)
 
 ## Known gaps in the conformance suite
 
@@ -257,21 +198,14 @@ to add that to `rmcp` or to leave the gap.
 
 ## Template
 
-`cargo-generate` normally fills in `{{ placeholders }}`, but those would stop the template itself
-from compiling. Instead, `cargo-generate.toml` excludes every file from filling in, which also
-protects `{{argument}}` in prompts and `${{ }}` in workflows. A hook script then does the work:
+`cargo-generate` normally fills in `{{ placeholders }}`, but those would stop the template itself from
+compiling, and would damage prompts and workflows that use the same marks. So `cargo-generate.toml`
+excludes every file from filling in, and a hook script does the work instead: it checks the answers,
+renames the crates, writes the description and namespace, and removes what was not chosen. The template
+stays a normal project that `just check` can test. (1.1 to 1.4)
 
-- It replaces `mcpref-` with the project's name and a hyphen, and `mcpref_` with the name in
-  underscores and an underscore, because Rust code cannot use a hyphen.
-- It writes the description and namespace into the project's settings and manifests, escaped for each
-  file format. It first refuses a description that is empty or over 100 characters, and a namespace
-  that the server card's schema does not allow, or that makes a name of over 200 characters with the
-  project's name.
-- It removes the crates that were not chosen.
-- It removes `mcpref-conformance` and its step in `just check`. That suite tests the template, and
-  needs features that a small project does not have.
-
-The template stays a normal project that `just check` can test. (1.3, 1.4)
+A generated project does not get `mcpref-conformance`. That suite tests the template, and needs features
+that a small project does not have.
 
 `cargo-generate` cannot bring later fixes into a project it created. The README says so.
 
@@ -282,14 +216,30 @@ The template stays a normal project that `just check` can test. (1.3, 1.4)
   Node.
 - `just features` builds and tests no features, each alone, and all.
 - `just template` generates three projects (smallest, default, everything), each with a hyphen in its
-  name, and runs each one's own checks. It also compares prompts and workflows with the originals,
-  and looks for any value left over from the template. One description holds quotes and backslashes.
+  name, and runs each one's own checks.
 - `just container` builds the `scratch` image and runs it with content mounted, with a read-only
   file system and a non-root user.
 
 `just check` runs the first two on each part of a stack; conformance joins it in Phase 3, because
 the suite needs HTTP. `just gate` runs all of them at the end
 of a phase, because the last three are slow.
+
+## Settled when built
+
+This plan states rules, not step-by-step behavior. The pull request that builds each part below decides
+how it works, records that in its own documentation, and proves the rule with the tests named here.
+
+| Part | Task | The tests have to show |
+|---|---|---|
+| Panics, time limits, and cancellation | 1.3 | A call that panics, takes too long, or is cancelled stops, or keeps its place in the limit until it ends. Other calls go on. No private text is logged (9.2, 10.6) |
+| Audit records | 1.2, 4.2 | Each first record gets a second one after success, failure, panic, time limit, cancellation, and an expired task. A record that cannot be written stops further writes (9.3) |
+| Pages of a tool result | 1.3 | The pages join to the whole, and changed data gives an error (3.11) |
+| Safety tests | 1.3 | They fail for a bad tool, count every registered tool, and never make a real change (10.7) |
+| Template answers | 1.6 | Hyphens, quotes, backslashes, and too long a name or description are handled or refused (1.3) |
+| `requestState` key | 2.4 | Without a long enough key, an HTTP server with `input` refuses to start; standard input/output needs none (3.7) |
+| Missing version or `_meta` | 1.2, 3.1 | Each transport refuses the request, with the code that the specification gives (3.2, 3.3) |
+| Server card start-up | 5.1 | A missing public address stops an HTTP server, and has no effect on standard input/output (6.6) |
+| Access to events | 5.2, 5.3 | Every poll, stream, and webhook is checked at the start and again while it lasts (6.9) |
 
 ## Work without GitHub Actions
 
@@ -330,3 +280,4 @@ result. The status says that it came from a local run.
 | D16 | The result must allow safe, rapid extension and implementation | Owner, 2026-12-28 |
 | D17 | The release build unwinds on a panic, unlike the owner's usual `abort` | Derived from 10.6 |
 | D18 | A tool's author designs its pages; the server refuses a read-only tool's result that is too long, unless the tool asked for input, and never cuts one | Derived from 3.10 |
+| D19 | The plan holds rules; the pull request that builds a part settles its detailed behavior, with tests | Owner, 2026-12-28 |
