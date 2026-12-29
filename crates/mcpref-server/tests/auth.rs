@@ -6,6 +6,10 @@ mod auth {
     use std::net::TcpStream;
     use std::process::{Command, Stdio};
 
+    use mcpref_core::{Identity, ServerBuilder};
+    use mcpref_server::Feature;
+    use mcpref_server::features::auth::Extensions;
+    use rmcp::ServerHandler;
     use serde_json::Value;
 
     const PUBLIC: [&str; 2] = ["--public-url", "https://mcp.example.com/mcp"];
@@ -68,6 +72,35 @@ mod auth {
         child.wait().unwrap();
     }
 
+    /// The extensions that a server with these options lists.
+    fn listed(options: &[&str]) -> Vec<String> {
+        let matches = mcpref_server::command().try_get_matches_from(options);
+        let matches = matches.unwrap();
+        let (_, matches) = matches.subcommand().unwrap();
+        let identity = Identity::new("com.example", "test", "1.0.0", "A test").unwrap();
+        let builder = Extensions.add(matches, ServerBuilder::new(identity));
+        let info = builder.unwrap().build().unwrap().get_info();
+        let found = info.capabilities.extensions.unwrap_or_default();
+        found.into_keys().collect()
+    }
+
+    #[test]
+    fn an_extension_is_listed_only_when_it_is_on() {
+        let on = [&["mcpref", "http"][..], &PUBLIC, &ISSUER].concat();
+        let program = "io.modelcontextprotocol/oauth-client-credentials";
+        let company = "io.modelcontextprotocol/enterprise-managed-authorization";
+        let with = |more: &[&'static str]| listed(&[&on[..], more].concat());
+        assert_eq!(with(&[]), [""; 0]);
+        assert_eq!(with(&["--client-credentials"]), [program]);
+        assert_eq!(with(&["--enterprise-managed"]), [company]);
+        let both = with(&["--client-credentials", "--enterprise-managed"]);
+        assert_eq!(both, [company, program]);
+        // only: stdio
+        #[cfg(feature = "stdio")]
+        assert_eq!(listed(&["mcpref", "stdio"]), [""; 0]);
+        // end: stdio
+    }
+
     #[test]
     fn options_that_do_not_fit_together_are_refused() {
         let wrong = concat!(env!("CARGO_TARGET_TMPDIR"), "/not-a-certificate");
@@ -75,6 +108,8 @@ mod auth {
         let with = |more: [&'static str; 2]| [&PUBLIC[..], &ISSUER, &more].concat();
         let cases = [
             (ISSUER.to_vec(), 2, "#usage-invalid"),
+            (vec!["--client-credentials"], 2, "#usage-invalid"),
+            (vec!["--enterprise-managed"], 2, "#usage-invalid"),
             (
                 [&PUBLIC[..], &["--scope", "a"]].concat(),
                 2,

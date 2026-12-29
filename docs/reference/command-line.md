@@ -52,6 +52,8 @@ These options are for `http` too. [Check who calls](../how-to/check-callers.md) 
 | `--scope SCOPE` | None | The scope that every request needs |
 | `--write-scope SCOPE` | `mcp:write` | The scope that a tool needs unless it is marked as only reading. It includes the other one |
 | `--ca-file PATH` | None | Also trust the certificate authorities in this PEM file |
+| `--client-credentials` | Off | List OAuth Client Credentials in `server/discover`. [Let a program in](../how-to/let-programs-in.md) explains it |
+| `--enterprise-managed` | Off | List Enterprise-Managed Authorization in `server/discover`. [Let a company decide](../how-to/let-a-company-decide.md) explains it |
 
 Each of the others needs `--issuer`. With it, `--allow-no-authorization` is not needed, and has no effect.
 <!-- end: auth -->

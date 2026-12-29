@@ -4,10 +4,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use clap::{ArgMatches, Args, Command, FromArgMatches};
-use mcpref_auth::{Https, Issuer, Scope, Tokens};
+use mcpref_auth::{GrantExtension, Https, Issuer, Scope, Tokens};
+use mcpref_core::ServerBuilder;
 use mcpref_http::Settings;
 
-use crate::StartError;
+use crate::{Feature, StartError};
 
 #[derive(Args)]
 struct AuthOptions {
@@ -32,6 +33,36 @@ struct AuthOptions {
     /// Also trust the certificate authorities in this PEM file, for an issuer inside a company.
     #[arg(long, value_name = "PATH", requires = "issuer")]
     ca_file: Option<PathBuf>,
+    /// Tell clients that a program can get a token for itself from the issuer, with OAuth Client Credentials.
+    #[arg(long, requires = "issuer")]
+    client_credentials: bool,
+    /// Tell clients that the issuer accepts grants from a company's identity provider, with
+    /// Enterprise-Managed Authorization.
+    #[arg(long, requires = "issuer")]
+    enterprise_managed: bool,
+}
+
+/// Lists the extensions that the operator turned on.
+pub struct Extensions;
+
+impl Feature for Extensions {
+    fn add(
+        &self,
+        options: &ArgMatches,
+        mut builder: ServerBuilder,
+    ) -> Result<ServerBuilder, StartError> {
+        for (option, extension) in [
+            ("client_credentials", GrantExtension::ClientCredentials),
+            ("enterprise_managed", GrantExtension::EnterpriseManaged),
+        ] {
+            // A transport without authorization does not have the option.
+            let given = options.try_get_one::<bool>(option);
+            if given.is_ok_and(|given| given == Some(&true)) {
+                builder = builder.extension(Arc::new(extension));
+            }
+        }
+        Ok(builder)
+    }
 }
 
 /// Adds the options to those of the transport.

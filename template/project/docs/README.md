@@ -15,6 +15,8 @@ description: Where to find each page about this server.
 <!-- end: http -->
 <!-- only: auth -->
 - [Check who calls](how-to/check-callers.md): accept only callers with a token for this server
+- [Let a program in](how-to/let-programs-in.md): accept a job that runs with no user
+- [Let a company decide](how-to/let-a-company-decide.md): accept the people that a company's identity provider allows
 <!-- end: auth -->
 <!-- only: tools -->
 - [Add a tool](how-to/add-a-tool.md): give the server something new to do

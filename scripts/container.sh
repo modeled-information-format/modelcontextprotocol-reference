@@ -190,11 +190,14 @@ for arch in amd64 arm64; do
     # only: auth
     # To check a token, the program calls the issuer over HTTPS, and trusts only the added certificate.
     if [ -n "$issuer" ]; then
-        serve --public-url "$public" --issuer "$issuer" --ca-file /public/ca.pem
+        serve --public-url "$public" --issuer "$issuer" --ca-file /public/ca.pem --client-credentials --enterprise-managed
         status="$(ask --output /dev/null --write-out '%{http_code}')"
         [ "$status" = 401 ] || fail "$arch: without a token, the answer has the status $status"
         answer="$(ask --header "Authorization: Bearer $(cat "$work/issuer/token")")" || fail "$arch: no answer to a token"
         expect "$answer"
+        for extension in oauth-client-credentials enterprise-managed-authorization; do
+            [[ "$answer" == *"\"io.modelcontextprotocol/$extension\""* ]] || fail "$arch: $extension is not listed: $answer"
+        done
         stops
         echo "ok: $arch checks a token with an issuer that has a private certificate"
     fi

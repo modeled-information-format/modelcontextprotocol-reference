@@ -74,6 +74,37 @@ mod tokens {
     }
 
     #[tokio::test]
+    async fn a_token_without_a_user_names_its_client() {
+        let (issuer, signer, tokens) = start();
+        let long = "a".repeat(256);
+        let cases = [
+            (json!({"client_id": "robot"}), Some("client robot")),
+            (json!({"azp": "robot"}), Some("client robot")),
+            // RFC 9068 asks for this form when there is no user.
+            (
+                json!({"client_id": "robot", "sub": "robot"}),
+                Some("client robot"),
+            ),
+            (json!({"client_id": "app", "sub": "ana"}), Some("user ana")),
+            (json!({"client_id": "app", "sub": ""}), None),
+            (json!({"client_id": ""}), None),
+            (json!({"client_id": long}), None),
+            (json!({}), None),
+        ];
+        for (who, name) in cases {
+            let mut claims = issuer.claims();
+            let claims = claims.as_object_mut().unwrap();
+            claims.remove("sub");
+            claims.extend(who.as_object().unwrap().clone());
+            let claims = Value::Object(claims.clone());
+            let caller = send(&tokens, &signer.sign(&claims), false).await;
+            let caller = caller.ok().map(|caller| caller.name().to_owned());
+            let expected = name.map(|name| format!("{} {name}", issuer.address));
+            assert_eq!(caller, expected, "{who}");
+        }
+    }
+
+    #[tokio::test]
     async fn a_claim_that_does_not_fit_is_refused() {
         let (issuer, signer, tokens) = start();
         let now = get_current_timestamp();

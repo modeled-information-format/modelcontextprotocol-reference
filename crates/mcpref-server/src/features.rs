@@ -6,7 +6,7 @@
 use crate::{Feature, Transport};
 
 #[cfg(feature = "auth")]
-mod auth;
+pub mod auth;
 #[cfg(feature = "completion")]
 mod completion;
 #[cfg(feature = "content")]
@@ -50,6 +50,8 @@ pub(crate) const FEATURES: &[&dyn Feature] = &[
     &input::Input,
     #[cfg(feature = "subscriptions")]
     &subscriptions::Subscriptions,
+    #[cfg(feature = "auth")]
+    &auth::Extensions,
 ];
 
 /// The folders that the content folder may have, one for each kind of content.
