@@ -96,11 +96,9 @@ struct Unchecked {
 #[derive(Deserialize)]
 struct Claims {
     sub: Option<String>,
-    #[serde(default)]
-    scope: Words,
+    scope: Option<Words>,
     /// What some issuers call the scopes.
-    #[serde(default)]
-    scp: Words,
+    scp: Option<Words>,
 }
 
 /// Scopes, as one text or as a list.
@@ -109,12 +107,6 @@ struct Claims {
 enum Words {
     One(String),
     Many(Vec<String>),
-}
-
-impl Default for Words {
-    fn default() -> Self {
-        Self::Many(Vec::new())
-    }
 }
 
 impl Words {
@@ -128,7 +120,8 @@ impl Words {
 
 impl Claims {
     fn allow(&self, scope: &str) -> bool {
-        self.scope.contain(scope) || self.scp.contain(scope)
+        let mut given = [&self.scope, &self.scp].into_iter().flatten();
+        given.any(|words| words.contain(scope))
     }
 }
 

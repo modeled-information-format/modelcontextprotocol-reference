@@ -182,6 +182,18 @@ mod tokens {
     }
 
     #[tokio::test]
+    async fn an_empty_scope_is_no_scope_and_no_mistake() {
+        let (issuer, signer, tokens) = start();
+        for (empty, full) in [("scope", "scp"), ("scp", "scope")] {
+            let mut claims = issuer.claims();
+            claims[full] = json!("mcp:read");
+            claims[empty] = json!(null);
+            let answer = send(&tokens, &signer.sign(&claims), false).await;
+            assert!(answer.is_ok(), "{empty}");
+        }
+    }
+
+    #[tokio::test]
     async fn a_missing_scope_is_named() {
         let (issuer, signer, tokens) = start();
         let read = "mcp:read";
