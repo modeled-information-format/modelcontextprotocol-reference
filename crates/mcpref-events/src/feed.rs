@@ -189,6 +189,7 @@ fn count(length: usize) -> u64 {
 /// Where a client starts or goes on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Place {
+    /// The position.
     pub at: u64,
     /// Whether the client missed something.
     pub truncated: bool,
@@ -218,14 +219,20 @@ impl Batch {
     }
 }
 
-pub type Answer<'a> = Pin<Box<dyn Future<Output = Access> + Send + 'a>>;
+/// Whether the caller may hear of the event, once the author's code has found out.
+pub type Checking<'a> = Pin<Box<dyn Future<Output = Access> + Send + 'a>>;
 
 /// A feed for one caller, with arguments that were accepted. The types of the event are hidden.
 pub trait Reader: Send + Sync {
-    fn access(&self) -> Answer<'_>;
+    /// The name of the type of event.
+    fn name(&self) -> &'static str;
+    /// Asks whether the caller may hear of the event now.
+    fn access(&self) -> Checking<'_>;
     /// Where to start. `oldest` is the earliest time that the client still wants to hear of.
     fn start(&self, cursor: Option<&str>, oldest: Option<Timestamp>) -> Place;
+    /// What happened from this position on. It gives at most `most` occurrences, which is at least 1.
     fn read(&self, from: u64, most: usize) -> Batch;
+    /// The position as the client keeps it.
     fn cursor(&self, at: u64) -> String;
     /// Changes when something is published.
     fn news(&self) -> watch::Receiver<()>;
@@ -248,7 +255,11 @@ impl<E: Event> FeedReader<E> {
 }
 
 impl<E: Event> Reader for FeedReader<E> {
-    fn access(&self) -> Answer<'_> {
+    fn name(&self) -> &'static str {
+        E::NAME
+    }
+
+    fn access(&self) -> Checking<'_> {
         Box::pin(self.feed.0.event.access(&self.caller, &self.arguments))
     }
 

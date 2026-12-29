@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use clap::{ArgMatches, Args, Command, FromArgMatches};
 use mcpref_core::ServerBuilder;
-use mcpref_https::Https;
+use mcpref_https::{CertificateError, Https};
 
 use crate::{Feature, StartError};
 
@@ -35,11 +35,19 @@ impl Feature for Certificates {
 
 /// A client that trusts what the operator trusts.
 pub fn client(options: &ArgMatches) -> Result<Https, StartError> {
+    with_certificates(options, Https::new)
+}
+
+/// Gives the operator's certificates to a client.
+pub fn with_certificates<T>(
+    options: &ArgMatches,
+    make: impl FnOnce(Option<&[u8]>) -> Result<T, CertificateError>,
+) -> Result<T, StartError> {
     let options = HttpsOptions::from_arg_matches(options).map_err(StartError::parts)?;
     let path = options.ca_file.as_deref();
     let more = path
         .map(|path| std::fs::read(path).map_err(|error| StartError::certificates(path, &error)));
     let more = more.transpose()?;
-    Https::new(more.as_deref())
+    make(more.as_deref())
         .map_err(|error| StartError::certificates(path.unwrap_or_else(|| Path::new("")), &error))
 }

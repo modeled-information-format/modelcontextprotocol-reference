@@ -66,6 +66,15 @@ pub fn options(command: Command) -> Command {
     AuthOptions::augment_args(command)
 }
 
+// only: events-webhook
+/// Whether every caller has to have a token. A transport without authorization does not have the option.
+#[cfg(feature = "events-webhook")]
+pub fn is_on(options: &ArgMatches) -> bool {
+    let issuers = options.try_get_many::<Issuer>("issuer");
+    issuers.is_ok_and(|issuers| issuers.is_some())
+}
+// end: events-webhook
+
 /// Turns authorization on if there is an issuer.
 pub fn guarded(mut settings: Settings, matches: &ArgMatches) -> Result<Settings, StartError> {
     let options = AuthOptions::from_arg_matches(matches).map_err(StartError::parts)?;

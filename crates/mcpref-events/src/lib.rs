@@ -1,20 +1,23 @@
 //! The Events extension: a client hears of what happens in another system.
 //!
 //! An author describes a type of event, and publishes what happens to its [`Feed`]. The client asks for the
-//! news now and then, or keeps a stream open. Both read the same feed.
+//! news now and then, or keeps a stream open. Both read the same feed. Another crate can add a third way, with a
+//! [`Delivery`].
 
 mod author;
+mod delivery;
 mod event;
-mod fault;
+pub mod fault;
 mod feed;
 mod places;
 mod provider;
 mod registry;
 mod stream;
 
+pub use delivery::{Delivery, Subscribing};
 pub use event::{Access, Event};
-pub use feed::{Feed, PublishError};
-pub use provider::Events;
+pub use feed::{Batch, Checking, Feed, Place, PublishError, Reader};
+pub use provider::{Events, read};
 pub use registry::{Registry, RegistryError};
 
 /// A moment, for [`Feed::publish`].

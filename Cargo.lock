@@ -1164,6 +1164,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcpref-events-webhook"
+version = "0.1.0"
+dependencies = [
+ "base64",
+ "getrandom 0.4.4",
+ "hmac",
+ "http",
+ "jiff",
+ "jsonschema",
+ "mcpref-core",
+ "mcpref-events",
+ "mcpref-https",
+ "rmcp",
+ "schemars",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "mcpref-example"
 version = "0.1.0"
 dependencies = [
@@ -1266,6 +1289,7 @@ dependencies = [
  "mcpref-custom",
  "mcpref-custom-events",
  "mcpref-events",
+ "mcpref-events-webhook",
  "mcpref-example",
  "mcpref-http",
  "mcpref-https",

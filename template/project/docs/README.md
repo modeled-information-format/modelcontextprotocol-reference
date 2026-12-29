@@ -45,6 +45,9 @@ description: Where to find each page about this server.
 <!-- only: events -->
 - [Tell clients about events](how-to/publish-events.md): let them hear what happens in another system
 <!-- end: events -->
+<!-- only: events-webhook -->
+- [Send events to webhooks](how-to/send-events-to-webhooks.md): let the server call an address that the client names
+<!-- end: events-webhook -->
 
 ## Reference
 

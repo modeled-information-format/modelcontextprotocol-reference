@@ -136,9 +136,9 @@ workflow belong in a skill, and the tool that does the work can return a task.
 | `requestState` | With the client, signed with a key but not encrypted, so it holds no secrets. When `input` is on, an HTTP server refuses to start without a long enough key in its settings, so that several copies can share it. Over standard input/output it makes one for each run |
 | Tasks | In memory, with one of `rmcp`'s `TaskManager` for each task, so that each can be ended and dropped on time (D34). A restart loses them |
 | Events | In memory, the latest ones of each type. A restart loses them, and a client that comes back is told that it missed something (D37) |
-| Webhook subscriptions | In memory, with a time limit. The server never grants one without expiry |
+| Webhook subscriptions | In memory, for an hour at most. A restart loses them, and the client sees that when it renews (D39) |
 
-In-memory state suits one copy of the server. Each store sits behind a trait, so that a project
+In-memory state suits one copy of the server. The stores of tasks and of webhook subscriptions sit behind a trait, so that a project
 can supply a durable one. Until it does, the documentation says to run one copy when Tasks or
 webhooks are on. (3.4, 6.3)
 
@@ -243,6 +243,28 @@ streams read the same feed, so a client can change from one to the other with it
 | `notifications/events/list_changed` tells that the list of types changed | Not sent, and not declared. The list is part of the program |
 | `notifications/events/error` tells of a failure that will pass | Not sent. The feed is in memory, so reading it does not fail |
 | A server may give `null` as the cursor | Every cursor can be used again |
+
+**Webhooks** are a crate of their own, `mcpref-events-webhook`. `mcpref-events` checks the caller, the event, and the
+access, and gives the rest to the trait `Delivery`. (6.4, 6.9, D39)
+
+- The server connects only to addresses of the public internet, by IANA's registries. The resolver of the HTTP client
+  makes the check, so the client can connect only to a place that passed it. It uses no proxy, follows no redirect, and
+  keeps no connection. (6.5)
+- An address that leads inside gives the same error as one where nothing answers. Otherwise a client could find out
+  which names exist in the operator's network. (6.5)
+- An address that agreed counts for this caller while one of its subscriptions there lasts. How often the server asks
+  is limited for each caller and each host. (6.7)
+- Each message is signed when it is sent. After a change of the secret, both count for 10 minutes. (6.8)
+- The access is asked before each attempt, also when a message is sent again. Code that panics counts as a refusal. (6.9)
+- A caller has a limit for subscriptions and for requests on their way, so that a slow address holds up only its owner.
+
+| The specification says | Here |
+|---|---|
+| A server may grant a subscription without an end | Never. An hour is the most, because the caller's token may expire |
+| A server may suspend delivery after many failures | Not done. Each event has five attempts, and the subscription ends if it is not renewed |
+| A receiver may publish a document that says which addresses accept events | Not read. The question to the address does the same |
+| A server may also sign with a key of its own, and publish its IP addresses | Not done. Both need a part of the server card that its specification does not have yet |
+| `lastError` has no word for a redirect | `http_4xx` |
 
 ## Known gaps in the conformance suite
 
@@ -386,3 +408,5 @@ result. The status says that it came from a local run.
 | D35 | A tool names its page in the type of its result, and the page is part of the program. The settings of a page are checked when it is compiled | Derived from 6.1 and 10.8 while building 4.3: no link can lead nowhere, no page can be forgotten, and nobody can change a page that a client trusts |
 | D36 | The HTTP transport serves public documents that a feature gives it, and checks the `Host` for every path except the health checks | Derived from 4.4 and 6.6 while building 5.1: the metadata of 4.6 answered any host, and a second way to serve a public text would need its own checks |
 | D37 | Events are published to a feed in memory, and have a crate for the project's own ones, as tools do. There is no trait for a durable source yet | Derived from 6.4 and 10.1 while building 5.2: a feed takes one line to use and never waits for a client. A project that needs a durable source can write an extension of its own |
+| D38 | Requests to an address that a stranger names have a client of their own, `Outside` in `mcpref-https`, which checks the address where it is looked up | Derived from 6.5 while building 5.3: a check before the connection could be passed by a name that changes in between |
+| D39 | `mcpref-events` gives webhooks to a trait, `Delivery`, and the subscriptions are in memory behind it | Derived from 3.4, 6.3, and 6.4 while building 5.3: the feature can be left out, and a project that needs subscriptions that outlast a restart can write its own |

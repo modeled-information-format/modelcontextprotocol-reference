@@ -1,0 +1,339 @@
+//! One subscription, and the task that delivers its events.
+//!
+//! Each event is sent and repeated by itself, so one that the address refuses does not hold up the others. The
+//! cursor in a message is always one that the client can keep: everything before it has arrived, or was given
+//! up.
+
+use std::collections::BTreeSet;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use jiff::Timestamp;
+use mcpref_core::log::{Event, Outcome};
+use mcpref_events::{Access, Reader, fault};
+use serde_json::{Value, json};
+use tokio::sync::{Semaphore, watch};
+use tokio::task::JoinSet;
+use tokio::time::Instant;
+use tokio_util::sync::CancellationToken;
+
+use crate::address::Address;
+use crate::message::Message;
+use crate::post::{Office, reason};
+use crate::secret::{Secret, Secrets};
+use crate::store::Store;
+
+/// How many events of one subscription are on their way at once, or wait to be sent again.
+const WINDOW: usize = 8;
+
+/// How long to wait before each attempt. All of them take about 8 minutes.
+const WAITS: [Duration; 5] = [
+    Duration::ZERO,
+    Duration::from_secs(5),
+    Duration::from_secs(30),
+    Duration::from_secs(120),
+    Duration::from_secs(300),
+];
+
+/// How long the last secret still counts after the client has changed it. It is longer than all attempts.
+const GRACE: Duration = Duration::from_secs(600);
+
+/// How the deliveries went.
+#[derive(Default)]
+struct Status {
+    last: Option<Timestamp>,
+    error: Option<&'static str>,
+    failed_since: Option<Timestamp>,
+}
+
+struct State {
+    secrets: Secrets,
+    /// Everything before this position has arrived, or was given up.
+    settled: u64,
+    status: Status,
+}
+
+/// A subscription.
+pub struct Line {
+    pub id: String,
+    pub owner: String,
+    pub address: Address,
+    pub reader: Arc<dyn Reader>,
+    /// How much one caller may have on its way at once.
+    pub places: Arc<Semaphore>,
+    /// Cancelled when the client ends it.
+    pub ended: CancellationToken,
+    until: watch::Sender<Instant>,
+    state: Mutex<State>,
+}
+
+/// What became of a message.
+enum Fate {
+    /// It has arrived, or was given up.
+    Settled,
+    /// The caller may not hear of the event any more.
+    Refused,
+}
+
+impl Line {
+    pub fn new(
+        (id, owner, address): (String, String, Address),
+        reader: Arc<dyn Reader>,
+        places: Arc<Semaphore>,
+        secret: Secret,
+        (from, until): (u64, Instant),
+    ) -> Self {
+        Self {
+            id,
+            owner,
+            address,
+            reader,
+            places,
+            ended: CancellationToken::new(),
+            until: watch::Sender::new(until),
+            state: Mutex::new(State {
+                secrets: Secrets::new(secret),
+                settled: from,
+                status: Status::default(),
+            }),
+        }
+    }
+
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub fn is_over(&self) -> bool {
+        *self.until.borrow() <= Instant::now()
+    }
+
+    /// Keeps the subscription alive until then, and takes the client's new secret.
+    pub fn renew(&self, secret: Secret, until: Instant) {
+        let now = Instant::now();
+        let grace = now.checked_add(GRACE).unwrap_or(now);
+        self.state().secrets.replace(secret, grace);
+        self.until.send_replace(until);
+    }
+
+    /// The position that the client can keep, as a cursor.
+    pub fn cursor(&self) -> String {
+        let settled = self.state().settled;
+        self.reader.cursor(settled)
+    }
+
+    /// How the deliveries went, as the client sees it.
+    pub fn status(&self) -> Value {
+        let state = self.state();
+        let status = &state.status;
+        let text = |at: Timestamp| at.to_string();
+        let mut shown = json!({
+            "active": true,
+            "lastDeliveryAt": status.last.map(text),
+            "lastError": status.error,
+        });
+        if let Some(since) = status.failed_since {
+            shown["failedSince"] = text(since).into();
+        }
+        drop(state);
+        shown
+    }
+
+    fn record(&self, now: Timestamp, error: Option<&'static str>) {
+        let status = &mut self.state().status;
+        status.error = error;
+        if error.is_some() {
+            status.failed_since.get_or_insert(now);
+        } else {
+            status.last = Some(now);
+            status.failed_since = None;
+        }
+    }
+
+    /// Sends a message once. Says whether it is settled, so that it must not be sent again.
+    async fn attempt(
+        &self,
+        office: &Office,
+        message: &Message,
+        places: impl Send + 'static,
+    ) -> bool {
+        let at = (office.now)().as_second();
+        let signature = self.state().secrets.sign(&message.id, at, &message.body);
+        let Some(signature) = signature else {
+            return true;
+        };
+        let signed = (at, signature);
+        let sent = office
+            .send(&self.address, &self.id, message, signed, places)
+            .await;
+        let (error, settled) = match sent {
+            Ok(reply) => match reply.status {
+                200..=299 => (None, true),
+                // The receiver does not want this one, or cannot take it.
+                410 | 413 => (Some("http_4xx"), true),
+                500..=599 => (Some("http_5xx"), false),
+                _ => (Some("http_4xx"), false),
+            },
+            Err(fault) => (Some(reason(fault)), false),
+        };
+        self.record((office.now)(), error);
+        settled
+    }
+
+    /// Sends a message until it is settled or has had its attempts.
+    async fn send(self: Arc<Self>, office: Arc<Office>, message: Message) -> Fate {
+        for wait in WAITS {
+            tokio::time::sleep(wait).await;
+            // In this order, so that a caller with a slow address does not take the places of the others.
+            let own = Arc::clone(&self.places).acquire_owned().await;
+            let place = office.place().await;
+            // Last, because the waiting may have taken long.
+            if self.reader.access().await == Access::Refused {
+                return Fate::Refused;
+            }
+            if self.attempt(&office, &message, (own, place)).await {
+                return Fate::Settled;
+            }
+        }
+        Event::new("webhook_given_up")
+            .subject(self.reader.name())
+            .warn();
+        Fate::Settled
+    }
+}
+
+/// What is on its way.
+struct Flight {
+    /// Where to read next.
+    next: u64,
+    /// The positions of the messages that are not settled.
+    open: BTreeSet<u64>,
+    sends: JoinSet<(u64, Fate)>,
+}
+
+/// Delivers the events of one subscription until it ends.
+pub struct Courier {
+    pub line: Arc<Line>,
+    pub office: Arc<Office>,
+    pub store: Arc<Store>,
+}
+
+/// Takes the subscription out of the store however the task ends, also if the author's code panics.
+impl Drop for Courier {
+    fn drop(&mut self) {
+        self.store.remove(&self.line);
+    }
+}
+
+impl Courier {
+    pub async fn run(self, closing: CancellationToken) {
+        let name = self.line.reader.name();
+        Event::new("webhook_started").subject(name).info();
+        let ended = |outcome| {
+            Event::new("webhook_ended")
+                .subject(name)
+                .outcome(outcome)
+                .info();
+        };
+        tokio::select! {
+            // In this order, so that nothing more is sent once there is a reason to end.
+            biased;
+            () = closing.cancelled() => ended(Outcome::Aborted),
+            () = self.line.ended.cancelled() => ended(Outcome::Ok),
+            () = self.over() => ended(Outcome::TimedOut),
+            () = self.deliver() => {
+                ended(Outcome::Refused);
+                self.terminate().await;
+            },
+        }
+    }
+
+    /// Waits until the subscription is over and out of the store. The client can renew it until then.
+    async fn over(&self) {
+        let mut until = self.line.until.subscribe();
+        loop {
+            let due = *until.borrow_and_update();
+            tokio::select! {
+                () = tokio::time::sleep_until(due) => {
+                    if self.store.expire(&self.line) {
+                        return;
+                    }
+                },
+                _ = until.changed() => {},
+            }
+        }
+    }
+
+    /// Sends events until the caller may not hear of them any more.
+    async fn deliver(&self) {
+        let mut news = self.line.reader.news();
+        let next = self.line.state().settled;
+        let mut flight = Flight {
+            next,
+            open: BTreeSet::new(),
+            sends: JoinSet::new(),
+        };
+        loop {
+            news.borrow_and_update();
+            self.fill(&mut flight);
+            let settled = flight.open.first().copied().unwrap_or(flight.next);
+            self.line.state().settled = settled;
+            tokio::select! {
+                Some(done) = flight.sends.join_next() => match done {
+                    Ok((at, Fate::Settled)) => {
+                        flight.open.remove(&at);
+                    },
+                    // If the author's code panicked, nobody knows whether the caller may.
+                    Ok((_, Fate::Refused)) | Err(_) => return,
+                },
+                _ = news.changed(), if flight.open.len() < WINDOW => {},
+            }
+        }
+    }
+
+    /// Starts to send what is new, as far as there is room.
+    fn fill(&self, flight: &mut Flight) {
+        let reader = &self.line.reader;
+        let names = &self.office.names;
+        loop {
+            let room = WINDOW.saturating_sub(flight.open.len());
+            if room == 0 {
+                return;
+            }
+            let batch = reader.read(flight.next, room);
+            if batch.start.truncated {
+                let after = batch.start.at;
+                self.launch(flight, after, |cursor| Message::gap(names, &cursor));
+                continue;
+            }
+            for (event, after) in batch.events {
+                self.launch(flight, after, |cursor| Message::event(names, event, cursor));
+            }
+            flight.next = batch.next;
+            if !batch.more {
+                return;
+            }
+        }
+    }
+
+    /// Starts to send the message between the next position and `after`.
+    fn launch(&self, flight: &mut Flight, after: u64, message: impl FnOnce(String) -> Message) {
+        // What came before may still fail, and the client must be able to ask for it again.
+        let safe = flight.open.first().copied().unwrap_or(after);
+        let message = message(self.line.reader.cursor(safe));
+        let at = std::mem::replace(&mut flight.next, after);
+        flight.open.insert(at);
+        let send = Arc::clone(&self.line).send(Arc::clone(&self.office), message);
+        flight.sends.spawn(async move { (at, send.await) });
+    }
+
+    /// Tells the client that its access is gone. By then the subscription is, too.
+    async fn terminate(&self) {
+        self.store.remove(&self.line);
+        let error = fault::forbidden("access revoked");
+        let message = Message::terminated(&self.office.names, &error);
+        let office = &self.office;
+        self.line
+            .attempt(office, &message, office.place().await)
+            .await;
+    }
+}

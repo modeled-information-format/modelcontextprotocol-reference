@@ -83,6 +83,10 @@ name = "events"
 required-features = ["events", "stdio"]
 
 [[test]]
+name = "events_webhook"
+required-features = ["events-webhook", "stdio"]
+
+[[test]]
 name = "tasks"
 required-features = ["tasks", "stdio"]
 
@@ -116,6 +120,7 @@ subscriptions = ["resources", "dep:mcpref-subscriptions"]
 content = ["dep:mcpref-content"]
 server-card = ["http", "dep:mcpref-server-card"]
 events = ["dep:mcpref-custom-events", "dep:mcpref-events"]
+events-webhook = ["auth", "events", "dep:mcpref-events-webhook"]
 example = ["tools", "dep:mcpref-example"]
 
 [lints]
@@ -131,6 +136,7 @@ mcpref-core.workspace = true
 mcpref-custom = { workspace = true, optional = true }
 mcpref-custom-events = { workspace = true, optional = true }
 mcpref-events = { workspace = true, optional = true }
+mcpref-events-webhook = { workspace = true, optional = true }
 mcpref-example = { workspace = true, optional = true }
 mcpref-http = { workspace = true, optional = true }
 mcpref-https = { workspace = true, optional = true }

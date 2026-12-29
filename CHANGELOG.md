@@ -49,5 +49,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
   compares the card with the published schema.
 - Events, off by default: a client polls for what happened in another system, or keeps a stream open. The author
   has to say who may hear of each event. `just new event NAME` adds one with a test.
+- Events by webhook, off by default and only with authorization. The server sends to an address only if it is on the
+  public internet and has agreed, signs each message, and sends it again if it does not arrive.
 - The official conformance suite runs in `just check`. A result that is not the listed one fails it.
 - A sample content image that holds only files, and a guide to mount it in Docker and Kubernetes.

@@ -53,6 +53,16 @@ With authorization on, there are also these:
 | `keys_unavailable` | The keys of an issuer cannot be read. The last ones count for a day |
 <!-- end: auth -->
 
+<!-- only: events-webhook -->
+With webhooks, there are also these. `subject` is the name of the event:
+
+| Event | When |
+|---|---|
+| `webhook_started` | An address has agreed, and gets events from now on |
+| `webhook_ended` | A subscription is over. `ok` means that the client ended it, `timed_out` that it was not renewed, `refused` that the caller lost access, and `aborted` that the server stopped |
+| `webhook_given_up` | An event did not arrive in five attempts |
+<!-- end: events-webhook -->
+
 <!-- only: telemetry -->
 With traces or metrics on, there are also these:
 
