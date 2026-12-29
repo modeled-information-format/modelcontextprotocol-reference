@@ -413,6 +413,7 @@ mod webhooks {
         let sky = Sky::new();
         sky.subscribe(at("https://friend.example/x")).await;
         sky.subscribe(at("https://FRIEND.example:443/y")).await;
+        sky.subscribe(at("https://friend.example./z")).await;
         assert!(sky.world.got().is_empty());
         sky.subscribe(at("https://friend.example:8443/x")).await;
         sky.subscribe(at("https://friend.example.hooks.example/x"))
@@ -723,6 +724,10 @@ mod webhooks {
         assert_eq!(error["code"], -32025);
         let error = sky.refused("events/subscribe", "bo", deaf()).await;
         assert_eq!(error["code"], -32027);
+        // The same host with a dot at its end is still the same host.
+        let dotted = || at("https://hooks.example./deaf");
+        let error = sky.refused("events/subscribe", "ana", dotted()).await;
+        assert_eq!(error["code"], -32025);
         for number in 0..100 {
             let who = format!("caller {number}");
             sky.refused("events/subscribe", &who, deaf()).await;

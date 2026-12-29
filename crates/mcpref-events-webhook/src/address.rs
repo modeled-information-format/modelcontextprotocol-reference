@@ -27,10 +27,15 @@ impl Address {
         good.then_some(Self { text, uri })
     }
 
+    /// The host, always written in the same way. A dot at the end changes nothing about where it leads.
+    pub fn host(&self) -> String {
+        let host = self.uri.host().unwrap_or_default();
+        host.strip_suffix('.').unwrap_or(host).to_ascii_lowercase()
+    }
+
     /// The host and the port, always written in the same way.
     pub fn place(&self) -> String {
-        let host = self.uri.host().unwrap_or_default().to_ascii_lowercase();
-        format!("{host}:{}", self.uri.port_u16().unwrap_or(443))
+        format!("{}:{}", self.host(), self.uri.port_u16().unwrap_or(443))
     }
 }
 

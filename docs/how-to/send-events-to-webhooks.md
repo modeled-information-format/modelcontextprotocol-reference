@@ -55,6 +55,7 @@ The server still checks where the address leads.
 
 - **Only the public internet.** The server refuses an address that leads to a private or local network. It looks each
   time that it sends something, and follows no redirect. The client hears only that the address did not answer.
+- **An address that redirects** shows as `http_4xx` in `lastError`, because the specification has no word for it.
 - **Subscriptions are in memory.** A restart loses them, and another copy of the server does not know them, so run one
   copy. A client notices when it renews: the answer then has no `deliveryStatus`.
 - **A subscription lasts an hour at most**, and a minute at least. The client then has to come back with a valid token.

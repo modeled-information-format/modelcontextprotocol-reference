@@ -174,6 +174,7 @@ impl Line {
                 // The receiver does not want this one, or cannot take it.
                 410 | 413 => (Some("http_4xx"), true),
                 500..=599 => (Some("http_5xx"), false),
+                // Also for a redirect, which the specification has no word for. The address is wrong then, too.
                 _ => (Some("http_4xx"), false),
             },
             Err(fault) => (Some(reason(fault)), false),

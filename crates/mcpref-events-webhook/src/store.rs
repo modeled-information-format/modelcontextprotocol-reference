@@ -128,7 +128,7 @@ impl Store {
 
     /// Counts one more question to an address, unless there were too many in this minute.
     pub fn may_ask(&self, owner: &str, address: &Address) -> Result<(), ErrorData> {
-        let host = address.uri.host().unwrap_or_default().to_ascii_lowercase();
+        let host = address.host();
         let all = [
             (format!("caller {owner}"), ASKS_OF_CALLER),
             (format!("both {host} {owner}"), ASKS_OF_CALLER_ON_HOST),
