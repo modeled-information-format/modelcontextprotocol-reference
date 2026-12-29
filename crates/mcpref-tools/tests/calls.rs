@@ -264,6 +264,17 @@ mod calls {
     }
 
     #[tokio::test]
+    async fn a_limit_of_no_calls_still_runs_one() {
+        let limits = Limits {
+            calls: 0,
+            ..Limits::default()
+        };
+        let tools = registry().offer(limits, None).unwrap();
+        let (failed, text) = call(&tools, "test_read", json!({"how": "work"})).await;
+        assert!(!failed, "{text}");
+    }
+
+    #[tokio::test]
     async fn a_call_over_the_limit_is_told_to_try_again() {
         let (tools, _) = tools(Limits {
             calls: 2,

@@ -33,6 +33,7 @@ pub struct Limits {
     /// that would replace it is as long.
     pub characters: usize,
     /// How many calls may run at once.
+    /// 0 counts as 1, because a server that runs no calls would say for ever that it is busy.
     pub calls: usize,
 }
 
@@ -61,7 +62,9 @@ impl Tools {
         Self {
             entries: on.map(|entry| (entry.name, entry)).collect(),
             limits,
-            places: Arc::new(Semaphore::new(limits.calls.min(Semaphore::MAX_PERMITS))),
+            places: Arc::new(Semaphore::new(
+                limits.calls.clamp(1, Semaphore::MAX_PERMITS),
+            )),
             audit,
         }
     }

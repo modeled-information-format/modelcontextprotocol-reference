@@ -31,7 +31,7 @@ use crate::ToolError;
 /// - A variant without fields in an enum with a tag, such as `All`, ignores other names. Write `All {}`.
 /// - An untagged choice between one struct and nothing looks like an `Option`. Use an `Option`.
 /// - A flattened struct that flattens another one makes `serde` refuse valid calls.
-/// - `#[serde(flatten)]` on an `Option` takes a wrong value as no value.
+/// - `#[serde(flatten)]` on an `Option` takes a wrong value, or a wrong name deeper inside, as no value.
 /// - A struct or a variant that flattens a map and has `deny_unknown_fields` refuses the names that it
 ///   should keep.
 /// - `#[serde(alias)]` gives a name that clients cannot see.
