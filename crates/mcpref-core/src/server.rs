@@ -210,19 +210,21 @@ impl ServerBuilder {
             .with_server_info(about)
             .with_protocol_version(PROTOCOL_VERSION);
         config.instructions = self.instructions;
-        Ok(Server(Arc::new(Parts {
-            config,
-            tools: self.tools,
-            resources: self.resources,
-            prompts: self.prompts,
-            completion: self.completion,
-            input: self.input,
-            subscriptions: self.subscriptions,
-            sources,
-            closing: CancellationToken::new(),
-            methods,
-            count: AtomicU64::new(0),
-        })))
+        Ok(Server(
+            Arc::new(Parts {
+                config,
+                tools: self.tools,
+                resources: self.resources,
+                prompts: self.prompts,
+                completion: self.completion,
+                input: self.input,
+                subscriptions: self.subscriptions,
+                sources,
+                methods,
+                count: AtomicU64::new(0),
+            }),
+            CancellationToken::new(),
+        ))
     }
 }
 
@@ -286,20 +288,26 @@ struct Parts {
     subscriptions: Option<Arc<dyn SubscriptionProvider>>,
     /// Where the providers report changes. Empty without subscriptions.
     sources: Vec<Changes>,
-    closing: CancellationToken,
     methods: Methods,
     count: AtomicU64,
 }
 
 /// A server that is ready for a transport. A copy shares everything with the original.
 #[derive(Clone)]
-pub struct Server(Arc<Parts>);
+pub struct Server(Arc<Parts>, CancellationToken);
 
 impl Server {
     /// The transport cancels this when no more requests can come, so that subscriptions end with a result.
     /// They have no end of their own.
-    pub fn closing(&self) -> &CancellationToken {
-        &self.0.closing
+    pub const fn closing(&self) -> &CancellationToken {
+        &self.1
+    }
+
+    /// The same server for one connection. Its [`Self::closing`] can be cancelled without an end to the
+    /// subscriptions of the others, and is cancelled with that of the original.
+    #[must_use]
+    pub fn connection(&self) -> Self {
+        Self(Arc::clone(&self.0), self.1.child_token())
     }
 
     /// Runs one request and logs how it ended.
@@ -392,9 +400,10 @@ impl Parts {
 fn requested<T>(
     items: Vec<T>,
     request: Option<PaginatedRequestParams>,
+    name: impl Fn(&T) -> &str,
 ) -> Result<Page<T>, ErrorData> {
     let cursor = request.and_then(|request| request.cursor);
-    page(items, cursor.as_deref(), PAGE_SIZE)
+    page(items, cursor.as_deref(), PAGE_SIZE, name)
 }
 
 impl ServerHandler for Server {
@@ -446,7 +455,7 @@ impl ServerHandler for Server {
         self.answer(ListToolsRequestMethod::VALUE, context, |_| async {
             let mut tools = provider.tools();
             tools.sort_by(|a, b| a.name.cmp(&b.name));
-            let page = requested(tools, request)?;
+            let page = requested(tools, request, |tool| &tool.name)?;
             let mut result = ListToolsResult::with_all_items(page.items);
             result.next_cursor = page.next;
             result.ttl_ms = Some(FRESH_FOR_MS);
@@ -503,7 +512,7 @@ impl ServerHandler for Server {
                 .missing::<SubscriptionsListenRequestMethod, _>(context)
                 .await;
         };
-        let closing = self.0.closing.clone();
+        let closing = self.1.clone();
         self.answer(
             SubscriptionsListenRequestMethod::VALUE,
             context,
@@ -602,7 +611,7 @@ impl ServerHandler for Server {
         self.answer(ListPromptsRequestMethod::VALUE, context, |_| async {
             let mut all: Vec<_> = providers.iter().flat_map(|one| one.prompts()).collect();
             all.sort_by(|a, b| a.name.cmp(&b.name));
-            let page = requested(all, request)?;
+            let page = requested(all, request, |prompt| &prompt.name)?;
             let mut result = ListPromptsResult::with_all_items(page.items);
             result.next_cursor = page.next;
             Ok(result
@@ -624,7 +633,7 @@ impl ServerHandler for Server {
         self.answer(ListResourcesRequestMethod::VALUE, context, |_| async {
             let mut all: Vec<_> = providers.iter().flat_map(|one| one.resources()).collect();
             all.sort_by(|a, b| a.uri.cmp(&b.uri));
-            let page = requested(all, request)?;
+            let page = requested(all, request, |resource| &resource.uri)?;
             let mut result = ListResourcesResult::with_all_items(page.items);
             result.next_cursor = page.next;
             Ok(result
@@ -647,7 +656,7 @@ impl ServerHandler for Server {
         self.answer(Method::VALUE, context, |_| async {
             let mut all: Vec<_> = providers.iter().flat_map(|one| one.templates()).collect();
             all.sort_by(|a, b| a.uri_template.cmp(&b.uri_template));
-            let page = requested(all, request)?;
+            let page = requested(all, request, |template| &template.uri_template)?;
             let mut result = ListResourceTemplatesResult::with_all_items(page.items);
             result.next_cursor = page.next;
             Ok(result

@@ -54,6 +54,7 @@ where
     R: AsyncRead + Send + Unpin + 'static,
     W: AsyncWrite + Send + Unpin + 'static,
 {
+    let server = server.connection();
     let transport = Current {
         closing: server.closing().clone(),
         inner: AsyncRwTransport::new(read, write),

@@ -301,6 +301,25 @@ mod subscriptions {
     }
 
     #[tokio::test]
+    async fn the_end_of_one_connection_leaves_the_others_open() {
+        let live = Live::default();
+        let server = builder(&live).subscriptions(Arc::new(Subscriptions::default()));
+        let server = server.build().unwrap();
+        let mut leaves = Client::new(server.clone(), 1 << 16);
+        let mut stays = Client::new(server.clone(), 1 << 16);
+        for client in [&mut leaves, &mut stays] {
+            client.listen(1, json!({"toolsListChanged": true})).await;
+            client.hears(OPEN, 1).await;
+        }
+        leaves.input.shutdown().await.unwrap();
+        ends_well(leaves).await;
+        live.0.report(&Change::Tools);
+        stays.hears(TOOLS, 1).await;
+        server.closing().cancel();
+        assert_eq!(stays.next().await["result"]["resultType"], "complete");
+    }
+
+    #[tokio::test]
     async fn without_the_feature_nothing_is_offered() {
         let live = Live::default();
         let mut client = Client::new(builder(&live).build().unwrap(), 1 << 16);
