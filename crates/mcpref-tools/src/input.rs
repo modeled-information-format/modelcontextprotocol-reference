@@ -15,12 +15,15 @@ use crate::ToolError;
 /// needs nothing. **Every struct and enum inside it needs `#[serde(deny_unknown_fields)]`**, because only
 /// the type can tell which names it ignores. The server does not start without it, and names the type.
 ///
-/// Four things that `serde` does not tell the server, and that are best left out:
+/// A type from a library, such as `Duration`, cannot have the attribute. Use a plain field, such as a
+/// number of seconds, or give the field a schema of your own with `#[schemars(with = "...")]`.
 ///
-/// - `#[serde(alias)]`: clients cannot see the other name in the schema.
-/// - A variant without fields in an enum with a tag, such as `All`: it ignores other names. Write `All {}`.
-/// - `#[serde(untagged)]`: a wrong name is refused, but the error does not say which one.
-/// - `#[serde(flatten)]` on an `Option`: a wrong value in it counts as no value.
+/// Four things that the server cannot see in the schema:
+///
+/// - A variant without fields in an enum with a tag, such as `All`, ignores other names. Write `All {}`.
+/// - A flattened struct that flattens another one makes `serde` refuse valid calls. Flatten only once.
+/// - `#[serde(flatten)]` on an `Option` takes a wrong value as no value. Flatten only a plain struct.
+/// - `#[serde(alias)]` gives a name that clients cannot see.
 pub trait Input: DeserializeOwned + Serialize + JsonSchema + Send + 'static {}
 
 impl<T: DeserializeOwned + Serialize + JsonSchema + Send + 'static> Input for T {}
@@ -39,11 +42,8 @@ pub fn close(schema: &mut JsonObject) -> Result<(), String> {
                 .to_owned(),
         );
     }
-    if let Some(name) = find_open(schema) {
-        return Err(format!(
-            "{name} would ignore a name that it does not have; add `#[serde(deny_unknown_fields)]` to \
-             it, and put data of any shape in a field of its own"
-        ));
+    if let Some(fault) = find_fault(schema) {
+        return Err(fault);
     }
     schema
         .entry("properties")
@@ -54,43 +54,103 @@ pub fn close(schema: &mut JsonObject) -> Result<(), String> {
     Ok(())
 }
 
-/// Finds a type inside the input that does not say what happens to other names. `schemars` writes
-/// `additionalProperties` for a type that refuses them, and for one that keeps them.
-fn find_open(input: &JsonObject) -> Option<String> {
-    let mut schemas = vec![("a type inside it".to_owned(), input)];
+/// Finds a type inside the input that would ignore a wrong name, or refuse it without naming it.
+fn find_fault(input: &JsonObject) -> Option<String> {
+    let mut schemas = parts(input, "a type inside it");
     while let Some((name, schema)) = schemas.pop() {
-        let is_object = schema.get("type").is_some_and(|kind| kind == "object");
-        let is_open = is_object && !schema.contains_key("additionalProperties");
-        if is_open && !std::ptr::eq(schema, input) {
-            return Some(name);
+        let fault = fault(&name, schema, input);
+        if fault.is_some() {
+            return fault;
         }
-        // The input can hold itself. Its own names are checked only at the top.
-        if schema.get("$ref").is_some_and(|target| target == "#")
-            && !input.contains_key("additionalProperties")
-        {
-            return Some("the input, which holds itself,".to_owned());
-        }
-        for (keyword, part) in schema {
-            let parts: Vec<(String, &Value)> = match (keyword.as_str(), part) {
-                // These hold data, not schemas.
-                ("default" | "examples" | "const" | "enum", _) => Vec::new(),
-                ("$defs", Value::Object(parts)) => {
-                    let named = parts.iter();
-                    named
-                        .map(|(name, part)| (format!("the type '{name}'"), part))
-                        .collect()
-                },
-                ("properties" | "patternProperties", Value::Object(parts)) => {
-                    parts.values().map(|part| (name.clone(), part)).collect()
-                },
-                (_, Value::Array(parts)) => parts.iter().map(|part| (name.clone(), part)).collect(),
-                _ => vec![(name.clone(), part)],
-            };
-            let parts = parts.into_iter();
-            schemas.extend(parts.filter_map(|(name, part)| Some((name, part.as_object()?))));
-        }
+        schemas.extend(parts(schema, &name));
     }
     None
+}
+
+/// `schemars` writes `additionalProperties` for a type that refuses other names, and for one that keeps
+/// them. It writes `unevaluatedProperties` only for a type that flattens an enum.
+fn fault(name: &str, schema: &JsonObject, input: &JsonObject) -> Option<String> {
+    let target = schema.get("$ref").and_then(Value::as_str);
+    if target == Some("#") && !input.contains_key("additionalProperties") {
+        return Some(advise("the input, which holds itself,"));
+    }
+    if schema.contains_key("unevaluatedProperties") {
+        return Some(format!(
+            "{name} flattens an enum, which `serde` cannot check; put the enum in a field of its own"
+        ));
+    }
+    let forms = schema.get("anyOf").and_then(Value::as_array);
+    let forms = forms.into_iter().flatten().filter(|form| !is_null(form));
+    let forms: Vec<&Value> = forms.collect();
+    if forms.len() > 1 && forms.iter().any(|form| has_names(form, input)) {
+        return Some(format!(
+            "{name} is a choice without a tag, so a wrong name in it cannot be named; add \
+             `#[serde(tag = \"...\")]` to it"
+        ));
+    }
+    if !is_object(schema) || schema.contains_key("additionalProperties") {
+        return None;
+    }
+    // A variant that holds a type points to it, and that type is the one to correct.
+    let inner = target.and_then(|target| target.strip_prefix("#/$defs/"));
+    Some(inner.map_or_else(
+        || advise(name),
+        |inner| advise(&format!("the type '{inner}'")),
+    ))
+}
+
+fn advise(name: &str) -> String {
+    format!(
+        "{name} would ignore a name that it does not have; add `#[serde(deny_unknown_fields)]` to it. \
+         For a type from a library, use a plain field, such as a number of seconds. Put data of any \
+         shape in a field of its own"
+    )
+}
+
+fn is_null(schema: &Value) -> bool {
+    schema.get("type").is_some_and(|kind| kind == "null")
+}
+
+/// The type of an `Option` can be a list, such as `["object", "null"]`.
+fn is_object(schema: &JsonObject) -> bool {
+    schema.get("type").is_some_and(|kind| {
+        let mut kinds = kind.as_array().into_iter().flatten().chain([kind]);
+        kinds.any(|kind| kind == "object")
+    })
+}
+
+/// Whether the schema, or the one that it points to, has fields with names.
+fn has_names(schema: &Value, input: &JsonObject) -> bool {
+    let target = schema.get("$ref").and_then(Value::as_str);
+    let inner = target.and_then(|target| target.strip_prefix("#/$defs/"));
+    let inner = inner.and_then(|name| input.get("$defs")?.get(name));
+    target == Some("#") || inner.unwrap_or(schema).get("properties").is_some()
+}
+
+/// The schemas directly inside this one, each with the name of the type that it belongs to.
+fn parts<'a>(schema: &'a JsonObject, name: &str) -> Vec<(String, &'a JsonObject)> {
+    let mut found: Vec<(String, &Value)> = Vec::new();
+    for (keyword, part) in schema {
+        match (keyword.as_str(), part) {
+            // These hold data, not schemas.
+            ("default" | "examples" | "const" | "enum", _) => {},
+            ("$defs", Value::Object(types)) => {
+                let types = types.iter();
+                found.extend(types.map(|(name, part)| (format!("the type '{name}'"), part)));
+            },
+            ("properties" | "patternProperties", Value::Object(fields)) => {
+                found.extend(fields.values().map(|part| (name.to_owned(), part)));
+            },
+            (_, Value::Array(parts)) => {
+                found.extend(parts.iter().map(|part| (name.to_owned(), part)));
+            },
+            _ => found.push((name.to_owned(), part)),
+        }
+    }
+    let found = found.into_iter();
+    found
+        .filter_map(|(name, part)| Some((name, part.as_object()?)))
+        .collect()
 }
 
 /// Checks the arguments. The names at the top are compared with the schema, and `serde` refuses the
@@ -102,8 +162,14 @@ pub fn parse<T: Input>(arguments: JsonObject, schema: &JsonObject) -> Result<T, 
     let unknown = arguments.keys().filter(is_unknown).cloned();
     let unknown: Vec<String> = unknown.collect();
     if unknown.is_empty() || !closed {
-        return serde_json::from_value(Value::Object(arguments))
-            .map_err(|error| ToolError::new(format!("invalid arguments: {error}")));
+        return serde_path_to_error::deserialize(Value::Object(arguments)).map_err(|error| {
+            let place = error.path().to_string();
+            let place = match place.as_str() {
+                "." => String::new(),
+                place => format!(" at '{place}'"),
+            };
+            ToolError::new(format!("invalid arguments{place}: {}", error.inner()))
+        });
     }
     let takes = names(schema);
     Err(ToolError::new(format!(

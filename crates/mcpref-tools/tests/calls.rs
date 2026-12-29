@@ -211,11 +211,11 @@ mod calls {
             ),
             (
                 json!({"how": "work", "detail": {"siez": 1}}),
-                "invalid arguments: unknown field `siez`, expected `size` or `inner`",
+                "invalid arguments at 'detail.siez': unknown field `siez`, expected `size` or `inner`",
             ),
             (
                 json!({"how": "work", "detail": {"inner": {"siez": 1}}}),
-                "invalid arguments: unknown field `siez`, there are no fields",
+                "invalid arguments at 'detail.inner.siez': unknown field `siez`, there are no fields",
             ),
             (json!({}), "invalid arguments: missing field `how`"),
         ] {

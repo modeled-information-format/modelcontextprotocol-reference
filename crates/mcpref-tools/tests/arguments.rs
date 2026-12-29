@@ -5,6 +5,7 @@ mod arguments {
     use std::collections::{BTreeMap, BTreeSet};
     use std::marker::PhantomData;
     use std::net::Ipv6Addr;
+    use std::time::Duration;
 
     use mcpref_core::{CallContext, Caller, ToolProvider};
     use mcpref_tools::{Input, Limits, ReadTool, Registry, Text, ToolError};
@@ -70,8 +71,15 @@ mod arguments {
         Field<T>: Input,
     {
         let error = error::<T>(value.clone()).await.unwrap_or_default();
-        let found = error.starts_with("invalid arguments: unknown field") && error.contains(name);
+        let found = error.starts_with("invalid arguments at 'field") && error.contains(name);
         assert!(found, "{value}: {error}");
+    }
+
+    #[tokio::test]
+    async fn the_error_says_which_item_is_wrong() {
+        let list = json!([{"width": 1}, {"width": 1, "x": 1}]);
+        let error = error::<Vec<Size>>(list).await.unwrap();
+        assert!(error.contains("field[1]"), "{error}");
     }
 
     /// Why the server does not start with a field of this type.
@@ -113,7 +121,6 @@ mod arguments {
     #[derive(Serialize, Deserialize, JsonSchema)]
     #[serde(untagged, deny_unknown_fields)]
     enum Untagged {
-        Known(Size),
         Any(BTreeMap<Ipv6Addr, u8>),
         Text(String),
     }
@@ -203,6 +210,54 @@ mod arguments {
 
     #[derive(Serialize, Deserialize, JsonSchema)]
     #[serde(tag = "kind", deny_unknown_fields)]
+    enum HoldsForgot {
+        Has(Forgot),
+    }
+
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    #[schemars(inline)]
+    struct Inline {
+        limit: Option<u8>,
+    }
+
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    #[serde(untagged, deny_unknown_fields)]
+    enum NoTag {
+        Sized(Size),
+        Text(String),
+    }
+
+    /// The fields of a type from a library, for its schema.
+    #[derive(JsonSchema)]
+    #[schemars(deny_unknown_fields)]
+    #[expect(dead_code, reason = "it is only a schema")]
+    struct Span {
+        secs: u64,
+        nanos: u32,
+    }
+
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    #[serde(deny_unknown_fields)]
+    struct Waits {
+        #[schemars(with = "Span")]
+        wait: Duration,
+        #[schemars(extend("type" = "object", "additionalProperties" = true))]
+        options: Value,
+    }
+
+    #[tokio::test]
+    async fn a_type_from_a_library_can_have_a_schema_of_its_own() {
+        let wait = json!({"secs": 1, "nanos": 0});
+        accepts::<Waits>(json!({"wait": wait, "options": {"a": 1}})).await;
+        refuses::<Waits>(
+            json!({"wait": {"secs": 1, "nanos": 0, "x": 1}, "options": 1}),
+            "`x`",
+        )
+        .await;
+    }
+
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    #[serde(tag = "kind", deny_unknown_fields)]
     enum AnyData {
         Raw(Value),
     }
@@ -210,18 +265,25 @@ mod arguments {
     #[test]
     fn a_type_that_would_ignore_a_name_is_refused_at_the_start() {
         for (name, refusal) in [
-            ("Forgot", refusal::<Forgot>()),
-            ("Forgot", refusal::<Vec<Option<Forgot>>>()),
-            ("Forgot", refusal::<BTreeMap<String, Forgot>>()),
-            ("ForgotTag", refusal::<ForgotTag>()),
-            ("FlatEnum", refusal::<FlatEnum>()),
-            ("AnyData", refusal::<AnyData>()),
+            ("the type 'Forgot' would ignore", refusal::<Forgot>()),
+            (
+                "the type 'Forgot' would ignore",
+                refusal::<Vec<Option<Forgot>>>(),
+            ),
+            (
+                "the type 'Forgot' would ignore",
+                refusal::<BTreeMap<String, Forgot>>(),
+            ),
+            ("the type 'Forgot' would ignore", refusal::<HoldsForgot>()),
+            ("the type 'ForgotTag' would ignore", refusal::<ForgotTag>()),
+            ("a type inside it would ignore", refusal::<Inline>()),
+            ("a type inside it would ignore", refusal::<Vec<Inline>>()),
+            ("the type 'AnyData' would ignore", refusal::<AnyData>()),
+            ("the type 'Duration' would ignore", refusal::<Duration>()),
+            ("the type 'FlatEnum' flattens", refusal::<FlatEnum>()),
+            ("the type 'NoTag' is a choice", refusal::<NoTag>()),
         ] {
-            let found = refusal.contains(&format!("the type '{name}' would ignore"));
-            assert!(
-                found && refusal.contains("deny_unknown_fields"),
-                "{name}: {refusal}"
-            );
+            assert!(refusal.contains(name), "{name}: {refusal}");
         }
         assert_eq!(refusal::<Tagged>(), "");
     }
