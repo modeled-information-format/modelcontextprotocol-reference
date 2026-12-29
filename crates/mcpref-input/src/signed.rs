@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use mcpref_core::{InputProvider, Questions, Round};
+use mcpref_core::{AskError, InputProvider, Questions, Round};
 use rmcp::ErrorData;
 use rmcp::model::{
     ClientCapabilities, ElicitRequest, ElicitRequestParams, ElicitResult, ElicitationCapability,
@@ -12,7 +12,7 @@ use rmcp::model::{
     RequestStateCodec, SealOptions, UrlElicitationCapability,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::json;
 
 /// How long a user may take for one round.
 const LIFETIME: Duration = Duration::from_secs(600);
@@ -73,7 +73,7 @@ impl SignedInput {
 /// What travels through the client. It holds only what the client sent or was asked.
 #[derive(Serialize, Deserialize)]
 struct State {
-    asked: BTreeMap<String, Value>,
+    asked: BTreeMap<String, String>,
     answers: BTreeMap<String, Answered>,
 }
 
@@ -81,7 +81,8 @@ struct State {
 /// next time, and a yes to the one is no yes to the other.
 #[derive(Clone, Serialize, Deserialize)]
 struct Answered {
-    question: Value,
+    /// Its JSON text. A number that is read from JSON can differ from the one that was written.
+    question: String,
     reply: ElicitResult,
 }
 
@@ -129,6 +130,7 @@ impl InputProvider for SignedInput {
             talk: Mutex::new(Talk {
                 answers,
                 waiting: BTreeMap::new(),
+                seen: BTreeMap::new(),
                 used: false,
             }),
         }))
@@ -146,6 +148,8 @@ struct Asked {
 struct Talk {
     answers: BTreeMap<String, Answered>,
     waiting: BTreeMap<String, ElicitRequestParams>,
+    /// Every question of this round, with its JSON text.
+    seen: BTreeMap<String, String>,
     used: bool,
 }
 
@@ -187,18 +191,24 @@ impl Questions for Asked {
         key: &str,
         question: ElicitRequestParams,
         is_valid: &dyn Fn(&ElicitResult) -> bool,
-    ) -> Option<ElicitResult> {
+    ) -> Result<ElicitResult, AskError> {
         let mut talk = self.talk();
-        let shown = json!(question);
+        let shown = json!(question).to_string();
+        let before = talk.seen.insert(key.to_owned(), shown.clone());
+        if before.is_some_and(|before| before != shown) {
+            let key = key.to_owned();
+            return Err(AskError::KeyTwice { key });
+        }
         let answer = talk.answers.get(key);
         let answer = answer.filter(|one| one.question == shown && is_valid(&one.reply));
         if let Some(reply) = answer.map(|one| one.reply.clone()) {
             talk.used = true;
-            return Some(reply);
+            return Ok(reply);
         }
         talk.answers.remove(key);
         talk.waiting.insert(key.to_owned(), question);
-        None
+        drop(talk);
+        Err(AskError::Waiting)
     }
 
     fn is_waiting(&self) -> bool {
@@ -218,7 +228,7 @@ impl Questions for Asked {
             asked: talk
                 .waiting
                 .iter()
-                .map(|(k, v)| (k.clone(), json!(v)))
+                .map(|(k, v)| (k.clone(), json!(v).to_string()))
                 .collect(),
             answers: talk.answers.clone(),
         };

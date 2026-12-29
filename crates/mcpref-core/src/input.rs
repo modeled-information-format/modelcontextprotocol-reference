@@ -22,6 +22,12 @@ pub enum AskError {
     /// Nothing in this server can ask.
     #[error("this server cannot ask the user; build it with the feature 'input'")]
     Off,
+    /// Two different questions in one call have the same name.
+    #[error("two questions are named '{key}'; give each its own name")]
+    KeyTwice {
+        /// The name.
+        key: String,
+    },
     /// The type of the answer cannot be shown as a form.
     #[error("the question '{key}' cannot be shown as a form: {reason}")]
     Form {
@@ -55,13 +61,14 @@ pub trait InputProvider: Send + Sync {
 /// The questions and answers of one request.
 pub trait Questions: Send + Sync {
     /// The user's answer. If there is none, or it was given to a question that is not the same in every
-    /// part, or `is_valid` refuses it, the question is kept to be asked.
+    /// part, or `is_valid` refuses it, the question is kept to be asked, and this gives
+    /// [`AskError::Waiting`].
     fn ask(
         &self,
         key: &str,
         question: ElicitRequestParams,
         is_valid: &dyn Fn(&ElicitResult) -> bool,
-    ) -> Option<ElicitResult>;
+    ) -> Result<ElicitResult, AskError>;
 
     /// Whether a question has to go to the user.
     fn is_waiting(&self) -> bool;
@@ -97,8 +104,7 @@ impl UserInput {
         is_valid: &dyn Fn(&ElicitResult) -> bool,
     ) -> Result<ElicitResult, AskError> {
         let questions = self.0.as_ref().ok_or(AskError::Off)?;
-        let answer = questions.ask(key, question, is_valid);
-        answer.ok_or(AskError::Waiting)
+        questions.ask(key, question, is_valid)
     }
 
     /// Whether a question has to go to the user.

@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use jiff::Timestamp;
 use mcpref_core::audit::{AuditLog, Sink};
-use mcpref_core::{CallContext, Caller, Questions, ToolProvider, UserInput};
+use mcpref_core::{AskError, CallContext, Caller, Questions, ToolProvider, UserInput};
 use mcpref_tools::{Limits, Registry, Tools};
 use rmcp::ErrorData;
 use rmcp::model::{
@@ -170,9 +170,9 @@ impl Questions for Unanswered {
         _: &str,
         _: ElicitRequestParams,
         _: &dyn Fn(&ElicitResult) -> bool,
-    ) -> Option<ElicitResult> {
+    ) -> Result<ElicitResult, AskError> {
         self.0.store(true, Ordering::SeqCst);
-        None
+        Err(AskError::Waiting)
     }
 
     fn is_waiting(&self) -> bool {

@@ -35,7 +35,8 @@ and a client that can show the question.
 
    The comment of a choice in an enum is what the user sees for it.
 
-   `"confirm"` names the question within the call. Give each question its own name.
+   `"confirm"` names the question within the call. Give each question its own name. Pass the
+   error on with `?` as it is: in an error of your own, the question would not reach the user.
 
 ## What to keep in mind
 

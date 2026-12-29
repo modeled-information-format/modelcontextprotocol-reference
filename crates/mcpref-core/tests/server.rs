@@ -596,8 +596,9 @@ mod server {
             _: &str,
             _: ElicitRequestParams,
             is_valid: &dyn Fn(&ElicitResult) -> bool,
-        ) -> Option<ElicitResult> {
-            self.0.clone().filter(is_valid)
+        ) -> Result<ElicitResult, AskError> {
+            let answer = self.0.clone().filter(is_valid);
+            answer.ok_or(AskError::Waiting)
         }
 
         fn is_waiting(&self) -> bool {

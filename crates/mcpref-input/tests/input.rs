@@ -67,6 +67,13 @@ mod input {
         meal: Meal,
         other_meal: Option<Meal>,
         other_seat: Option<Seat>,
+        /// JSON text does not give this number back exactly.
+        #[serde(default = "tip")]
+        tip: f32,
+    }
+
+    const fn tip() -> f32 {
+        0.03
     }
 
     /// Goes up with each question, as live data may.
@@ -105,6 +112,10 @@ mod input {
                     "https://example.com",
                 )?;
                 return Ok(Text("removed".to_owned()));
+            }
+            if input.place == "twice" {
+                page(&context, "sure", "Remove A?", "https://example.com")?;
+                page(&context, "sure", "Remove B?", "https://example.com")?;
             }
             if input.place == "optional" {
                 let _ = page(&context, "look", "Look?", "https://example.com");
@@ -482,7 +493,8 @@ mod input {
             "inputResponses": {"extras": {"action": "accept", "content": content}},
         });
         let second = client.book(place, more).await;
-        let want = "Accepted(Extras { meal: Sea, other_meal: None, other_seat: Some(Aisle) })";
+        let want =
+            "Accepted(Extras { meal: Sea, other_meal: None, other_seat: Some(Aisle), tip: 0.03 })";
         assert_eq!(text(&second), want);
     }
 
@@ -502,6 +514,19 @@ mod input {
         });
         let second = client.book(place, more).await;
         assert_eq!(shown(&second).as_deref(), Some("Remove 4?"), "{second}");
+    }
+
+    #[tokio::test]
+    async fn two_questions_with_one_name_are_an_error() {
+        let mut client = Client::new(signed());
+        let place = json!({"place": "twice"});
+        let first = client.book(place.clone(), json!({})).await;
+        let more = json!({
+            "requestState": first["result"]["requestState"],
+            "inputResponses": {"sure": {"action": "accept"}},
+        });
+        let second = client.book(place, more).await;
+        assert!(text(&second).contains("'sure'"), "{second}");
     }
 
     #[tokio::test]

@@ -16,6 +16,9 @@ pub struct ToolError {
 
 impl ToolError {
     /// An error with this message.
+    ///
+    /// Pass an [`AskError`] on with `?` and do not make a message of it: the question would not reach the
+    /// user.
     pub fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
