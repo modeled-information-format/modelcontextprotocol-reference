@@ -13,14 +13,14 @@ const program = metadata.packages.find((p) => p.targets.some((t) => t.kind.inclu
 const binary = program.targets.find((t) => t.kind.includes('bin')).name;
 const own = new Set(metadata.packages.map((p) => p.name));
 const always = program.dependencies.filter((d) => own.has(d.name) && !d.optional && d.kind === null).map((d) => d.name);
-// The crate for the developer's own tools may use other crates here, such as the one that asks the user.
-const custom = metadata.packages.find((p) => p.name.endsWith('-custom') && program.dependencies.some((d) => d.name === p.name));
-const used = custom?.dependencies.filter((d) => own.has(d.name) && !d.optional && d.kind === null).map((d) => d.name) ?? [];
+// The crates for the developer's own tools and events may use other crates here, such as the one that asks the user.
+const custom = metadata.packages.filter((p) => /-custom(-events)?$/.test(p.name) && program.dependencies.some((d) => d.name === p.name));
+const used = (crate) => crate.dependencies.filter((d) => own.has(d.name) && !d.optional && d.kind === null).map((d) => d.name);
 const features = Object.keys(program.features).filter((f) => f !== 'default');
 const transports = features.filter((f) => ['stdio', 'http'].includes(f));
 
 // One method that each feature answers, where it has one.
-const methods = { tools: 'tools/list', resources: 'resources/list', prompts: 'prompts/list', skills: 'skills/list' };
+const methods = { tools: 'tools/list', resources: 'resources/list', prompts: 'prompts/list', skills: 'skills/list', events: 'events/list' };
 
 function needs(names, found = new Set()) {
   for (const name of names) {
@@ -60,7 +60,8 @@ for (const chosen of [[], ...features.map((f) => [f]), features]) {
   check(test.status === 0, set, `tests\n${test.stdout}${test.stderr}`);
 
   const expected = new Set([program.name, ...always, ...[...on].filter((n) => n.startsWith('dep:')).map((n) => n.slice(4))]);
-  if (expected.has(custom?.name)) used.forEach((name) => expected.add(name));
+  // Twice, because the tools may use the events.
+  for (const crate of [...custom, ...custom]) if (expected.has(crate.name)) used(crate).forEach((name) => expected.add(name));
   const tree = cargo('tree', ...args, '-e', 'normal', '--prefix', 'none', '--format', '{p}');
   const held = new Set(tree.split('\n').map((line) => line.split(' ')[0]).filter((name) => own.has(name)));
   for (const name of held.difference(expected)) check(false, set, `the program holds ${name}`);

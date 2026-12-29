@@ -17,7 +17,7 @@ mod task;
 mod trace;
 
 pub use change::{Change, Changes, Listener, SubscriptionProvider};
-pub use context::{CallContext, Caller, Progress};
+pub use context::{CallContext, Caller, NameHeader, Notices, Progress};
 pub use error::{AuditError, BuildError, IdentityError, LogError};
 pub use identity::Identity;
 pub use input::{AskError, InputProvider, Questions, Round, UserInput};

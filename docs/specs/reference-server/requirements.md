@@ -190,7 +190,7 @@ the safe way is also the easy way.*
 
 - 10.1 WHEN a developer adds a tool, THE change SHALL need one new file and one line in one existing
   file. A prompt, resource, or skill SHALL need only its own files.
-- 10.2 WHEN a developer runs `just new tool <name>` or `just new feature <name>`, THE project SHALL
+- 10.2 WHEN a developer runs `just new tool <name>`, `just new event <name>`, or `just new feature <name>`, THE project SHALL
   gain a working sample with a test, and SHALL still pass `just check`.
 - 10.3 THE server SHALL derive a tool's input schema and argument checks from one Rust type.
 - 10.4 A tool SHALL NOT compile without a description and a statement of whether it writes. A tool

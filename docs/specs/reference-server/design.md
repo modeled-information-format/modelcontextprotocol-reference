@@ -38,6 +38,7 @@ crate, because it uses ordinary tools and resources.
 | `mcpref-apps` | `apps` | `tools`, `resources` | The Apps extension: `ui://` resources and tool links | 4 |
 | `mcpref-server-card` | `server-card` | `http` | The card and the AI Catalog | 5 |
 | `mcpref-events` | `events` | | Poll and push delivery | 5 |
+| `mcpref-custom-events` | `events` | | The project's own events, built on `mcpref-events`. Empty in the template | 5 |
 | `mcpref-events-webhook` | `events-webhook` | `events`, `http`, `auth` | Webhook delivery | 5 |
 | `mcpref-conformance` | not shipped | | The server that the conformance suite tests | 3 |
 
@@ -134,6 +135,7 @@ workflow belong in a skill, and the tool that does the work can return a task.
 |---|---|
 | `requestState` | With the client, signed with a key but not encrypted, so it holds no secrets. When `input` is on, an HTTP server refuses to start without a long enough key in its settings, so that several copies can share it. Over standard input/output it makes one for each run |
 | Tasks | In memory, with one of `rmcp`'s `TaskManager` for each task, so that each can be ended and dropped on time (D34). A restart loses them |
+| Events | In memory, the latest ones of each type. A restart loses them, and a client that comes back is told that it missed something (D37) |
 | Webhook subscriptions | In memory, with a time limit. The server never grants one without expiry |
 
 In-memory state suits one copy of the server. Each store sits behind a trait, so that a project
@@ -216,6 +218,28 @@ check. (4.4, 6.6)
 | A card must be served over HTTPS, except for local development | `--public-url` accepts plain HTTP only on this computer |
 | A catalog states the version that it follows. The Server Cards page shows `1.0`, and the AI Catalog specification `0.9` | `0.9`, because the catalog's own specification says that its producers must use it |
 | The Server Cards page puts `mcp` before the name in an identifier, and the AI Catalog specification after it | After it |
+
+## Events
+
+An author describes a type of event with the trait `Event`, and publishes what happens to its `Feed`. Polls and
+streams read the same feed, so a client can change from one to the other with its cursor. (6.4)
+
+- `Event` has no default for who may hear of it. A build error says so. The server asks at each poll. For a stream
+  it asks at the start, before each batch of events, and at least once for each heartbeat. (6.9)
+- Every struct in the arguments has to refuse names that it does not know, or the server does not start. A
+  misspelled filter would otherwise give a client more than it asked for.
+- Streams have a limit of their own, and do not count as tool calls. (10.9)
+- A stream of a caller with a token ends after an hour. `rmcp` checks a token only when a request arrives, so the
+  client has to come back with a valid one.
+- The core gives an extension a way to send notifications for the request that it answers. It also compares the
+  header `Mcp-Name` with the request, which `rmcp` does only for its own methods.
+
+| The specification says | Here |
+|---|---|
+| The header `Mcp-Param-*` repeats an argument that has `x-mcp-header` in its schema | An event with that mark stops the server at the start, so there is no such header to compare |
+| `notifications/events/list_changed` tells that the list of types changed | Not sent, and not declared. The list is part of the program |
+| `notifications/events/error` tells of a failure that will pass | Not sent. The feed is in memory, so reading it does not fail |
+| A server may give `null` as the cursor | Every cursor can be used again |
 
 ## Known gaps in the conformance suite
 
@@ -314,7 +338,7 @@ result. The status says that it came from a local run.
 |---|---|
 | Beta extensions change | One crate each, with the specification's commit recorded beside its tests |
 | `rmcp` changes often | Exact version pinned; only `mcpref-core` and the transport crates touch its service types |
-| Push delivery may not fit `rmcp`'s HTTP stream | Phase 5 starts with that one test. If it fails, stop and ask the owner |
+| Push delivery may not fit `rmcp`'s HTTP stream | It does: the first test of 5.2 passed (2026-12-29) |
 | A cryptography library may not build for `scratch` | Phase 1 builds the container; Phase 3 repeats it before other authorization work, with one outgoing HTTPS call to a test server whose root certificate is added through the setting (7.3) |
 | Many clients do not support 2026-07-28 yet | Accepted by the owner's choice. The README states it first |
 
@@ -358,3 +382,4 @@ result. The status says that it came from a local run.
 | D34 | A tool returns a task as its output, with the longest time as an argument that cannot be left out. Each task has a `TaskManager` of its own | Derived from 6.11 and 10.8 while building 4.2: the two traits for tools stay as they are, and a manager for all tasks would drop old ones only when a request comes |
 | D35 | A tool names its page in the type of its result, and the page is part of the program. The settings of a page are checked when it is compiled | Derived from 6.1 and 10.8 while building 4.3: no link can lead nowhere, no page can be forgotten, and nobody can change a page that a client trusts |
 | D36 | The HTTP transport serves public documents that a feature gives it, and checks the `Host` for every path except the health checks | Derived from 4.4 and 6.6 while building 5.1: the metadata of 4.6 answered any host, and a second way to serve a public text would need its own checks |
+| D37 | Events are published to a feed in memory, and have a crate for the project's own ones, as tools do. There is no trait for a durable source yet | Derived from 6.4 and 10.1 while building 5.2: a feed takes one line to use and never waits for a client. A project that needs a durable source can write an extension of its own |

@@ -149,6 +149,13 @@ pub trait ExtensionProvider: Send + Sync {
     /// The methods it answers.
     fn methods(&self) -> &'static [&'static str];
 
+    /// Whether the parameter `name` of this method is also in the header `Mcp-Name`. The server then refuses a
+    /// request over HTTP where the two differ.
+    fn named(&self, method: &'static str) -> bool {
+        let _ = method;
+        false
+    }
+
     /// Answers one of [`Self::methods`]. The result has to be a JSON object.
     fn handle(
         &self,

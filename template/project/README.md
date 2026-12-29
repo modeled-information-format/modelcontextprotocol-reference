@@ -25,6 +25,9 @@ See the
 
 ```bash
 just check                # before every commit
+# only: events
+just new event NAME       # add an event that clients can hear of
+# end: events
 just new feature NAME     # add an extension
 just                      # list every command
 ```

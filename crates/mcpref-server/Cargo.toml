@@ -79,6 +79,10 @@ name = "server_card"
 required-features = ["server-card"]
 
 [[test]]
+name = "events"
+required-features = ["events", "stdio"]
+
+[[test]]
 name = "tasks"
 required-features = ["tasks", "stdio"]
 
@@ -111,6 +115,7 @@ subscriptions = ["resources", "dep:mcpref-subscriptions"]
 # end: content
 content = ["dep:mcpref-content"]
 server-card = ["http", "dep:mcpref-server-card"]
+events = ["dep:mcpref-custom-events", "dep:mcpref-events"]
 example = ["tools", "dep:mcpref-example"]
 
 [lints]
@@ -124,6 +129,8 @@ mcpref-completion = { workspace = true, optional = true }
 mcpref-content = { workspace = true, optional = true }
 mcpref-core.workspace = true
 mcpref-custom = { workspace = true, optional = true }
+mcpref-custom-events = { workspace = true, optional = true }
+mcpref-events = { workspace = true, optional = true }
 mcpref-example = { workspace = true, optional = true }
 mcpref-http = { workspace = true, optional = true }
 mcpref-https = { workspace = true, optional = true }

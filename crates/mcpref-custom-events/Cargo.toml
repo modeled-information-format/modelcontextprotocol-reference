@@ -1,0 +1,24 @@
+[package]
+name = "mcpref-custom-events"
+description = "This project's own events"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["mcp", "server", "protocol"]
+categories = ["network-programming"]
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+mcpref-core.workspace = true
+mcpref-events.workspace = true
+schemars.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros"] }

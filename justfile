@@ -26,7 +26,7 @@ gate: check features container
 features:
     node scripts/features.mjs
 
-# Add a working sample, with a test: `just new tool NAME` or `just new feature NAME`
+# Add a working sample, with a test: `just new tool NAME`, `just new event NAME`, or `just new feature NAME`
 new KIND NAME:
     node scripts/new.mjs {{quote(KIND)}} {{quote(NAME)}}
 

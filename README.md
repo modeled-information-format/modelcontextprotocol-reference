@@ -27,7 +27,7 @@ The rest of the protocol is not there yet.** The
 | Workspace, checks, and decision records | Built |
 | Core: discovery, versions, lists in pages, logs, and the audit log | Built |
 | Tools over standard input/output, with safety tests for each tool | Built |
-| Feature switches, and `just new` for a tool or a feature | Built |
+| Feature switches, and `just new` for a tool, an event, or a feature | Built |
 | A `scratch` container for x86-64 and ARM64 | Built |
 | Generating a project with only the features you choose | Built |
 | Resources and prompts from a mounted content image, and completion | Built |
@@ -40,7 +40,8 @@ The rest of the protocol is not there yet.** The
 | Tasks for long work, off by default | Built, without status notifications, which the Rust SDK cannot send yet |
 | Pages that show the result of a tool, off by default | Built |
 | Server card and AI Catalog, off by default | Built |
-| Events | Planned |
+| Events by polling and by streams, off by default | Built |
+| Events by webhook | Planned |
 
 ## Create a server
 
