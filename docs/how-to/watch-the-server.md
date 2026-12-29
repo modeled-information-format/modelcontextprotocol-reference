@@ -13,10 +13,11 @@ events, how each ended, and times.
 ## Send traces
 
 1. Run a collector that takes OpenTelemetry traces over HTTP. Most use port 4318.
-2. Start the server with the whole address, path included:
+2. Start the server with the whole address, path included. Here and below, `TRANSPORT` is `stdio` or `http`, with
+   the options that you use:
 
    ```bash
-   mcpref stdio --trace-export http://127.0.0.1:4318/v1/traces
+   mcpref TRANSPORT --trace-export http://127.0.0.1:4318/v1/traces
    ```
 
 3. Send a request, and look for the service `mcpref` in the collector. A trace can take about five seconds to
@@ -36,7 +37,7 @@ When the collector is away, the server goes on and the traces are lost. The log 
 1. Start the server with a free port of this computer:
 
    ```bash
-   mcpref stdio --metrics 127.0.0.1:9464
+   mcpref TRANSPORT --metrics 127.0.0.1:9464
    ```
 
 2. Read the metrics:
