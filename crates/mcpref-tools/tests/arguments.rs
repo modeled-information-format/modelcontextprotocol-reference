@@ -275,6 +275,11 @@ mod arguments {
                 refusal::<BTreeMap<String, Forgot>>(),
             ),
             ("the type 'Forgot' would ignore", refusal::<HoldsForgot>()),
+            // Here the inner type comes first in the schema, so the one that holds it is read first.
+            (
+                "the type 'Forgot' would ignore",
+                refusal::<(Forgot, HoldsForgot)>(),
+            ),
             ("the type 'ForgotTag' would ignore", refusal::<ForgotTag>()),
             ("a type inside it would ignore", refusal::<Inline>()),
             ("a type inside it would ignore", refusal::<Vec<Inline>>()),
