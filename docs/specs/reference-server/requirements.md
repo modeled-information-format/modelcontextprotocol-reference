@@ -151,6 +151,26 @@ exposing private data.*
   NOT use those values for any other decision.
 - 9.8 THE metrics endpoint SHALL listen on `127.0.0.1` unless told otherwise.
 
+## 10. Extending the server
+
+*As a developer, I want to add my own features quickly and without weakening the server, so that
+the safe way is also the easy way.*
+
+- 10.1 WHEN a developer adds a tool, THE change SHALL need one new file and one line in one existing
+  file. A prompt, resource, or skill SHALL need only its own files.
+- 10.2 WHEN a developer runs `just new tool <name>` or `just new feature <name>`, THE project SHALL
+  gain a working sample with a test, and SHALL still pass `just check`.
+- 10.3 THE server SHALL derive a tool's input schema and argument checks from one Rust type.
+- 10.4 A tool SHALL NOT compile without a description and a statement of whether it writes. A tool
+  that writes SHALL NOT compile without naming its audit target.
+- 10.5 A tool that writes SHALL be off until the settings turn it on.
+- 10.6 IF a tool fails, panics, or passes its time limit, THEN THE server SHALL answer that call with
+  an error and keep serving the others.
+- 10.7 THE project SHALL run one set of safety tests against every registered tool, with no list to
+  keep up to date.
+- 10.8 WHEN a developer adds a feature crate, THE change SHALL NOT edit `mcpref-core` or another
+  feature crate.
+
 ## Out of scope
 
 - Roots, Sampling, Logging, and protocol versions before 2026-07-28 (owner's decision).

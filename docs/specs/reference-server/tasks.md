@@ -15,13 +15,14 @@ If a gate fails, stop and report. Do not start the next phase.
 
 - [ ] 1.1 Workspace, root files, `just check`, workflows, and decision records for D1 to D5 (1.4, 8.1, 8.5)
 - [ ] 1.2 `mcpref-core`: traits, builder, dispatch, `server/discover`, refusal of older versions, logs, and the audit log (2.2, 3.1 to 3.4, 9.1 to 9.4)
-- [ ] 1.3 `mcpref-tools`, `mcpref-stdio`, `mcpref-server`, and `mcpref-example` (3.8 to 3.10, 4.1, 4.2)
-- [ ] 1.4 Feature switches and `just features` (2.1 to 2.5)
+- [ ] 1.3 `mcpref-tools`, `mcpref-stdio`, `mcpref-server`, `mcpref-example`, and `mcpref-testkit` (3.8 to 3.10, 4.1, 4.2, 10.1, 10.3 to 10.7)
+- [ ] 1.4 Feature switches, `just features`, and `just new` (2.1 to 2.5, 10.2, 10.8)
 - [ ] 1.5 `scratch` container and `just container` (7.1, 7.2)
 - [ ] 1.6 `cargo-generate` hook and `just template` (1.1 to 1.4, and 1.5 for the sample tool)
 
 **Gate:** a project generated with only `tools` and `stdio` answers a tool call from a `scratch`
-container.
+container. `just new tool` then adds a tool to that project, and `just check` passes with no other
+edit.
 
 ## Phase 2: The rest of the core, with mounted content (v0.2.0)
 

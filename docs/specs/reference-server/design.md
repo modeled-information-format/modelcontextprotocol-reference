@@ -20,6 +20,7 @@ crate, because it uses ordinary tools and resources.
 | `mcpref-server` | the program | | Command line, settings, start-up | 1 |
 | `mcpref-tools` | `tools` | | Tool registry, argument checks, structured output | 1 |
 | `mcpref-stdio` | `stdio` | | Standard input/output | 1 |
+| `mcpref-testkit` | tests only | | The safety tests that every tool goes through | 1 |
 | `mcpref-example` | `example` | `tools` | The samples | 1 |
 | `mcpref-content` | through others | | Safe reading of a mounted folder | 2 |
 | `mcpref-resources` | `resources` | | Resources and templates | 2 |
@@ -61,6 +62,32 @@ settings, and a handler for its methods. `rmcp` passes unknown methods through
 `on_custom_request`, which is where they arrive.
 
 Only `mcpref-server` uses `#[cfg(feature)]`, in one file. That file is the list of what is on.
+
+## Adding your own features
+
+The core does the safety work, so that the author of a tool writes only what the tool does.
+
+| The author writes | The server supplies |
+|---|---|
+| One Rust type for the input | The JSON Schema, and refusal of unknown or invalid arguments (3.9, 10.3) |
+| A description, and `ReadOnly` or `Writes` | The four annotations, and a build error if either is missing (10.4) |
+| The audit target, for a tool that writes | The audit record, and a switch that starts off (9.3, 10.5) |
+| The work itself, returning a result or an error | The time limit, size limit, logs, traces, and error format (3.10, 10.6) |
+
+`Writes` takes the function that names the audit target, so a tool cannot say that it writes and
+leave that out. A tool gets only what it declares: its input, the caller, a cancellation signal, and
+the settings it asks for. It never gets the caller's token.
+
+**A failing tool does not stop the server.** Each call runs in its own Tokio task, with a time limit
+and a limit on calls at the same time. The release build uses `panic = "unwind"`, because with
+`abort` one panic would end the server for everyone. (10.6)
+
+**The safety tests find the tools themselves.** `mcpref-testkit` asks the built server for its tools
+and tests each for an unknown argument, its annotations, its name, the size limit, and private text
+in logs. A new tool is covered from its first build. (10.7)
+
+**A new feature crate** implements a provider trait. It is added in two places: `Cargo.toml` and the
+one file in `mcpref-server` that lists the features. `just new feature` writes both. (10.2, 10.8)
 
 ## Older clients
 
@@ -246,3 +273,5 @@ result. The status says that it came from a local run.
 | D13 | MIT license | Derived from the owner's standards |
 | D14 | JSON logs, an audit log, health checks, and optional telemetry that is off by default | Owner, 2026-12-28 |
 | D15 | A call that writes is refused when its audit record cannot be written | Derived from 9.3 |
+| D16 | The result must allow safe, rapid extension and implementation | Owner, 2026-12-28 |
+| D17 | The release build unwinds on a panic, unlike the owner's usual `abort` | Derived from 10.6 |
