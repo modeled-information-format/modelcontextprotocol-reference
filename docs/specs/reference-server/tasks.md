@@ -38,7 +38,7 @@ stops the server with the file named.
 
 ## Phase 3: Network and authorization (v0.3.0)
 
-- [ ] 3.1 `mcpref-http` with health checks (4.1, 4.3 to 4.5, 4.9, 9.5)
+- [ ] 3.1 `mcpref-http` with health checks (3.7, 4.1, 4.3 to 4.5, 4.9, 9.5)
 - [ ] 3.2 `mcpref-conformance` and the conformance check (8.2, 8.3)
 - [ ] 3.3 `mcpref-auth`: container build first, then metadata, tokens, and scopes (4.5 to 4.7, 7.3)
 - [ ] 3.4 OAuth Client Credentials and Enterprise-Managed Authorization: settings, callers with no user, tests,

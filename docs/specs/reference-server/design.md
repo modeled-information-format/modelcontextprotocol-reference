@@ -266,7 +266,7 @@ how it works, records that in its own documentation, and proves the rule with th
 | Pages of a tool result | 1.3 | The pages join to the whole, and changed data gives an error (3.11) |
 | Safety tests | 1.3 | They fail for a bad tool, count every registered tool, and never make a real change (10.7) |
 | Template answers | 1.6 | Hyphens, quotes, backslashes, and too long a name or description are handled or refused (1.3) |
-| `requestState` key | 2.4 | Without a long enough key, an HTTP server with `input` refuses to start; standard input/output needs none (3.7) |
+| `requestState` key | 2.4, 3.1 | A key that is too short stops the server, and standard input/output needs none. From 3.1, an HTTP server with `input` refuses to start without a key (3.7) |
 | Missing version or `_meta` | 1.3, 3.1 | Each transport refuses the request, with the code that the specification gives (3.2, 3.3) |
 | Server card start-up | 5.1 | A missing public address stops an HTTP server, and has no effect on standard input/output (6.6) |
 | Access to events | 5.2, 5.3 | Every poll, stream, and webhook is checked at the start and again while it lasts (6.9) |

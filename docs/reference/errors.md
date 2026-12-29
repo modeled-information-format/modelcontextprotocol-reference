@@ -32,6 +32,15 @@ address of a section on this page as its `type`.
 |---|---|---|
 | 400 | 4 | check that the folder exists and that this user may write to the file |
 
+## key-invalid
+
+**The key cannot be used.** The file that `--state-key-file` names cannot be read, or the key in it has fewer
+than 32 bytes.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 400 | 4 | make a new one, for example with `openssl rand -hex 32` |
+
 ## content-invalid
 
 **Some of the content cannot be served.** The message names every bad file in the content folder, with

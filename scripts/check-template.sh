@@ -72,11 +72,11 @@ check() {
 }
 
 generate my-smallest "A server" com.example stdio || fail "$(cat "$work/log")"
-check my-smallest 'my[-_]smallest[-_](tools|custom|example|testkit|content|resources|prompts|completion)' \
-    'feature = "(tools|example|content|resources|prompts|completion)"' 'mount-content|content\.Dockerfile'
+check my-smallest 'my[-_]smallest[-_](tools|custom|example|testkit|content|resources|prompts|completion|input)' \
+    'feature = "(tools|example|content|resources|prompts|completion|input)"' 'mount-content|content\.Dockerfile|ask-the-user'
 
 generate my-small "A server" org.example.tools-team stdio,tools || fail "$(cat "$work/log")"
-check my-small 'my[-_]small[-_](example|content|resources|prompts|completion)' 'feature = "(example|content|resources|prompts|completion)"'
+check my-small 'my[-_]small[-_](example|content|resources|prompts|completion|input)' 'feature = "(example|content|resources|prompts|completion|input)"'
 (
     cd "$work/my-small"
     just new tool say_hello

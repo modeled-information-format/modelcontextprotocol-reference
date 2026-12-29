@@ -3,19 +3,21 @@
 #[cfg(test)]
 mod server {
     use std::collections::BTreeMap;
-    use std::sync::Arc;
+    use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
     use mcpref_core::{
-        Answer, BuildError, CallContext, CompletionProvider, ExtensionProvider, Identity,
-        PromptProvider, ResourceProvider, Server, ServerBuilder, ToolProvider,
+        Answer, AskError, BuildError, CallContext, CompletionProvider, ExtensionProvider, Identity,
+        InputProvider, PromptProvider, Questions, ResourceProvider, Round, Server, ServerBuilder,
+        ToolProvider,
     };
     use rmcp::ErrorData;
     use rmcp::model::{
         CallToolRequestParams, CallToolResponse, CallToolResult, CompletionInfo, ContentBlock,
-        GetPromptRequestParams, GetPromptResponse, GetPromptResult, JsonObject, Prompt,
-        PromptArgument, ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult,
-        Resource, ResourceContents, ResourceTemplate, Tool,
+        ElicitRequestParams, ElicitResult, GetPromptRequestParams, GetPromptResponse,
+        GetPromptResult, InputRequiredResult, JsonObject, Prompt, PromptArgument,
+        ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult, Resource,
+        ResourceContents, ResourceTemplate, Tool,
     };
     use serde_json::{Value, json};
     use tokio::io::{
@@ -535,5 +537,123 @@ mod server {
             .completion(Arc::new(Echo))
             .completion(Arc::new(Echo));
         assert_eq!(twice.build().err(), Some(BuildError::CompletionTwice));
+    }
+
+    /// Asks one question before each resource can be read.
+    struct Gate;
+
+    impl ResourceProvider for Gate {
+        fn resources(&self) -> Vec<Resource> {
+            Vec::new()
+        }
+
+        fn owns(&self, uri: &str) -> bool {
+            uri.starts_with("gate:")
+        }
+
+        fn read(
+            &self,
+            request: ReadResourceRequestParams,
+            context: CallContext,
+        ) -> Answer<'_, ReadResourceResponse> {
+            let question = ElicitRequestParams::UrlElicitationParams {
+                meta: None,
+                message: "Open the page".to_owned(),
+                url: "https://example.com".to_owned(),
+                elicitation_id: String::new(),
+            };
+            let answer = context.input.ask("open", question, &|_| true);
+            Box::pin(async move {
+                let text = ResourceContents::text("open", request.uri);
+                let open = ReadResourceResult::new(vec![text]).with_ttl_ms(5000);
+                match answer {
+                    Ok(_) if context.input.was_answered() => Ok(open.into()),
+                    Err(AskError::Waiting) if context.input.is_waiting() => context.input.respond(),
+                    other => Err(ErrorData::internal_error(format!("{other:?}"), None)),
+                }
+            })
+        }
+    }
+
+    /// Keeps what came with each request, and takes any answer.
+    #[derive(Default)]
+    struct Desk(Mutex<Vec<Round>>);
+
+    struct Card(Option<ElicitResult>);
+
+    impl InputProvider for Desk {
+        fn begin(&self, round: Round) -> Result<Arc<dyn Questions>, ErrorData> {
+            let answer = round.responses.as_ref().and_then(|all| all.get("open"));
+            let answer = answer.map(|one| serde_json::from_value(one.clone()).unwrap());
+            self.0.lock().unwrap().push(round);
+            Ok(Arc::new(Card(answer)))
+        }
+    }
+
+    impl Questions for Card {
+        fn ask(
+            &self,
+            _: &str,
+            _: ElicitRequestParams,
+            is_valid: &dyn Fn(&ElicitResult) -> bool,
+        ) -> Result<ElicitResult, AskError> {
+            let answer = self.0.clone().filter(is_valid);
+            answer.ok_or(AskError::Waiting)
+        }
+
+        fn is_waiting(&self) -> bool {
+            self.0.is_none()
+        }
+
+        fn was_answered(&self) -> bool {
+            self.0.is_some()
+        }
+
+        fn result(&self) -> Result<InputRequiredResult, ErrorData> {
+            Ok(InputRequiredResult::new(None, Some("kept".to_owned())))
+        }
+    }
+
+    #[tokio::test]
+    async fn an_answer_reaches_the_request_that_asked_and_no_cache() {
+        let desk = Arc::new(Desk::default());
+        let input: Arc<dyn InputProvider> = Arc::<Desk>::clone(&desk);
+        let server = builder().resources(Arc::new(Gate)).input(input);
+        let mut client = Client::connect(server.build().unwrap());
+        let first = client.ask("resources/read", json!({"uri": "gate:1"})).await;
+        assert_eq!(first["result"]["resultType"], "input_required", "{first}");
+        assert_eq!(first["result"]["requestState"], "kept");
+        let again = json!({
+            "uri": "gate:1",
+            "requestState": "kept",
+            "inputResponses": {"open": {"action": "accept"}},
+        });
+        let second = client.ask("resources/read", again).await;
+        assert_eq!(second["result"]["contents"][0]["text"], "open", "{second}");
+        // The provider allows five seconds, but another request has not been answered by the user.
+        assert_eq!(second["result"]["ttlMs"], 0);
+        client.ask("resources/read", json!({"uri": "gate:2"})).await;
+
+        let rounds = desk.0.lock().unwrap().clone();
+        assert_eq!(rounds[1].state.as_deref(), Some("kept"));
+        assert_eq!(rounds[0].subject, rounds[1].subject);
+        assert_ne!(rounds[0].subject, rounds[2].subject);
+        assert!(rounds[0].subject.to_string().contains("tester"));
+    }
+
+    #[tokio::test]
+    async fn a_server_that_cannot_ask_says_so() {
+        let server = builder().resources(Arc::new(Gate)).build().unwrap();
+        let read = json!({"uri": "gate:1"});
+        let answer = Client::connect(server).ask("resources/read", read).await;
+        assert_eq!(answer["error"]["message"], "Err(Off)");
+        let context = CallContext::detached(1, mcpref_core::Caller::claimed("test"));
+        assert!(!context.input.is_waiting() && !context.input.was_answered());
+        assert!(context.input.respond::<ReadResourceResponse>().is_err());
+
+        let twice = builder()
+            .input(Arc::new(Desk::default()))
+            .input(Arc::new(Desk::default()));
+        assert_eq!(twice.build().err(), Some(BuildError::InputTwice));
     }
 }

@@ -7,6 +7,7 @@ pub mod audit;
 mod context;
 mod error;
 mod identity;
+mod input;
 pub mod log;
 mod page;
 mod provider;
@@ -15,6 +16,7 @@ mod server;
 pub use context::{CallContext, Caller, Progress};
 pub use error::{AuditError, BuildError, IdentityError, LogError};
 pub use identity::Identity;
+pub use input::{AskError, InputProvider, Questions, Round, UserInput};
 pub use page::{Page, page};
 pub use provider::{
     Answer, CompletionProvider, ExtensionProvider, PromptProvider, ResourceProvider, ToolProvider,

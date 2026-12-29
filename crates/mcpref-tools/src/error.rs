@@ -1,17 +1,42 @@
 //! What can go wrong in this crate.
 
+use mcpref_core::AskError;
+
 /// Why a tool could not do its work. The client and its model read the message, and the log does
 /// not hold it.
 ///
 /// Say what was wrong and what to do next, as in `no note 7; list the notes first`.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
-#[error("{0}")]
-pub struct ToolError(String);
+#[error("{message}")]
+pub struct ToolError {
+    message: String,
+    /// Whether the tool stopped at a question to the user.
+    is_waiting: bool,
+}
 
 impl ToolError {
     /// An error with this message.
+    ///
+    /// Pass an [`AskError`] on with `?` and do not make a message of it: the question would not reach the
+    /// user.
     pub fn new(message: impl Into<String>) -> Self {
-        Self(message.into())
+        Self {
+            message: message.into(),
+            is_waiting: false,
+        }
+    }
+
+    pub(crate) const fn is_waiting(&self) -> bool {
+        self.is_waiting
+    }
+}
+
+impl From<AskError> for ToolError {
+    fn from(error: AskError) -> Self {
+        Self {
+            message: error.to_string(),
+            is_waiting: error == AskError::Waiting,
+        }
     }
 }
 

@@ -8,7 +8,7 @@ mod check {
     use mcpref_core::CallContext;
     use mcpref_testkit::check;
     use mcpref_tools::{Output, ReadTool, Registry, Structured, Text, ToolError, WriteTool};
-    use rmcp::model::{CallToolResult, ContentBlock};
+    use rmcp::model::{CallToolResult, ContentBlock, ElicitRequestParams};
     use schemars::JsonSchema;
     use serde::{Deserialize, Serialize};
 
@@ -230,5 +230,37 @@ mod check {
             report.faults,
             ["two tools are named 'test_reads'; rename one"]
         );
+    }
+
+    struct Asks;
+
+    impl ReadTool for Asks {
+        const NAME: &'static str = "test_asks";
+        const DESCRIPTION: &'static str = "Asks.";
+        type Input = Good;
+        type Output = Text;
+
+        fn sample() -> Good {
+            Reads::sample()
+        }
+
+        async fn run(&self, _: Good, context: CallContext) -> Result<Text, ToolError> {
+            let question = ElicitRequestParams::UrlElicitationParams {
+                meta: None,
+                message: "Open it?".to_owned(),
+                url: "https://example.com".to_owned(),
+                elicitation_id: String::new(),
+            };
+            context.input.ask("open", question, &|_| true)?;
+            Ok(Text(String::new()))
+        }
+    }
+
+    #[tokio::test]
+    async fn a_tool_that_asks_the_user_passes() {
+        let mut registry = Registry::new();
+        registry.read(Asks);
+        let report = check(&registry).await;
+        assert_eq!((report.tested, report.faults), (1, Vec::new()));
     }
 }
