@@ -40,6 +40,7 @@ mod webhooks {
     const OPEN: u8 = 0;
     const CLOSED: u8 = 1;
     const BROKEN: u8 = 2;
+    const STUCK: u8 = 3;
 
     /// It rains in a town. Who may hear of it changes with `door`.
     struct Rain {
@@ -66,6 +67,9 @@ mod webhooks {
         async fn access(&self, _: &Caller, _: &Place) -> Access {
             let door = self.door.load(Ordering::SeqCst);
             assert_ne!(door, BROKEN, "the author made a mistake");
+            if door == STUCK {
+                std::future::pending::<()>().await;
+            }
             if door == OPEN {
                 Access::Allowed
             } else {
@@ -548,6 +552,19 @@ mod webhooks {
             let gone = sky.refused("events/unsubscribe", "ana", at(HOOK)).await;
             assert_eq!(gone["code"], -32023);
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_check_of_the_access_that_hangs_is_made_again() {
+        let sky = Sky::new();
+        sky.subscribe(at(HOOK)).await;
+        sky.door.store(STUCK, Ordering::SeqCst);
+        sky.rain("one");
+        sleep(Duration::from_secs(8)).await;
+        assert!(sky.world.ids().is_empty());
+        sky.door.store(OPEN, Ordering::SeqCst);
+        sleep(Duration::from_mins(1)).await;
+        assert_eq!(sky.world.ids(), ["one"]);
     }
 
     #[tokio::test(start_paused = true)]

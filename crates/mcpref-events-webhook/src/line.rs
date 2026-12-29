@@ -35,6 +35,9 @@ const WAITS: [Duration; 5] = [
     Duration::from_secs(300),
 ];
 
+/// How long the author's check of the access may take. It holds a place that other callers wait for.
+const CHECK: Duration = Duration::from_secs(5);
+
 /// How long the last secret still counts after the client has changed it. It is longer than all attempts.
 const GRACE: Duration = Duration::from_secs(600);
 
@@ -187,8 +190,11 @@ impl Line {
             let own = Arc::clone(&self.places).acquire_owned().await;
             let place = office.place().await;
             // Last, because the waiting may have taken long.
-            if self.reader.access().await == Access::Refused {
-                return Fate::Refused;
+            match tokio::time::timeout(CHECK, self.reader.access()).await {
+                Ok(Access::Allowed) => {},
+                Ok(Access::Refused) => return Fate::Refused,
+                // Nobody knows whether the caller may, so nothing is sent, and the next attempt asks again.
+                Err(_) => continue,
             }
             if self.attempt(&office, &message, (own, place)).await {
                 return Fate::Settled;

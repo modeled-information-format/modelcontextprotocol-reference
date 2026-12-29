@@ -63,6 +63,6 @@ The server still checks where the address leads.
 - **Events can arrive in another order**, because each one is sent by itself. The time in the event says when it
   happened.
 - **If a caller loses access**, the server sends nothing more, except one message that the subscription is over. It asks
-  before each delivery.
+  `access` before each delivery. If the answer takes longer than 5 seconds, that attempt sends nothing.
 - There can be 1,000 subscriptions, and one caller can have a tenth of them. `--max-webhooks` changes that.
 - To trust the certificate authority of a company, use `--ca-file`.
