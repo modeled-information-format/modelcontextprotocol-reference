@@ -87,7 +87,7 @@ for arch in amd64 arm64; do
     # only: content
     # A file that cannot be served would stop the server, and one that is lost would change the number.
     for kind in resources prompts; do
-        if [ ${#content[@]} -eq 0 ] || [ ! -d "content/$kind" ]; then continue; fi
+        if ! has stdio || [ ${#content[@]} -eq 0 ] || [ ! -d "content/$kind" ]; then continue; fi
         want="$(find "content/$kind" -type f ! -path content/resources/resources.toml | wc -l | xargs)"
         got=0
         cursor=""
@@ -127,7 +127,8 @@ for arch in amd64 arm64; do
     if has http; then
         options=(http --listen 0.0.0.0:8080 --allow-no-authorization --allow-plain-http)
         key=()
-        if "${run[@]}" http --help | grep -q -- --state-key-file; then
+        "${run[@]}" http --help >"$work/http"
+        if grep -q -- --state-key-file "$work/http"; then
             openssl rand -hex 32 >"$work/key"
             chmod a+r "$work/key"
             key=(--volume "$work/key:/key:ro")

@@ -58,9 +58,19 @@ when a file there cannot be served.
 
 Try it without an image:
 
+<!-- only: stdio -->
 ```bash
 cargo run -- stdio --content content
 ```
+<!-- end: stdio -->
+
+<!-- only: http -->
+For a server over HTTP:
+
+```bash
+cargo run -- http --content content
+```
+<!-- end: http -->
 
 ## Build the image
 
@@ -86,16 +96,31 @@ download an image to mount it, so pull it first:
 ```bash
 IMAGE=registry.example.com/team/content@sha256:<digest>
 docker pull "$IMAGE"
+```
+
+<!-- only: stdio -->
+Then mount it, and name the folder:
+
+```bash
 docker run --rm --interactive --read-only --cap-drop ALL \
   --security-opt no-new-privileges --network none \
   --mount "type=image,source=$IMAGE,destination=/content" \
   mcpref stdio --content /content
 ```
+<!-- end: stdio -->
+
+<!-- only: http -->
+For a server over HTTP, use the [command for the network](serve-over-http.md#run-it-in-a-container). Before the
+name of the image, add `--mount "type=image,source=$IMAGE,destination=/content"`, and at the end,
+`--content /content`.
+<!-- end: http -->
 
 ## Mount it in Kubernetes
 
 Image volumes are stable since Kubernetes 1.36. In versions 1.31 to 1.35, check that your cluster has them
 turned on. The mount is always read-only.
+
+In place of `<transport>`, write the transport and its options, each in quotes. `stdio` also needs `stdin: true`.
 
 ```yaml
 apiVersion: v1
@@ -106,8 +131,7 @@ spec:
   containers:
     - name: server
       image: registry.example.com/team/mcpref@sha256:<digest>
-      args: ["stdio", "--content", "/content"]
-      stdin: true
+      args: ["<transport>", "--content", "/content"]
       securityContext:
         readOnlyRootFilesystem: true
         allowPrivilegeEscalation: false

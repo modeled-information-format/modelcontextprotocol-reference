@@ -36,7 +36,7 @@ container FEATURES="":
 check-new:
     scripts/check-new.sh
 
-# Generate three projects, and run each one's own checks
+# Generate four projects, and run each one's own checks
 template:
     scripts/check-template.sh
 # end: template

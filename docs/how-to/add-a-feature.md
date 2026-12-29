@@ -33,6 +33,16 @@ For a tool, see [Add a tool](add-a-tool.md) instead.
 
 To run the program with it:
 
+<!-- only: stdio -->
 ```bash
 cargo run --features odd-jobs -- stdio
 ```
+<!-- end: stdio -->
+
+<!-- only: http -->
+Or over HTTP:
+
+```bash
+cargo run --features odd-jobs -- http
+```
+<!-- end: http -->

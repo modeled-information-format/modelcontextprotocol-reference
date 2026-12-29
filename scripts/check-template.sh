@@ -2,6 +2,7 @@
 # Generates projects from this template and runs each one's own checks:
 #   smallest   only standard input and output
 #   small      with tools; then adds a tool, which has to answer from a container
+#   web-only   over HTTP alone, with files to serve
 #   everything all features, with a description full of marks that mean something to a shell or to Rust
 # Also checks that an answer that cannot be used is refused.
 #
@@ -96,6 +97,11 @@ check my-small 'my[-_]small[-_](example|content|resources|prompts|completion|inp
     esac
 )
 
+# No page or script may count on the transport that was not chosen.
+generate web-only "A server" com.example http,resources,prompts || fail "$(cat "$work/log")"
+check web-only 'web[-_]only[-_]stdio' '(web-only|--) stdio' 'FEATURES=[a-z,]*(stdio|tools)'
+(cd "$work/web-only" && just container)
+
 # None of this may run, and all of it has to come back as it was.
 # shellcheck disable=SC2016
 words='It'"'"'s "quick" \ `id` $(touch pwned) ${HOME} {name} %s <b> *x* #1 é 🦀; touch pwned & | end'
@@ -105,4 +111,4 @@ check everything-server
 cd "$work/everything-server"
 shown="$(cargo run --quiet -- --help | head -1)"
 [ "$shown" = "$words" ] || fail "the description became: $shown"
-echo "ok: three projects were generated and passed their own checks"
+echo "ok: four projects were generated and passed their own checks"

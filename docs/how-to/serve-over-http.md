@@ -73,7 +73,7 @@ A container has a network of its own, so the server has to listen on all of its 
 the port only to this computer:
 
 ```bash
-docker build --build-arg FEATURES=stdio,tools,http --tag mcpref .
+docker build --build-arg FEATURES=http --tag mcpref .
 docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
   --publish 127.0.0.1:8080:8080 --stop-timeout 30 \
   mcpref http --listen 0.0.0.0:8080 --allow-no-authorization --allow-plain-http
@@ -87,7 +87,7 @@ When it is told to stop, the server gives running requests 25 seconds. Docker al
 | Path | Answer |
 |---|---|
 | `/livez` | 200 while the program runs |
-| `/readyz` | 200 while it takes requests, and 503 once it is told to stop |
+| `/readyz` | 200 while it takes requests. Once it is told to stop, it takes no new connections, and answers 503 on those that are open |
 
 Both answer any `Host`, need no token, and give no reasons. For Kubernetes:
 
