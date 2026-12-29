@@ -52,8 +52,8 @@ special cases.*
 - 3.8 THE server SHALL list items in the same order each time.
 - 3.9 IF a tool call has an argument the tool does not define, THEN THE server SHALL refuse the
   call and name the argument.
-- 3.10 THE server SHALL limit the size of each answer, to 25,000 characters by default, and say
-  how to get the rest.
+- 3.10 THE server SHALL limit the text of each tool result, to 25,000 characters by default, and
+  give a cursor for the rest. It SHALL NOT shorten a resource, a prompt, or a skill file.
 
 ## 4. Transports and authorization
 

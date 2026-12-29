@@ -16,7 +16,7 @@ crate, because it uses ordinary tools and resources.
 
 | Crate | Cargo feature | Needs | Holds | Phase |
 |---|---|---|---|---|
-| `mcpref-core` | always on | | Provider traits, server builder, request dispatch, errors, answer limits, pagination, caching hints, log events, audit log | 1 |
+| `mcpref-core` | always on | | Provider traits, server builder, request dispatch, errors, tool result limits, pagination, caching hints, log events, audit log | 1 |
 | `mcpref-server` | the program | | Command line, settings, start-up | 1 |
 | `mcpref-tools` | `tools` | | Tool registry, argument checks, structured output | 1 |
 | `mcpref-stdio` | `stdio` | | Standard input/output | 1 |
