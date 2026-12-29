@@ -130,6 +130,7 @@ that I can sign, approve, and roll back each one.*
 - 7.1 THE server SHALL run from a `scratch` image as a numeric non-root user, with a read-only
   file system and no Linux capabilities.
 - 7.2 THE program SHALL be static, for x86-64 and ARM64 Linux.
+- 7.3 THE program SHALL hold the root certificates that it needs for outgoing HTTPS.
 
 ## 8. Quality
 

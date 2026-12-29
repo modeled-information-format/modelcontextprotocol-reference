@@ -40,7 +40,7 @@ stops the server with the file named.
 
 - [ ] 3.1 `mcpref-http` with health checks (4.1, 4.3 to 4.5, 4.9, 9.5)
 - [ ] 3.2 `mcpref-conformance` and the conformance check (8.2, 8.3)
-- [ ] 3.3 `mcpref-auth`: container build first, then metadata, tokens, and scopes (4.6, 4.7)
+- [ ] 3.3 `mcpref-auth`: container build first, then metadata, tokens, and scopes (4.6, 4.7, 7.3)
 - [ ] 3.4 Tests and guides for the two authorization extensions (4.8)
 - [ ] 3.5 `mcpref-telemetry`, with the privacy test run over every signal (9.2, 9.6 to 9.8)
 

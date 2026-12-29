@@ -262,7 +262,7 @@ result. The status says that it came from a local run.
 | Beta extensions change | One crate each, with the specification's commit recorded beside its tests |
 | `rmcp` changes often | Exact version pinned; only `mcpref-core` and the transport crates touch its service types |
 | Push delivery may not fit `rmcp`'s HTTP stream | Phase 5 starts with that one test. If it fails, stop and ask the owner |
-| A cryptography library may not build for `scratch` | Phase 1 builds the container; Phase 3 repeats it before other authorization work |
+| A cryptography library may not build for `scratch` | Phase 1 builds the container; Phase 3 repeats it before other authorization work, with one outgoing HTTPS call to a test server (7.3) |
 | Many clients do not support 2026-07-28 yet | Accepted by the owner's choice. The README states it first |
 
 ## Decision log
