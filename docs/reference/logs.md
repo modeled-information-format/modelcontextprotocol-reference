@@ -28,7 +28,7 @@ write to the file but not read it. Leave them out when you read the file.
 
 | Event | When |
 |---|---|
-| `server_started`, `server_stopped` | The program starts to serve, and stops |
+| `server_started`, `server_stopped` | The program starts to serve, and stops. If a problem stopped it, even before it served, the level and the `outcome` are `error`. The [problem](errors.md) itself is on standard error |
 | `request_finished` | A request was answered |
 | `request_refused` | An older client sent `initialize` or `ping`, which this version of the protocol does not have |
 | `tool_finished` | A tool call was answered. `refused` means that the tool did not run |
@@ -54,8 +54,9 @@ disk before the change is made. If it cannot be written, the call is refused.
 | `outcome` | `ended` | As in the log |
 
 An `ended` record comes when the work really ends. A tool that cannot be stopped can answer
-`timed_out` first and get its record later. If the program is killed or the disk fails, a
-`started` record can have no `ended` record: treat the outcome as unknown. After a disk failure, a record
+`timed_out` first and get its record later. If the program is killed, the disk fails, or a
+tool still blocks a second after the program was told to stop, a `started` record can have no `ended`
+record: treat the outcome as unknown. After a disk failure, a record
 can also appear twice, or a line can hold half a record. Ignore the copy and the half line.
 
 This file can hold empty lines for the same reasons as the log.

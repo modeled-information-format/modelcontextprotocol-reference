@@ -23,9 +23,9 @@ These options are for the tools:
 | Option | Default | Meaning |
 |---|---|---|
 | `--allow-writes` | Off | Turn on the tools that change something. Needs `--audit-file` |
-| `--audit-file PATH` | None | Add a record of every change to this file |
-| `--max-result-characters NUMBER` | 25000 | The longest result or error of a tool that only reads, and the longest error when a call is refused. A longer one is refused, never shortened. An error of under about 70 characters is always kept |
-| `--max-calls NUMBER` | 32 | How many tool calls may run at once, at least 1. The next one is told to try again |
+| `--audit-file PATH` | None | Add a record of every change to this file. Needs `--allow-writes`. A new file can be read only by the user that runs the program |
+| `--max-result-characters NUMBER` | 25000 | At least 1. The longest result or error of a tool that only reads, and the longest error when a call is refused. A longer one is refused, never shortened. An error of under about 70 characters is always kept |
+| `--max-calls NUMBER` | 32 | How many tool calls may run at once, from 1 to 256. The next one is told to try again |
 <!-- end: tools -->
 
 ## Exit codes
