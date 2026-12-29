@@ -78,6 +78,9 @@ both.*
 - 4.7 IF a token lacks a needed scope, THEN THE server SHALL answer 403 and name the scope.
 - 4.8 THE server SHALL accept tokens obtained through the OAuth Client Credentials and
   Enterprise-Managed Authorization extensions.
+- 4.9 The server does not encrypt HTTP itself. IF it is told to listen beyond this computer, THEN THE
+  server SHALL refuse to start until a setting states that a proxy in front of it uses HTTPS. A public
+  address SHALL be `https`, except on this computer.
 
 ## 5. Content mounted from OCI
 

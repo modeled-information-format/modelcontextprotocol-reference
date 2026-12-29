@@ -137,6 +137,8 @@ webhooks are on. (3.4, 6.3)
 ## Security
 
 - The program refuses to listen beyond this computer without authorization. (4.5)
+- A proxy in front of the server supplies HTTPS. The operator has to say so in the settings, so that
+  tokens do not cross a network in clear text by accident. (4.9)
 - `rmcp` does not check `Origin` when no origins are set, so `mcpref-http` always turns the check on. (4.4)
 - Tokens are checked for signature, issuer, audience, expiry, and scope. They are never passed on. (4.6)
 - The two authorization extensions change how a client gets a token, not how this server checks it.
@@ -283,3 +285,4 @@ result. The status says that it came from a local run.
 | D17 | The release build unwinds on a panic, unlike the owner's usual `abort` | Derived from 10.6 |
 | D18 | A tool's author designs its pages; the server refuses a read-only tool's result that is too long, unless the tool asked for input, and never cuts one | Derived from 3.10 |
 | D19 | The plan holds rules; the pull request that builds a part settles its detailed behavior, with tests | Owner, 2026-12-28 |
+| D20 | A proxy supplies HTTPS, not the server | Derived from 4.9: no certificates or keys to manage in the container |
