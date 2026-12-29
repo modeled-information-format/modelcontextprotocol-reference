@@ -12,6 +12,7 @@ description: Where to find the plan and the decisions of the MCP server template
 |---|---|
 | [Requirements](specs/reference-server/requirements.md) | What the template must do |
 | [Design](specs/reference-server/design.md) | How it is built, and every decision with its source |
+| [Rules of the extensions](specs/reference-server/extension-rules.md) | Each rule for Events and Server Cards, and its test |
 | [Tasks](specs/reference-server/tasks.md) | Six phases, each with a gate |
 
 ## How to
