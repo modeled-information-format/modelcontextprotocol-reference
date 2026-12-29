@@ -64,9 +64,12 @@ Only `mcpref-server` uses `#[cfg(feature)]`, in one file. That file is the list 
 
 ## Older clients
 
-`rmcp` accepts older versions by default, so the server overrides its list of supported versions
-and turns off the older session mode. A test sends an older `initialize` request over each
-transport and expects a refusal. (3.2)
+`rmcp` accepts older versions by default, so the server lists only 2026-07-28 as supported. Over
+HTTP it also turns off the older session mode, and turns on `stateless_protocol_metadata_required`.
+Without that option, `rmcp` treats a request with no version as an older one instead of refusing it.
+
+Tests send an older `initialize` request, and a `tools/call` with no `_meta`, over each transport and
+expect a refusal. (3.2, 3.3)
 
 ## Mounted content
 
@@ -107,6 +110,8 @@ webhooks are on. (3.4, 6.3)
 ## Security
 
 - The program refuses to listen beyond this computer without authorization. (4.5)
+- `rmcp` does not check `Origin` when no origins are set, so `mcpref-http` always turns the check on.
+  A test sends an unknown `Origin` with a valid `Host` and no origins set. (4.4)
 - Tokens are checked for signature, issuer, audience, expiry, and scope. They are never passed on.
 - The two authorization extensions change how a client gets a token, not how this server checks
   it. They need tests and documentation here, not crates. (4.8)
