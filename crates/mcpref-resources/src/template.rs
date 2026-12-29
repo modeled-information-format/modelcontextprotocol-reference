@@ -1,16 +1,16 @@
 //! Templates such as `guides/{topic}.md`, which stand for several files.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::uri;
 
 /// A part of a template.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Part {
-    /// Text that has to be there, as it is in a URI.
+    /// Text that has to be there.
     Text(String),
     /// A name in braces. It stands for one or more characters, but never for a `/`.
-    Name,
+    Name(String),
 }
 
 /// A template that was checked.
@@ -39,7 +39,7 @@ impl Template {
                 return Err("a name in braces is used twice");
             }
             parts.push(literal(text)?);
-            parts.push(Part::Name);
+            parts.push(Part::Name(name.to_owned()));
             shown.extend([&uri::encode(text), "{", name, "}"]);
             rest = after;
         }
@@ -56,7 +56,19 @@ impl Template {
 
     /// Whether the template stands for a file.
     pub fn covers(&self, path: &str) -> bool {
-        fits(&self.parts, &uri::encode(path))
+        self.read(path).is_some()
+    }
+
+    /// Whether the template has this name in braces.
+    pub fn has(&self, name: &str) -> bool {
+        let mut parts = self.parts.iter();
+        parts.any(|part| matches!(part, Part::Name(known) if known == name))
+    }
+
+    /// What each name stands for in the path of a file, or `None` if the template does not cover it.
+    pub fn read<'a>(&'a self, path: &'a str) -> Option<BTreeMap<&'a str, &'a str>> {
+        let mut values = BTreeMap::new();
+        fits(&self.parts, path, &mut values).then_some(values)
     }
 }
 
@@ -64,19 +76,21 @@ fn literal(text: &str) -> Result<Part, &'static str> {
     if text.contains('}') {
         return Err("a brace has no partner");
     }
-    Ok(Part::Text(uri::encode(text)))
+    Ok(Part::Text(text.to_owned()))
 }
 
-fn fits(parts: &[Part], uri: &str) -> bool {
+fn fits<'a>(parts: &'a [Part], path: &'a str, values: &mut BTreeMap<&'a str, &'a str>) -> bool {
     match parts.split_first() {
-        None => uri.is_empty(),
-        Some((Part::Text(text), after)) => uri
-            .strip_prefix(text.as_str())
-            .is_some_and(|rest| fits(after, rest)),
-        Some((Part::Name, after)) => {
-            let end = uri.find('/').unwrap_or(uri.len());
-            // The encoded URI is ASCII, so every place in it can be split.
-            (1..=end).any(|at| fits(after, &uri[at..]))
+        None => path.is_empty(),
+        Some((Part::Text(text), after)) => {
+            let rest = path.strip_prefix(text.as_str());
+            rest.is_some_and(|rest| fits(after, rest, values))
+        },
+        Some((Part::Name(name), after)) => {
+            let end = path.find('/').unwrap_or(path.len());
+            let mut ends = (1..=end).filter(|at| path.is_char_boundary(*at));
+            let found = ends.find(|at| fits(after, &path[*at..], values));
+            found.is_some_and(|at| values.insert(name, &path[..at]).is_none())
         },
     }
 }

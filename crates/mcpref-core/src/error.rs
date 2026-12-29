@@ -7,6 +7,15 @@ pub enum BuildError {
     /// Two providers were given for the tools.
     #[error("the tools were given twice; join them into one provider")]
     ToolsTwice,
+    /// Two providers were given for completion.
+    #[error("the completion was given twice; remove one")]
+    CompletionTwice,
+    /// Two prompts have the same name.
+    #[error("two prompts are named '{name}'; rename one")]
+    PromptTwice {
+        /// The name.
+        name: String,
+    },
     /// Two providers own the same resource, or one lists it twice.
     #[error("the resource '{uri}' is offered twice; change one of the two")]
     ResourceTwice {

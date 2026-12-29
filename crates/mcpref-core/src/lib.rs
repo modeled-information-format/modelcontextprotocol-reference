@@ -16,7 +16,9 @@ pub use context::{CallContext, Caller, Progress};
 pub use error::{AuditError, BuildError, IdentityError, LogError};
 pub use identity::Identity;
 pub use page::{Page, page};
-pub use provider::{Answer, ExtensionProvider, ResourceProvider, ToolProvider};
+pub use provider::{
+    Answer, CompletionProvider, ExtensionProvider, PromptProvider, ResourceProvider, ToolProvider,
+};
 pub use server::{Server, ServerBuilder};
 
 /// The one protocol revision that the server supports.

@@ -2,18 +2,20 @@
 
 #[cfg(test)]
 mod server {
+    use std::collections::BTreeMap;
     use std::sync::Arc;
     use std::time::Duration;
 
     use mcpref_core::{
-        Answer, BuildError, CallContext, ExtensionProvider, Identity, ResourceProvider, Server,
-        ServerBuilder, ToolProvider,
+        Answer, BuildError, CallContext, CompletionProvider, ExtensionProvider, Identity,
+        PromptProvider, ResourceProvider, Server, ServerBuilder, ToolProvider,
     };
     use rmcp::ErrorData;
     use rmcp::model::{
-        CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, JsonObject,
-        ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult, Resource,
-        ResourceContents, ResourceTemplate, Tool,
+        CallToolRequestParams, CallToolResponse, CallToolResult, CompletionInfo, ContentBlock,
+        GetPromptRequestParams, GetPromptResponse, GetPromptResult, JsonObject, Prompt,
+        PromptArgument, ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult,
+        Resource, ResourceContents, ResourceTemplate, Tool,
     };
     use serde_json::{Value, json};
     use tokio::io::{
@@ -68,6 +70,16 @@ mod server {
             uri.starts_with(self.0)
         }
 
+        fn values(
+            &self,
+            template: &str,
+            name: &str,
+            given: &BTreeMap<String, String>,
+        ) -> Option<Vec<String>> {
+            let known = template.starts_with(self.0) && name == "name";
+            known.then(|| given.values().cloned().collect())
+        }
+
         fn read(
             &self,
             request: ReadResourceRequestParams,
@@ -75,6 +87,37 @@ mod server {
         ) -> Answer<'_, ReadResourceResponse> {
             let text = ResourceContents::text(self.0, request.uri);
             Box::pin(async move { Ok(ReadResourceResult::new(vec![text]).into()) })
+        }
+    }
+
+    /// One prompt with this name, and an argument `who`.
+    struct Greeting(&'static str);
+
+    impl PromptProvider for Greeting {
+        fn prompts(&self) -> Vec<Prompt> {
+            let who = vec![PromptArgument::new("who")];
+            vec![Prompt::new(self.0, None::<&str>, Some(who))]
+        }
+
+        fn get(&self, _: GetPromptRequestParams, _: CallContext) -> Answer<'_, GetPromptResponse> {
+            let result = GetPromptResult::default().with_description(self.0);
+            Box::pin(async move { Ok(result.into()) })
+        }
+    }
+
+    /// Suggests the text as it was typed, and the number of values.
+    struct Echo;
+
+    impl CompletionProvider for Echo {
+        fn complete(
+            &self,
+            typed: &str,
+            values: Vec<String>,
+            _: &CallContext,
+        ) -> Result<CompletionInfo, ErrorData> {
+            let mut values = values;
+            values.push(typed.to_owned());
+            CompletionInfo::new(values).map_err(|error| ErrorData::internal_error(error, None))
         }
     }
 
@@ -428,5 +471,69 @@ mod server {
             Some(BuildError::ResourceNotOwned { uri: uri() })
         );
         assert_eq!(build(vec![Shelf("a:", &["a:1"]), Shelf("b:", &[])]), None);
+    }
+
+    #[tokio::test]
+    async fn each_prompt_comes_from_the_provider_that_lists_it() {
+        let server = builder()
+            .prompts(Arc::new(Greeting("b")))
+            .prompts(Arc::new(Greeting("a")))
+            .build()
+            .unwrap();
+        let mut client = Client::connect(server);
+        let discover = client.ask("server/discover", json!({})).await;
+        assert_eq!(discover["result"]["capabilities"], json!({"prompts": {}}));
+        let list = client.ask("prompts/list", json!({})).await;
+        assert_eq!(list["result"]["prompts"][0]["name"], "a");
+        assert_eq!(list["result"]["prompts"][1]["name"], "b");
+        assert_eq!(list["result"]["ttlMs"], 300_000);
+        let prompt = client.ask("prompts/get", json!({"name": "b"})).await;
+        assert_eq!(prompt["result"]["description"], "b");
+        let error = client.ask("prompts/get", json!({"name": "c"})).await;
+        assert_eq!(error["error"]["code"], -32602);
+
+        let twice = builder()
+            .prompts(Arc::new(Greeting("a")))
+            .prompts(Arc::new(Greeting("a")));
+        let name = "a".to_owned();
+        assert_eq!(twice.build().err(), Some(BuildError::PromptTwice { name }));
+    }
+
+    #[tokio::test]
+    async fn completion_gets_its_values_from_the_owner() {
+        let server = builder()
+            .resources(Arc::new(Shelf("a:", &[])))
+            .prompts(Arc::new(Greeting("hello")))
+            .completion(Arc::new(Echo))
+            .build()
+            .unwrap();
+        let mut client = Client::connect(server);
+        let discover = client.ask("server/discover", json!({})).await;
+        assert_eq!(discover["result"]["capabilities"]["completions"], json!({}));
+        let prompt = |name| json!({"type": "ref/prompt", "name": name});
+        let template = |uri| json!({"type": "ref/resource", "uri": uri});
+        for (reference, argument, want) in [
+            (prompt("hello"), "who", json!(["t"])),
+            (template("a:{name}"), "name", json!(["given", "t"])),
+            (prompt("hello"), "other", Value::Null),
+            (prompt("other"), "who", Value::Null),
+            (template("a:{name}"), "other", Value::Null),
+            (template("b:{name}"), "name", Value::Null),
+        ] {
+            let params = json!({
+                "ref": reference,
+                "argument": {"name": argument, "value": "t"},
+                "context": {"arguments": {"before": "given"}},
+            });
+            let answer = client.ask("completion/complete", params).await;
+            assert_eq!(answer["result"]["completion"]["values"], want, "{answer}");
+            let code = answer["error"]["code"].as_i64();
+            assert_eq!(code, want.is_null().then_some(-32602));
+        }
+
+        let twice = builder()
+            .completion(Arc::new(Echo))
+            .completion(Arc::new(Echo));
+        assert_eq!(twice.build().err(), Some(BuildError::CompletionTwice));
     }
 }

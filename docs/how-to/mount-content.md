@@ -28,6 +28,31 @@ title = "Guides"
 ```
 <!-- end: resources -->
 
+<!-- only: prompts -->
+**Prompts.** Every Markdown file in `prompts` becomes a prompt with the name of the file. The header lists
+its arguments, and the text has a place for each one:
+
+```markdown
+---
+title: Explain a topic
+description: Asks for a short explanation
+arguments:
+  - name: topic
+    description: What to explain
+    required: true
+    suggestions: [prompts, resources]
+---
+Explain {{topic}} in five sentences.
+```
+
+A value goes in as it is, and is never read for places itself. An argument that is not `required` leaves
+nothing when it is not given. Braces around anything but a name, as in `${{ github.ref }}`, are ordinary text.
+<!-- end: prompts -->
+<!-- only: completion -->
+
+The server offers the `suggestions` while a person types. Any other value is accepted too.
+<!-- end: completion -->
+
 The folder `content` in this repository holds samples. Replace them with your own. `just check` fails
 when a file there cannot be served.
 
@@ -111,6 +136,9 @@ the reason. It refuses:
 - a symbolic link, a special file such as a pipe, and a file or folder whose name starts with a dot;
 - anything at the top of the folder that it has no use for, such as a folder with a misspelled name, or
   one for a feature that is not built in;
+<!-- only: prompts -->
+- a prompt with a mistake in its header, or whose header and text name different arguments;
+<!-- end: prompts -->
 <!-- only: resources -->
 - a mistake in `resources.toml`, such as a file that does not exist.
 <!-- end: resources -->

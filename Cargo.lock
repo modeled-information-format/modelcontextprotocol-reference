@@ -287,10 +287,24 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
 
 [[package]]
+name = "libyaml-rs"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2e126dda6f34391ab7b444f9922055facc83c07a910da3eb16f1e4d9c45dc777"
+
+[[package]]
 name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
+
+[[package]]
+name = "mcpref-completion"
+version = "0.1.0"
+dependencies = [
+ "mcpref-core",
+ "rmcp",
+]
 
 [[package]]
 name = "mcpref-content"
@@ -338,6 +352,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcpref-prompts"
+version = "0.1.0"
+dependencies = [
+ "mcpref-content",
+ "mcpref-core",
+ "rmcp",
+ "serde",
+ "serde_json",
+ "tokio",
+ "yaml_serde",
+]
+
+[[package]]
 name = "mcpref-resources"
 version = "0.1.0"
 dependencies = [
@@ -357,10 +384,12 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "jiff",
+ "mcpref-completion",
  "mcpref-content",
  "mcpref-core",
  "mcpref-custom",
  "mcpref-example",
+ "mcpref-prompts",
  "mcpref-resources",
  "mcpref-stdio",
  "mcpref-testkit",
@@ -538,6 +567,12 @@ name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
+
+[[package]]
+name = "ryu"
+version = "1.0.23"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
 
 [[package]]
 name = "schemars"
@@ -938,6 +973,19 @@ name = "winnow"
 version = "1.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c3b93199df0ab874cdf0c6a94f0a0dc3423fe41f1cafb62b8bd7b1deb277aef"
+
+[[package]]
+name = "yaml_serde"
+version = "0.10.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "33b729a08a9a6be689bbad3e2bf8015926db54b6622cc89c3a5f7dc174b9e918"
+dependencies = [
+ "indexmap",
+ "itoa",
+ "libyaml-rs",
+ "ryu",
+ "serde",
+]
 
 [[package]]
 name = "zmij"

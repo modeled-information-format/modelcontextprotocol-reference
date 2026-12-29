@@ -44,9 +44,9 @@ files_of() {
 }
 
 # only: content
-# With a content folder, the server has to serve each file in it.
+# With the default features, the server has to serve each file in the folder content.
 content=()
-if docker run --rm --platform linux/amd64 "$image:amd64" stdio --help | grep -q -- '--content '; then
+if [ -z "$features" ]; then
     docker buildx build --quiet --load --file content.Dockerfile --tag "$image:content" content >/dev/null
     files_of "$image:content" none
     docker rm "$name" >/dev/null
@@ -76,15 +76,16 @@ for arch in amd64 arm64; do
 
     # only: content
     # A file that cannot be served would stop the server, and one that is lost would change the number.
-    if [ ${#content[@]} -gt 0 ] && [ -d content/resources ]; then
-        want="$(find content/resources -type f ! -path content/resources/resources.toml | wc -l | xargs)"
-        answer="$(printf '{"jsonrpc":"2.0","id":1,"method":"resources/list","params":{%s}}\n' "$meta" |
+    for kind in resources prompts; do
+        if [ ${#content[@]} -eq 0 ] || [ ! -d "content/$kind" ]; then continue; fi
+        want="$(find "content/$kind" -type f ! -path content/resources/resources.toml | wc -l | xargs)"
+        answer="$(printf '{"jsonrpc":"2.0","id":1,"method":"%s/list","params":{%s}}\n' "$kind" "$meta" |
             docker run --rm --interactive --platform "linux/$arch" "${limits[@]}" "${content[@]}" "$image:$arch" \
                 stdio --content /content 2>"$work/log")" || fail "$arch: with content, the program failed: $(cat "$work/log")"
-        got="$(grep -o '"uri":' <<<"$answer" | wc -l | xargs)"
-        [ "$got" = "$want" ] || fail "$arch: $want files are mounted, and $got are served: $answer"
-        echo "ok: $arch serves $got files from the mounted content image"
-    fi
+        got="$(node -p 'JSON.parse(require("fs").readFileSync(0)).result[process.argv[1]].length' "$kind" <<<"$answer")"
+        [ "$got" = "$want" ] || fail "$arch: $want files are mounted as $kind, and $got are served: $answer"
+        echo "ok: $arch serves $got of the $kind in the mounted content image"
+    done
     # end: content
 
     # As process 1, it has to stop by itself when the platform asks.

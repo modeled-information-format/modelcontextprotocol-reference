@@ -1,11 +1,13 @@
 //! What a feature implements to join the server.
 
+use std::collections::BTreeMap;
 use std::pin::Pin;
 
 use rmcp::ErrorData;
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, JsonObject, ReadResourceRequestParams,
-    ReadResourceResponse, Resource, ResourceTemplate, Tool,
+    CallToolRequestParams, CallToolResponse, CompletionInfo, GetPromptRequestParams,
+    GetPromptResponse, JsonObject, Prompt, ReadResourceRequestParams, ReadResourceResponse,
+    Resource, ResourceTemplate, Tool,
 };
 use serde_json::Value;
 
@@ -47,6 +49,57 @@ pub trait ResourceProvider: Send + Sync {
         request: ReadResourceRequestParams,
         context: CallContext,
     ) -> Answer<'_, ReadResourceResponse>;
+
+    /// The values to offer for a name in a template, or `None` if there is no such template or name.
+    /// `given` holds the other names that the client has a value for already.
+    fn values(
+        &self,
+        template: &str,
+        name: &str,
+        given: &BTreeMap<String, String>,
+    ) -> Option<Vec<String>> {
+        let _ = (template, name, given);
+        None
+    }
+}
+
+/// Offers prompts: `prompts/list` and `prompts/get`. A server can have several of these.
+pub trait PromptProvider: Send + Sync {
+    /// Every prompt. The server sorts them by name.
+    fn prompts(&self) -> Vec<Prompt>;
+
+    /// Gives the messages of a prompt. The server asks only for a prompt that this provider lists.
+    fn get(
+        &self,
+        request: GetPromptRequestParams,
+        context: CallContext,
+    ) -> Answer<'_, GetPromptResponse>;
+
+    /// The values to offer for an argument, or `None` if there is no such prompt or argument.
+    /// `given` holds the other arguments that the client has already.
+    fn values(
+        &self,
+        prompt: &str,
+        argument: &str,
+        given: &BTreeMap<String, String>,
+    ) -> Option<Vec<String>> {
+        let _ = given;
+        let prompts = self.prompts();
+        let found = prompts.iter().find(|one| one.name == prompt)?;
+        let mut arguments = found.arguments.iter().flatten();
+        arguments.any(|one| one.name == argument).then(Vec::new)
+    }
+}
+
+/// Answers `completion/complete`. The values come from the providers of prompts and resources.
+pub trait CompletionProvider: Send + Sync {
+    /// Chooses what to suggest for the text that a person has typed so far.
+    fn complete(
+        &self,
+        typed: &str,
+        values: Vec<String>,
+        context: &CallContext,
+    ) -> Result<CompletionInfo, ErrorData>;
 }
 
 /// Offers an extension that `rmcp` does not know.

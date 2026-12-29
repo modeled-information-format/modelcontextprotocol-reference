@@ -152,4 +152,36 @@ mod files {
             assert_eq!(refused, Vec::<String>::new(), "{good}");
         }
     }
+
+    #[test]
+    fn a_template_offers_the_values_that_lead_to_a_file() {
+        let files: &[(&str, &[u8])] = &[
+            ("en/a b.md", b"x"),
+            ("en/c.md", b"x"),
+            ("de/d.md", b"x"),
+            ("other.md", b"x"),
+            ("resources.toml", b"[templates.\"{language}/{topic}.md\"]"),
+        ];
+        let resources = folder(files).0;
+        let values = |template: &str, name: &str, given: &[(&str, &str)]| {
+            let given = given
+                .iter()
+                .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()));
+            resources.values(template, name, &given.collect())
+        };
+        let template = "content:///{language}/{topic}.md";
+        let some = |values: &[&str]| Some(values.iter().map(|x| (*x).to_owned()).collect());
+        assert_eq!(values(template, "language", &[]), some(&["de", "en"]));
+        assert_eq!(values(template, "topic", &[]), some(&["a b", "c", "d"]));
+        assert_eq!(
+            values(template, "topic", &[("language", "en")]),
+            some(&["a b", "c"])
+        );
+        // What was typed for the name itself does not limit it, and an unknown name is ignored.
+        let given = [("topic", "z"), ("unknown", "z")];
+        assert_eq!(values(template, "topic", &given), some(&["a b", "c", "d"]));
+        assert_eq!(values(template, "language", &[("topic", "z")]), some(&[]));
+        assert_eq!(values(template, "nothing", &[]), None);
+        assert_eq!(values("content:///{x}", "x", &[]), None);
+    }
 }
