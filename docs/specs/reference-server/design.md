@@ -197,6 +197,8 @@ conformant". The suite has no Events or Server Cards scenarios, so this project 
 
 **Task status notifications are a gap too.** `rmcp` drops `taskIds` from a subscription request and
 refuses to send `notifications/tasks`, so clients ask for the status with `tasks/get` instead.
+For the same reason, the server cannot refuse such a request with `-32021`, as the Tasks specification
+requires.
 Phase 4 starts by checking the newest `rmcp`. If it still cannot send them, the owner decides whether
 to add that to `rmcp` or to leave the gap.
 

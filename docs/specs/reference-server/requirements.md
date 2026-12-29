@@ -142,7 +142,8 @@ that I can sign, approve, and roll back each one.*
 - 8.5 THE repository SHALL contain CI and release workflows. They SHALL NOT run while the
   repository is private.
 - 8.6 A traceability page SHALL map each server "MUST" in the specification and the included
-  extensions to a test, or say why it does not apply.
+  extensions to a test, say why it does not apply, or name it as a known gap that
+  the owner accepted.
 
 ## 9. Logs and telemetry
 
