@@ -346,7 +346,6 @@ name = "mcpref-stdio"
 version = "0.1.0"
 dependencies = [
  "mcpref-core",
- "mcpref-tools",
  "rmcp",
  "serde_json",
  "thiserror",
