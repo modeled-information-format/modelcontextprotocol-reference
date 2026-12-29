@@ -187,7 +187,8 @@ There are two records for a call, joined by an ID, because the outcome is not kn
 is made. If only the second one fails, the caller still gets the real result, the log reports the
 failure, and the server refuses further writes until the audit log works again.
 
-**Health checks** give only a status code. `/readyz` succeeds once the content has loaded. The
+**Health checks** give only a status code. They skip the `Host` check, because Kubernetes calls them by
+the pod's IP address. `/readyz` succeeds once the content has loaded. The
 reasons for a failure go to the log. (9.5)
 
 **Telemetry** is not in the default build, because OpenTelemetry brings many dependencies.

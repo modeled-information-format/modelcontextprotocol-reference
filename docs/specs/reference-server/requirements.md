@@ -149,8 +149,8 @@ exposing private data.*
   SHALL refuse the call.
 - 9.4 IF the log or audit file cannot be opened, or tools that write are on and no place for the audit
   log is set, THEN THE server SHALL refuse to start.
-- 9.5 THE HTTP transport SHALL answer `/livez` and `/readyz` without a token and without giving
-  reasons.
+- 9.5 THE HTTP transport SHALL answer `/livez` and `/readyz` without a token, whatever the `Host`,
+  and without giving reasons.
 - 9.6 WHERE the `telemetry` feature is built in, THE server SHALL export nothing and open no
   metrics endpoint until the settings turn each one on.
 - 9.7 WHEN a request carries valid trace context, THE server SHALL link its trace to it, and SHALL
