@@ -138,13 +138,14 @@ for arch in amd64 arm64; do
             want=$((want + $(find "$work/content/skills" -name SKILL.md | wc -l)))
         fi
         # end: skills
+        # The pages of tools are resources too, and they are in the program and not in the folder.
         got=0
         cursor=""
         while :; do
             answer="$(printf '{"jsonrpc":"2.0","id":1,"method":"%s/list","params":{%s%s}}\n' "$kind" "$cursor" "$meta" |
                 docker run --rm --interactive --platform "linux/$arch" "${limits[@]}" --network none "${content[@]}" "$image:$arch" \
                     stdio --content /content 2>"$work/log")" || fail "$arch: with content, the program failed: $(cat "$work/log")"
-            page="$(node -p 'const r = JSON.parse(require("fs").readFileSync(0)).result; r[process.argv[1]].length + " " + (r.nextCursor ?? "")' "$kind" <<<"$answer")"
+            page="$(node -p 'const r = JSON.parse(require("fs").readFileSync(0)).result; r[process.argv[1]].filter((one) => !one.uri?.startsWith("ui://")).length + " " + (r.nextCursor ?? "")' "$kind" <<<"$answer")"
             got=$((got + ${page%% *}))
             [ -n "${page#* }" ] || break
             cursor="\"cursor\":\"${page#* }\","
