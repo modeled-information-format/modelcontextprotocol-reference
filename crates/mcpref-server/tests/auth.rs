@@ -11,6 +11,15 @@ mod auth {
     const PUBLIC: [&str; 2] = ["--public-url", "https://mcp.example.com/mcp"];
     const ISSUER: [&str; 2] = ["--issuer", "https://login.example.com"];
 
+    // only: input
+    /// Written once, because another test could read it at the same time.
+    static KEY: std::sync::LazyLock<&str> = std::sync::LazyLock::new(|| {
+        let key = concat!(env!("CARGO_TARGET_TMPDIR"), "/key-auth");
+        std::fs::write(key, "a".repeat(32)).unwrap();
+        key
+    });
+    // end: input
+
     fn program(more: &[&str]) -> Command {
         let mut command = Command::new(env!("CARGO_BIN_EXE_mcpref"));
         command
@@ -19,9 +28,7 @@ mod auth {
             .stderr(Stdio::piped());
         // only: input
         if cfg!(feature = "input") {
-            let key = concat!(env!("CARGO_TARGET_TMPDIR"), "/key-auth");
-            std::fs::write(key, "a".repeat(32)).unwrap();
-            command.args(["--state-key-file", key]);
+            command.args(["--state-key-file", *KEY]);
         }
         // end: input
         command

@@ -76,6 +76,12 @@ impl Fault {
 impl From<jsonwebtoken::errors::Error> for Fault {
     fn from(error: jsonwebtoken::errors::Error) -> Self {
         match error.kind() {
+            ErrorKind::MissingRequiredClaim(name) => match name.as_str() {
+                "aud" => Self::Audience,
+                "exp" => Self::Time,
+                "iss" => Self::Issuer,
+                _ => Self::Form,
+            },
             ErrorKind::InvalidAudience => Self::Audience,
             ErrorKind::InvalidIssuer => Self::Issuer,
             ErrorKind::ExpiredSignature | ErrorKind::ImmatureSignature => Self::Time,
@@ -260,5 +266,22 @@ impl Guard for Tokens {
             metadata["scopes_supported"] = json!([scope.as_str()]);
         }
         metadata.to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ErrorKind, Fault};
+
+    #[test]
+    fn the_log_says_which_claim_is_missing() {
+        for (claim, fault) in [
+            ("aud", Fault::Audience),
+            ("exp", Fault::Time),
+            ("iss", Fault::Issuer),
+        ] {
+            let error = ErrorKind::MissingRequiredClaim(claim.to_owned());
+            assert_eq!(Fault::from(jsonwebtoken::errors::Error::from(error)), fault);
+        }
     }
 }
