@@ -14,6 +14,9 @@ libraries are left out, because some hold whole requests.
 The file can hold empty lines: one after a write that failed, and one for each start if the program may
 write to the file but not read it. Leave them out when you read the file.
 
+If the reader is slow, such as a client that does not read standard error, up to 1,000 lines wait for it. The
+ones after that are lost, and the server goes on.
+
 | Field | Meaning |
 |---|---|
 | `at` | The time, in UTC |
@@ -76,7 +79,11 @@ With traces or metrics on, there are also these:
 ## The audit log
 
 Every call to a tool that writes has two records in the file that `--audit-file` names. The first is on
-disk before the change is made. If it cannot be written, the call is refused.
+disk before the change is made. If it cannot be written, the call is refused, and an `ended` record with the
+outcome `refused` follows as soon as the file can be written again.
+
+The path can also lead to a pipe or a device, for a platform that collects the records. The server then cannot
+make sure that they are kept.
 
 | Field | In | Meaning |
 |---|---|---|

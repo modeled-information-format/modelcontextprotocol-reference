@@ -8,7 +8,7 @@ mod log {
 
     use jiff::Timestamp;
     use mcpref_core::LogError;
-    use mcpref_core::log::{Event, Outcome, start, subscriber};
+    use mcpref_core::log::{Event, Outcome, finish, start, subscriber};
     use serde_json::{Value, json};
     use tracing::level_filters::LevelFilter;
 
@@ -117,6 +117,7 @@ mod log {
         );
         let ended = std::thread::spawn(|| "x".parse::<u8>().expect("planted-9f3c")).join();
         assert!(ended.is_err());
+        finish();
         let line = out
             .lines()
             .into_iter()

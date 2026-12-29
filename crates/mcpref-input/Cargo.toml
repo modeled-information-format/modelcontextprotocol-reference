@@ -16,6 +16,7 @@ workspace = true
 
 [dependencies]
 getrandom.workspace = true
+http.workspace = true
 mcpref-core.workspace = true
 rmcp = { workspace = true, features = ["request-state"] }
 schemars.workspace = true

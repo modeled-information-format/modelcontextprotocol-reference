@@ -10,7 +10,8 @@ mod input {
     use jiff::Timestamp;
     use mcpref_core::audit::{AuditLog, Sink};
     use mcpref_core::{
-        Answer, CallContext, Identity, PromptProvider, ResourceProvider, Server, ServerBuilder,
+        Answer, CallContext, Caller, Identity, PromptProvider, ResourceProvider, Server,
+        ServerBuilder,
     };
     use mcpref_input::{KeyError, Reply, SignedInput, form, page};
     use mcpref_tools::{Limits, ReadTool, Registry, Text, ToolError, WriteTool};
@@ -464,6 +465,22 @@ mod input {
         for place in ["nested", "http"] {
             let answer = client.book(json!({"place": place}), json!({})).await;
             assert_eq!(answer["result"]["isError"], true, "{answer}");
+        }
+    }
+
+    #[test]
+    fn an_address_that_a_client_cannot_open_is_refused_with_the_reason() {
+        let context = CallContext::detached(1, Caller::claimed("test"));
+        for (address, why) in [
+            ("http://example.com", "start with https://"),
+            ("https://example.com/order 5", "is not valid"),
+            ("https://example.com/\u{7}", "is not valid"),
+            ("https://?id=5", "its address"),
+            ("https://:443/a", "its address"),
+        ] {
+            let error = page(&context, "pay", "Pay here", address).unwrap_err();
+            let text = error.to_string();
+            assert!(text.contains("to a page") && text.contains(why), "{text}");
         }
     }
 

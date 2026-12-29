@@ -23,14 +23,18 @@ pub trait Sink: Send {
 impl Sink for File {
     fn append(&mut self, line: &[u8]) -> io::Result<()> {
         self.write_all(line)?;
-        self.sync_data()
+        // Only a file on a disk can be told to keep it. A pipe or a device refuses.
+        if self.metadata()?.is_file() {
+            self.sync_data()?;
+        }
+        Ok(())
     }
 }
 
 struct Records {
     sink: Box<dyn Sink>,
-    /// Lines that could not be written yet, oldest first. Each belongs to a change that was running,
-    /// so there are never more than the server runs at once.
+    /// Lines that could not be written yet, oldest first. Each belongs to a change that was running or that was
+    /// refused just now, so there are never many more than the server runs at once.
     owed: VecDeque<String>,
     /// Whether the last write failed, and may have left half a line.
     torn: bool,
@@ -78,7 +82,8 @@ impl AuditLog {
         }
     }
 
-    /// Records that a change is about to be made. Make it only when this returns `Ok`.
+    /// Records that a change is about to be made. Make it only when this returns `Ok`. It waits for the disk, so
+    /// do not call it on a thread of the runtime.
     pub fn begin(
         &self,
         request: u64,
@@ -98,11 +103,18 @@ impl AuditLog {
         })
         .to_string();
         let mut records = self.records.lock().unwrap_or_else(PoisonError::into_inner);
-        records
-            .settle()
-            .and_then(|()| records.write(&line))
-            .map_err(|source| AuditError::Write { source })?;
+        let mut written = records.settle();
+        if written.is_ok() {
+            written = records.write(&line);
+            if written.is_err() {
+                // The whole line may be there all the same. It must not look like a change that was made.
+                records
+                    .owed
+                    .push_back(self.ended(request, action, Outcome::Refused));
+            }
+        }
         drop(records);
+        written.map_err(|source| AuditError::Write { source })?;
         Ok(Change {
             log: self.clone(),
             request,
@@ -111,8 +123,8 @@ impl AuditLog {
         })
     }
 
-    fn end(&self, request: u64, action: &'static str, outcome: Outcome) {
-        let line = json!({
+    fn ended(&self, request: u64, action: &'static str, outcome: Outcome) -> String {
+        json!({
             "at": (self.clock)().to_string(),
             "run": &*self.run,
             "request": request,
@@ -120,7 +132,11 @@ impl AuditLog {
             "action": action,
             "outcome": outcome.as_str(),
         })
-        .to_string();
+        .to_string()
+    }
+
+    fn end(&self, request: u64, action: &'static str, outcome: Outcome) {
+        let line = self.ended(request, action, outcome);
         let mut records = self.records.lock().unwrap_or_else(PoisonError::into_inner);
         records.owed.push_back(line);
         let settled = records.settle();

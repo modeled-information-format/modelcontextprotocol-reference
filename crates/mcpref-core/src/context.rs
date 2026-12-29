@@ -114,6 +114,8 @@ const SUBSCRIPTION_ID: &str = "io.modelcontextprotocol/subscriptionId";
 #[derive(Debug, Clone, Default)]
 pub struct Notices {
     to: Option<(Peer<RoleServer>, RequestId)>,
+    /// Is cancelled when the client gives up, and when the request has its answer.
+    over: CancellationToken,
 }
 
 impl Notices {
@@ -123,7 +125,13 @@ impl Notices {
         JsonObject::from_iter(id.map(|id| (SUBSCRIPTION_ID.to_owned(), json!(id))))
     }
 
-    /// Sends one notification. It waits for a slow client, and is false when the client is gone.
+    /// Nothing more may be sent for the request.
+    pub(crate) fn end(&self) {
+        self.over.cancel();
+    }
+
+    /// Sends one notification. It waits for a slow client, and is false when nothing more can be sent: the client
+    /// is gone or gave up, or the request has its answer.
     pub async fn send(&self, method: &'static str, mut params: JsonObject) -> bool {
         let Some((peer, _)) = &self.to else {
             return false;
@@ -131,7 +139,11 @@ impl Notices {
         params.insert("_meta".to_owned(), Value::Object(self.meta()));
         let notice = CustomNotification::new(method, Some(Value::Object(params)));
         let notice = ServerNotification::CustomNotification(notice);
-        peer.send_notification(notice).await.is_ok()
+        tokio::select! {
+            biased;
+            () = self.over.cancelled() => false,
+            sent = peer.send_notification(notice) => sent.is_ok(),
+        }
     }
 }
 
@@ -213,12 +225,13 @@ impl CallContext {
             number,
             caller,
             capabilities: request.client_capabilities().unwrap_or_default(),
+            notices: Notices {
+                to: Some((request.peer, request.id)),
+                over: request.ct.child_token(),
+            },
             cancelled: request.ct,
             input: UserInput::default(),
             background: Background::default(),
-            notices: Notices {
-                to: Some((request.peer, request.id)),
-            },
             closing,
             progress: Progress { to: reports },
         }

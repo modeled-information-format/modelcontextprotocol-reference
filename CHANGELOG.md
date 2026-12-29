@@ -55,5 +55,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - A sample content image that holds only files, and a guide to mount it in Docker and Kubernetes.
 - A page that maps each rule of the specification to its test, and one that shows the evidence for each requirement.
   `just check` fails when either names something that does not exist.
+- One full read of all phases, with its fixes: a slow log, a slow audit disk, or a provider that panics no longer
+  leaves clients without an answer.
 - A tutorial, and a page that says what each feature adds and needs.
 - `just evaluate` asks a model ten questions about invented documents through a real client.

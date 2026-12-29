@@ -114,25 +114,47 @@ fn shown(tool: &Tool) -> Vec<String> {
     if !complete {
         faults.push("it does not have all four annotations".to_owned());
     }
-    let arguments = tool
-        .input_schema
-        .get("properties")
-        .and_then(Value::as_object);
-    for (name, about) in arguments.into_iter().flatten() {
-        if about.get("description").is_none() {
-            faults.push(format!("its argument '{name}' has no description"));
-        }
+    let schema = Value::Object(tool.input_schema.as_ref().clone());
+    for name in undescribed(&schema) {
+        faults.push(format!("its argument '{name}' has no description"));
     }
-    let types = tool.input_schema.get("$defs").and_then(Value::as_object);
+    let types = schema.get("$defs").and_then(Value::as_object);
     for (of, shape) in types.into_iter().flatten() {
-        let fields = shape.get("properties").and_then(Value::as_object);
-        for (name, about) in fields.into_iter().flatten() {
-            if about.get("description").is_none() {
-                faults.push(format!("'{name}' in its type '{of}' has no description"));
-            }
+        for name in undescribed(shape) {
+            faults.push(format!("'{name}' in its type '{of}' has no description"));
         }
     }
     faults
+}
+
+/// The fields without a description, also those of an object inside a field, a list, or a variant of an enum. A
+/// field that holds the name of the variant has one value, which says enough.
+fn undescribed(schema: &Value) -> Vec<&str> {
+    let mut found = Vec::new();
+    for (name, about) in fields(schema) {
+        if about.get("description").is_none() && about.get("const").is_none() {
+            found.push(name.as_str());
+        }
+        found.extend(undescribed(about));
+    }
+    for key in ["items", "additionalProperties"] {
+        found.extend(schema.get(key).into_iter().flat_map(undescribed));
+    }
+    let variants = ["oneOf", "anyOf"].into_iter();
+    let variants = variants.filter_map(|key| schema.get(key)?.as_array());
+    for variant in variants.flatten() {
+        // A variant can be written as a field with its name, and then its comment is beside that field.
+        let name = fields(variant).map(|(name, _)| name).next();
+        let has_comment = variant.get("description").is_some() && fields(variant).count() == 1;
+        let missing = undescribed(variant).into_iter();
+        found.extend(missing.filter(|field| !has_comment || name.is_none_or(|name| name != field)));
+    }
+    found
+}
+
+fn fields(schema: &Value) -> impl Iterator<Item = (&String, &Value)> {
+    let fields = schema.get("properties").and_then(Value::as_object);
+    fields.into_iter().flatten()
 }
 
 async fn unknown_argument(tools: &Tools, tool: &Tool, sample: &Value) -> Option<String> {

@@ -2,6 +2,7 @@
 
 #[cfg(test)]
 mod audit {
+    use std::fs::File;
     use std::io::{Error, Result};
     use std::sync::{Arc, Mutex};
 
@@ -25,6 +26,19 @@ mod audit {
             disk.0.extend_from_slice(line);
             drop(disk);
             Ok(())
+        }
+    }
+
+    /// Fails once after the whole line was written.
+    struct Sync(Disk, bool);
+
+    impl Sink for Sync {
+        fn append(&mut self, line: &[u8]) -> Result<()> {
+            self.0.append(line)?;
+            if !std::mem::take(&mut self.1) {
+                return Ok(());
+            }
+            Err(Error::other("the disk cannot keep it"))
         }
     }
 
@@ -88,7 +102,39 @@ mod audit {
         log.begin(2, &Caller::claimed("x"), "a", "b")
             .unwrap()
             .finish(Outcome::Ok);
-        assert_eq!(disk.records().len(), 2);
+        let seen = disk.records();
+        assert_eq!(seen.len(), 3);
+        assert_eq!(
+            (&seen[0]["request"], &seen[0]["outcome"]),
+            (&1.into(), &"refused".into())
+        );
+    }
+
+    #[test]
+    fn a_change_refused_after_its_record_was_written_does_not_look_like_one_that_was_made() {
+        let disk = Disk::default();
+        let log = AuditLog::new(Sync(disk.clone(), true), || Timestamp::UNIX_EPOCH);
+        assert!(log.begin(1, &Caller::claimed("x"), "a", "b").is_err());
+        let next = log.begin(2, &Caller::claimed("x"), "a", "b");
+        next.unwrap().finish(Outcome::Ok);
+        let seen = disk.records();
+        assert_eq!(
+            (&seen[0]["request"], &seen[0]["record"]),
+            (&1.into(), &"started".into())
+        );
+        assert_eq!(
+            (&seen[1]["request"], &seen[1]["outcome"]),
+            (&1.into(), &"refused".into())
+        );
+        assert_eq!(seen.len(), 4);
+    }
+
+    /// A platform can collect the records from a device or a pipe, which cannot be told to keep them.
+    #[cfg(unix)]
+    #[test]
+    fn a_device_takes_records_too() {
+        let mut device = File::options().append(true).open("/dev/null").unwrap();
+        device.append(b"one\n").unwrap();
     }
 
     #[test]

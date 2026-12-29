@@ -7,11 +7,12 @@ use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use mcpref_core::{CallContext, CompletionProvider};
+use mcpref_core::{CallContext, Caller, CompletionProvider};
 use rmcp::ErrorData;
 use rmcp::model::{CompletionInfo, ErrorCode};
 
-/// How many times one client can ask in each second. A person types more slowly than this.
+/// How many times one verified caller can ask in each second, and all others together. A person types more
+/// slowly than this.
 const MOST_PER_SECOND: u32 = 50;
 
 /// The code for a request that came too soon, from the range that JSON-RPC leaves to servers.
@@ -23,42 +24,48 @@ pub struct Completion {
     second: Mutex<Second>,
 }
 
-/// How often each client asked in the present second.
+/// How often each caller asked in the present second. Those that are not verified count as one, because a client
+/// can claim another name each time.
 #[derive(Debug, Default)]
 struct Second {
     began: Option<Instant>,
-    asked: HashMap<String, u32>,
+    asked: HashMap<Option<String>, u32>,
 }
 
 impl Second {
     /// Counts a request, and says whether it is within the limit.
-    fn allows(&mut self, client: &str, now: Instant) -> bool {
+    fn allows(&mut self, caller: &Caller, now: Instant) -> bool {
         let over = |began| now.duration_since(began) >= Duration::from_secs(1);
         if self.began.is_none_or(over) {
             self.began = Some(now);
             // The counts live for one second, so they cannot grow without end.
             self.asked.clear();
         }
-        let count = self.asked.entry(client.to_owned()).or_default();
+        let name = caller.is_verified().then(|| caller.name().to_owned());
+        let count = self.asked.entry(name).or_default();
         *count = count.saturating_add(1);
         *count <= MOST_PER_SECOND
     }
 }
 
 impl CompletionProvider for Completion {
+    fn check(&self, context: &CallContext) -> Result<(), ErrorData> {
+        let mut second = self.second.lock().unwrap_or_else(PoisonError::into_inner);
+        let allowed = second.allows(&context.caller, Instant::now());
+        drop(second);
+        if allowed {
+            return Ok(());
+        }
+        let message = "too many completion requests; wait a second";
+        Err(ErrorData::new(TOO_MANY, message, None))
+    }
+
     fn complete(
         &self,
         typed: &str,
         values: Vec<String>,
-        context: &CallContext,
+        _: &CallContext,
     ) -> Result<CompletionInfo, ErrorData> {
-        let mut second = self.second.lock().unwrap_or_else(PoisonError::into_inner);
-        let allowed = second.allows(context.caller.name(), Instant::now());
-        drop(second);
-        if !allowed {
-            let message = "too many completion requests; wait a second";
-            return Err(ErrorData::new(TOO_MANY, message, None));
-        }
         let mut found = fitting(typed, values);
         let total = u32::try_from(found.len()).ok();
         let more = found.len() > CompletionInfo::MAX_VALUES;

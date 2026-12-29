@@ -4,7 +4,7 @@
 mod calls {
     use std::io;
     use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::{Arc, Mutex};
+    use std::sync::{Arc, Mutex, mpsc};
     use std::task::Poll;
     use std::time::Duration;
 
@@ -435,7 +435,32 @@ mod calls {
         assert!(!call(&tools, "test_read", json!({"how": "work"})).await.0);
         records.broken.store(false, Ordering::SeqCst);
         assert!(!call(&tools, "test_write", json!({"how": "work"})).await.0);
-        assert_eq!(records.outcomes(2).await, ["ok"]);
+        assert_eq!(records.outcomes(3).await, ["refused", "ok"]);
+    }
+
+    /// A disk that takes its time, until something else in the program could run.
+    struct Slow(mpsc::Receiver<()>);
+
+    impl Sink for Slow {
+        fn append(&mut self, _: &[u8]) -> io::Result<()> {
+            let waited = self.0.recv_timeout(Duration::from_secs(5));
+            waited.map_err(|_| io::Error::other("nothing else could run"))
+        }
+    }
+
+    #[tokio::test]
+    async fn a_slow_audit_disk_does_not_hold_up_other_requests() {
+        let (go, wait) = mpsc::channel();
+        let audit = AuditLog::new(Slow(wait), Timestamp::now);
+        let tools = registry().offer(Limits::default(), Some(audit)).unwrap();
+        let other = async {
+            // One for each record.
+            go.send(()).unwrap();
+            go.send(()).unwrap();
+        };
+        let ((failed, text), ()) =
+            tokio::join!(call(&tools, "test_write", json!({"how": "work"})), other);
+        assert!(!failed, "{text}");
     }
 
     #[tokio::test]

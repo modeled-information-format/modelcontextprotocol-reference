@@ -86,7 +86,7 @@ impl Tools {
     ) -> (Outcome, Result<Reply, ToolError>) {
         let kept = context.clone();
         let (cancelled, input) = (&kept.cancelled, &kept.input);
-        let mut task = match self.admit(entry, arguments, &context) {
+        let mut task = match self.admit(entry, arguments, &context).await {
             Ok(running) => running.start(context),
             Err((outcome, error)) => return (outcome, Err(shorten(self.limits, error))),
         };
@@ -118,7 +118,7 @@ impl Tools {
     }
 
     /// Everything that has to be true before the work starts.
-    fn admit(
+    async fn admit(
         &self,
         entry: &Entry,
         arguments: JsonObject,
@@ -136,11 +136,16 @@ impl Tools {
         let change = match (&self.audit, &ready.target) {
             (_, None) => None,
             (None, Some(_)) => return Err(refused("this tool is off".to_owned())),
-            (Some(audit), Some(target)) => Some(
-                audit
-                    .begin(context.number, &context.caller, entry.name, target)
-                    .map_err(|error| refused(error.to_string()))?,
-            ),
+            (Some(audit), Some(target)) => {
+                let (audit, target) = (audit.clone(), target.clone());
+                let (number, caller, name) = (context.number, context.caller.clone(), entry.name);
+                // It waits for the disk, and a slow disk must not hold up the other requests.
+                let begun = spawn_blocking(move || audit.begin(number, &caller, name, &target));
+                let begun = begun
+                    .await
+                    .map_err(|_| refused("the server stops".to_owned()))?;
+                Some(begun.map_err(|error| refused(error.to_string()))?)
+            },
         };
         let stopped = Arc::new(OnceLock::new());
         let guard = Guard::new(change, Arc::clone(&stopped), place);
