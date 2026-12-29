@@ -26,6 +26,11 @@ mod http {
             .args(["http", "--listen", address])
             .args(more)
             .stderr(Stdio::piped());
+        // only: server-card
+        if cfg!(feature = "server-card") && !more.contains(&"--public-url") {
+            command.args(["--public-url", "http://localhost:8080/mcp"]);
+        }
+        // end: server-card
         // only: input
         if cfg!(feature = "input") {
             command.args(["--state-key-file", *KEY]);

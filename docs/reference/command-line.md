@@ -42,6 +42,12 @@ The last two are needed only when other computers can reach the server: it liste
 local, or accepts a host that is not.
 <!-- end: http -->
 
+<!-- only: server-card -->
+With the feature `server-card`, `http` needs `--public-url`. It then also serves the card at `/mcp/server-card`
+and the AI Catalog at `/.well-known/ai-catalog.json`.
+[Tell clients about the server](../how-to/publish-a-card.md) explains them.
+<!-- end: server-card -->
+
 <!-- only: auth -->
 These options are for `http` too. [Check who calls](../how-to/check-callers.md) explains them:
 

@@ -12,7 +12,7 @@ mod errors {
 
     fn every_problem() -> Vec<Problem> {
         let source = || io::Error::other("no");
-        let errors: [StartError; 19] = [
+        let errors: [StartError; 20] = [
             StartError::usage(&usage_error()),
             StartError::SameFile { path: "x".into() },
             StartError::File {
@@ -35,6 +35,7 @@ mod errors {
             StartError::NoStateKey,
             network(NetworkFault::NoAuthorization),
             network(NetworkFault::NoHttps),
+            network(NetworkFault::NoPublicUrl),
             network(NetworkFault::Traces),
             network(NetworkFault::OpenMetrics),
             network(NetworkFault::Address),

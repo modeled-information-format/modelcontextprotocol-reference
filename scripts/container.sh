@@ -198,7 +198,7 @@ for arch in amd64 arm64; do
             --header 'Mcp-Method: server/discover' "$@"
     }
     if has http; then
-        serve --allow-no-authorization --allow-plain-http
+        serve --public-url http://localhost:8080/mcp --allow-no-authorization --allow-plain-http
         answer="$(ask --fail)" || fail "$arch: no answer over HTTP"
         expect "$answer"
         stops

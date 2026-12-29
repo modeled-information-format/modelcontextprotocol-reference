@@ -75,6 +75,10 @@ name = "apps"
 required-features = ["apps", "stdio"]
 
 [[test]]
+name = "server_card"
+required-features = ["server-card"]
+
+[[test]]
 name = "tasks"
 required-features = ["tasks", "stdio"]
 
@@ -106,6 +110,7 @@ subscriptions = ["resources", "dep:mcpref-subscriptions"]
 # Turned on by each feature that reads files. It serves nothing by itself.
 # end: content
 content = ["dep:mcpref-content"]
+server-card = ["http", "dep:mcpref-server-card"]
 example = ["tools", "dep:mcpref-example"]
 
 [lints]
@@ -125,6 +130,7 @@ mcpref-https = { workspace = true, optional = true }
 mcpref-input = { workspace = true, optional = true }
 mcpref-prompts = { workspace = true, optional = true }
 mcpref-resources = { workspace = true, optional = true }
+mcpref-server-card = { workspace = true, optional = true }
 mcpref-skills = { workspace = true, optional = true }
 mcpref-stdio = { workspace = true, optional = true }
 mcpref-subscriptions = { workspace = true, optional = true }

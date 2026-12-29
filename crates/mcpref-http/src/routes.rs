@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use axum::Router;
 use axum::extract::{Request, State};
-use axum::http::header::{CONTENT_TYPE, ORIGIN, WWW_AUTHENTICATE};
+use axum::http::header::{CONTENT_TYPE, HOST, ORIGIN, WWW_AUTHENTICATE};
 use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode};
 use axum::middleware::{Next, from_fn, from_fn_with_state};
@@ -20,7 +20,7 @@ use tokio_util::sync::CancellationToken;
 use tower_http::cors::{AllowHeaders, AllowOrigin, CorsLayer};
 use tower_http::timeout::RequestBodyTimeoutLayer;
 
-use crate::{Guard, Origin, Refusal, Settings};
+use crate::{Guard, Host, Origin, Refusal, Settings};
 
 /// The path of the protocol.
 const ENDPOINT: &str = "/mcp";
@@ -39,6 +39,9 @@ pub fn routes(
     ended: CancellationToken,
 ) -> Router {
     let origins: Arc<[Origin]> = settings.origins.clone().into();
+    let hosts = settings.allowed_hosts();
+    let hosts: Arc<[Host]> = hosts.iter().filter_map(|host| host.parse().ok()).collect();
+    let check_host = from_fn_with_state(hosts, check_host);
     let config = StreamableHttpServerConfig::default()
         .with_legacy_session_mode(false)
         .with_stateless_protocol_metadata_required(true)
@@ -65,14 +68,23 @@ pub fn routes(
         .layer(from_fn_with_state(door, check_caller));
     let metadata = settings.guard.as_deref().map(Guard::metadata);
     let metadata = metadata.map_or_else(Router::new, public);
+    let documents = settings.documents.iter().cloned();
+    let documents = documents.fold(Router::new(), |all, one| {
+        all.route(one.path, one.route().layer(check_host.clone()))
+    });
     protocol
         .merge(metadata)
+        // Named, because a router that is merged later would replace the usual answer, and its checks.
+        .fallback(|| std::future::ready(StatusCode::NOT_FOUND))
         .layer(RequestBodyTimeoutLayer::new(LONGEST_PAUSE))
         .layer(web_pages(Arc::clone(&origins)))
+        .layer(check_host)
         // Whoever runs the server calls these by its address, so they do not check the host.
         .route("/livez", get(|| std::future::ready(StatusCode::OK)))
         .route("/readyz", get(ready))
         .layer(from_fn_with_state(origins, check_origin))
+        // Any web page may read these.
+        .merge(documents)
         .layer(from_fn(log_refusals))
 }
 
@@ -184,6 +196,21 @@ async fn check_origin(
         next.run(request).await
     } else {
         (StatusCode::FORBIDDEN, "this origin is not allowed").into_response()
+    }
+}
+
+/// Refuses a request for a host that this server does not have. Otherwise a web page could give its own name
+/// the address of this computer, and read the answers. `rmcp` checks only the path of the protocol.
+async fn check_host(State(hosts): State<Arc<[Host]>>, request: Request, next: Next) -> Response {
+    let mut sent = request.headers().get_all(HOST).iter().map(|header| {
+        let text = header.to_str().ok()?;
+        text.parse::<Host>().ok()
+    });
+    let known = |host: &Host| hosts.iter().any(|allowed| host.is_covered_by(allowed));
+    match (sent.next(), sent.next()) {
+        (Some(Some(host)), None) if known(&host) => next.run(request).await,
+        (None, _) => (StatusCode::BAD_REQUEST, "the request names no host").into_response(),
+        _ => (StatusCode::FORBIDDEN, "this host is not allowed").into_response(),
     }
 }
 

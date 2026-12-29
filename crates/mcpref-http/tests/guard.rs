@@ -245,5 +245,9 @@ mod guard {
             let shown = answer.ends_with(r#"{"resource":"here"}"#);
             assert_eq!(shown, path.starts_with(metadata), "{answer}");
         }
+        let ask =
+            format!("GET {metadata} HTTP/1.1\r\nHost: evil.example\r\nConnection: close\r\n\r\n");
+        let (status, answer) = send(port, &ask).await;
+        assert_eq!(status, 403, "{answer}");
     }
 }

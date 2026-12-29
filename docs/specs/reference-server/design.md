@@ -210,6 +210,13 @@ same name and description, so that they always agree. The server cannot know its
 that is a setting. The card and the AI Catalog are public: they need no token and skip the `Origin`
 check. (4.4, 6.6)
 
+| The specifications say | Here |
+|---|---|
+| Hosts should limit how often a card is read | Not done. The answer is a short text from memory, so a refusal would cost as much |
+| A card must be served over HTTPS, except for local development | `--public-url` accepts plain HTTP only on this computer |
+| A catalog states the version that it follows. The Server Cards page shows `1.0`, and the AI Catalog specification `0.9` | `0.9`, because the catalog's own specification says that its producers must use it |
+| The Server Cards page puts `mcp` before the name in an identifier, and the AI Catalog specification after it | After it |
+
 ## Known gaps in the conformance suite
 
 Of the 37 server scenarios required for 2026-07-28, four pass only if the server requests Sampling
@@ -241,8 +248,8 @@ refuses to send `notifications/tasks`, so clients ask for the status with `tasks
 For the same reason, the server cannot refuse such a request with `-32021`, as the Tasks specification
 requires.
 Checked again when Phase 4 started (2026-12-29): `rmcp` 3.17.1, the newest version, still cannot send them, and
-neither can its main branch. If that is still so at the end of the phase, the owner decides whether
-to add that to `rmcp` or to leave the gap.
+neither can its main branch. The owner then chose to leave the gap (2026-12-29). Check it again with each new
+version of `rmcp`.
 
 ## Template
 
@@ -350,3 +357,4 @@ result. The status says that it came from a local run.
 | D33 | Skills are built from the files that the server already read, and not by `SkillCatalog` as first planned | Derived from 5.3 and 5.4 while building 4.1: the catalog could serve a file that this server refused, gives its reasons only to a log, and brings a second reader of folders into the program |
 | D34 | A tool returns a task as its output, with the longest time as an argument that cannot be left out. Each task has a `TaskManager` of its own | Derived from 6.11 and 10.8 while building 4.2: the two traits for tools stay as they are, and a manager for all tasks would drop old ones only when a request comes |
 | D35 | A tool names its page in the type of its result, and the page is part of the program. The settings of a page are checked when it is compiled | Derived from 6.1 and 10.8 while building 4.3: no link can lead nowhere, no page can be forgotten, and nobody can change a page that a client trusts |
+| D36 | The HTTP transport serves public documents that a feature gives it, and checks the `Host` for every path except the health checks | Derived from 4.4 and 6.6 while building 5.1: the metadata of 4.6 answered any host, and a second way to serve a public text would need its own checks |

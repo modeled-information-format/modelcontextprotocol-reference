@@ -18,6 +18,11 @@ starts the server. Every copy of the server needs the same key:
 ```
 <!-- end: input -->
 
+<!-- only: server-card -->
+The feature `server-card` needs the address that clients use. Add `--public-url http://localhost:8080/mcp`, and see
+[Tell clients about the server](publish-a-card.md).
+<!-- end: server-card -->
+
 1. Start the server:
 
    ```bash

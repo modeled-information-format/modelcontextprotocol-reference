@@ -9,6 +9,7 @@ members = [
     "crates/mcpref-skills",
     "crates/mcpref-tasks",
     "crates/mcpref-apps",
+    "crates/mcpref-server-card",
     "crates/mcpref-completion",
     "crates/mcpref-input",
     "crates/mcpref-subscriptions",
@@ -46,6 +47,7 @@ http = "1"
 hyper = { version = "1.13.1", default-features = false, features = ["http1", "server"] }
 hyper-util = { version = "0.1.22", default-features = false, features = ["http1", "server-graceful", "service", "tokio"] }
 jiff = { version = "1.1.1", default-features = false, features = ["std"] }
+jsonschema = { version = "0.68.0", default-features = false }
 jsonwebtoken = { version = "12.0.0", default-features = false, features = ["aws_lc_rs"] }
 rcgen = { version = "0.14.12", default-features = false, features = ["aws_lc_rs", "pem"] }
 # Exact, because its interface changes often. Read its changes before raising it.
@@ -55,6 +57,7 @@ schemars = { version = "1.2.3", default-features = false, features = ["derive", 
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
 serde_path_to_error = "0.1.20"
+sha2 = { version = "0.11.3", default-features = false }
 thiserror = "2.0.27"
 tokio = { version = "1.55.1", default-features = false, features = ["rt-multi-thread", "sync", "time"] }
 tokio-util = { version = "0.7.18", default-features = false }
@@ -97,6 +100,10 @@ version = "0.1.0"
 
 [workspace.dependencies.mcpref-apps]
 path = "crates/mcpref-apps"
+version = "0.1.0"
+
+[workspace.dependencies.mcpref-server-card]
+path = "crates/mcpref-server-card"
 version = "0.1.0"
 
 [workspace.dependencies.mcpref-completion]

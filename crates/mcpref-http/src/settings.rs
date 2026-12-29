@@ -4,7 +4,7 @@ use std::io;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 
-use crate::{Guard, Host, Origin, PublicUrl};
+use crate::{Document, Guard, Host, Origin, PublicUrl};
 
 /// Why the server cannot be reached over HTTP.
 #[derive(Debug, thiserror::Error)]
@@ -40,6 +40,8 @@ pub struct Settings {
     pub origins: Vec<Origin>,
     /// Decides who may use the server. Without one, everyone who reaches it may.
     pub guard: Option<Arc<dyn Guard>>,
+    /// What anyone may read without a token, from any web page.
+    pub documents: Vec<Document>,
     /// Accepts that anyone who reaches the server may use it.
     pub allow_no_authorization: bool,
     /// Accepts that nothing encrypts the requests.
@@ -55,6 +57,7 @@ impl Settings {
             hosts: Vec::new(),
             origins: Vec::new(),
             guard: None,
+            documents: Vec::new(),
             allow_no_authorization: false,
             allow_plain_http: false,
         }

@@ -45,5 +45,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
   notifications of it.
 - Pages for the results of tools (the Apps extension), off by default. A page reaches no other site unless its
   settings name it, and clients without pages get the text.
+- A server card and an AI Catalog, off by default, tell a client about the server before it connects. A test
+  compares the card with the published schema.
 - The official conformance suite runs in `just check`. A result that is not the listed one fails it.
 - A sample content image that holds only files, and a guide to mount it in Docker and Kubernetes.

@@ -30,6 +30,7 @@ description: Where to find the plan and the decisions of the MCP server template
 | [Ask the user](how-to/ask-the-user.md) | Let a tool ask a question before it goes on |
 | [Run long work as a task](how-to/run-long-work.md) | Answer at once, and let the client fetch the result later |
 | [Show a result as a page](how-to/show-a-page.md) | Link a tool to a page, such as a chart |
+| [Tell clients about the server](how-to/publish-a-card.md) | Let clients find the server before they connect |
 | [Tell clients what changed](how-to/report-changes.md) | Let clients subscribe to changes |
 | [Add a feature](how-to/add-a-feature.md) | Add a crate that can be turned on and off, such as an extension |
 

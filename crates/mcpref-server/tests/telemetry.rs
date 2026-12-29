@@ -54,6 +54,11 @@ mod telemetry {
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
+        // only: server-card
+        if cfg!(feature = "server-card") && !more.contains(&"--public-url") {
+            command.args(["--public-url", "http://localhost:8080/mcp"]);
+        }
+        // end: server-card
         // only: input
         if cfg!(feature = "input") {
             let key = format!("{}/key-{name}", env!("CARGO_TARGET_TMPDIR"));

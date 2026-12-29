@@ -93,6 +93,10 @@ impl Transport for OverHttp {
             #[cfg(feature = "auth")]
             let settings = super::auth::guarded(settings, options)?;
             // end: auth
+            // only: server-card
+            #[cfg(feature = "server-card")]
+            let settings = super::server_card::shown(settings, &server)?;
+            // end: server-card
             let http = Http::listen(settings).await.map_err(problem)?;
             http.serve(server, stop).await;
             Ok(())
