@@ -17,6 +17,9 @@ use tokio::sync::{Semaphore, oneshot};
 /// How many tasks are kept, running or not. Their results are in memory.
 const MOST_KEPT: usize = 1000;
 
+/// How many of those one verified caller may have, so that it cannot shut out the others.
+const MOST_KEPT_EACH: usize = MOST_KEPT / 10;
+
 /// How much the tasks may use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Limits {
@@ -47,6 +50,8 @@ impl Default for Limits {
 pub struct MemoryTasks {
     limits: Limits,
     places: Arc<Semaphore>,
+    /// How many tasks of one verified caller may run at once: half of all, so that others can start one too.
+    most_each: usize,
     kept: Arc<Mutex<BTreeMap<String, Kept>>>,
 }
 
@@ -76,10 +81,11 @@ fn lock(kept: &Mutex<Tasks>) -> MutexGuard<'_, Tasks> {
 impl MemoryTasks {
     /// No tasks yet.
     pub fn new(limits: Limits) -> Self {
-        let most = usize::from(Limits::MOST_TASKS);
+        let places = limits.tasks.clamp(1, usize::from(Limits::MOST_TASKS));
         Self {
             limits,
-            places: Arc::new(Semaphore::new(limits.tasks.clamp(1, most))),
+            places: Arc::new(Semaphore::new(places)),
+            most_each: places.div_ceil(2),
             kept: Arc::default(),
         }
     }
@@ -98,10 +104,21 @@ impl MemoryTasks {
             .and_then(use_it)
     }
 
+    /// Whether a caller has as many tasks as one may have, running or kept. Without a verified name, nobody can
+    /// tell the callers apart, so then only the limits for all of them count.
+    fn has_its_share(&self, caller: &Caller, kept: &Tasks) -> bool {
+        if !caller.is_verified() {
+            return false;
+        }
+        let own = kept.values().filter(|task| task.owner == *caller);
+        let running = own.clone().filter(|task| task.ended.is_none()).count();
+        running >= self.most_each || own.count() >= MOST_KEPT_EACH
+    }
+
     fn begin(&self, job: Job) -> Option<Task> {
         let place = Arc::clone(&self.places).try_acquire_owned().ok()?;
         let mut kept = lock(&self.kept);
-        if kept.len() >= MOST_KEPT {
+        if kept.len() >= MOST_KEPT || self.has_its_share(&job.owner, &kept) {
             return None;
         }
         let lifetime = job.lifetime.min(self.limits.lifetime);
@@ -275,6 +292,37 @@ mod tests {
             assert!(tasks.begin(short()).is_some(), "{number}");
         }
         assert!(tasks.begin(short()).is_none());
+    }
+
+    fn job_of(owner: &str, run: fn(JobContext) -> Waiting<'static, JobEnd>) -> Job {
+        let owner = Caller::verified(owner);
+        Job { owner, ..job(run) }
+    }
+
+    async fn all_end(tasks: &MemoryTasks) {
+        while lock(&tasks.kept).values().any(|task| task.ended.is_none()) {
+            tokio::task::yield_now().await;
+        }
+    }
+
+    #[tokio::test]
+    async fn one_caller_cannot_shut_out_the_others() {
+        let tasks = MemoryTasks::default();
+        let short = |owner| job_of(owner, |_| Box::pin(std::future::ready(JobEnd::Cancelled)));
+        let mut started = 0;
+        while tasks.begin(short("ana")).is_some() {
+            started += 1;
+            // Lets it end, so that it is only kept.
+            all_end(&tasks).await;
+        }
+        assert_eq!(started, MOST_KEPT_EACH);
+        assert!(tasks.begin(short("ben")).is_some());
+
+        let tasks = MemoryTasks::default();
+        let long = |owner| job_of(owner, |given| Box::pin(stay(given)));
+        let running = (0..100).filter(|_| tasks.begin(long("ana")).is_some());
+        assert_eq!(running.count(), 16);
+        assert!(tasks.begin(long("ben")).is_some());
     }
 
     #[tokio::test]

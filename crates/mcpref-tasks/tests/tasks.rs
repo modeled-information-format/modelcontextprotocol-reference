@@ -660,6 +660,25 @@ mod tasks {
         assert_eq!(host.records.outcome().await, "timed_out");
     }
 
+    /// The work is ready to be a task at the moment when the client gives up.
+    #[tokio::test]
+    async fn a_cancelled_call_starts_no_task_that_nobody_knows() {
+        let host = Host::new(Limits::default());
+        let context = host.context(json!({}));
+        let cancelled = context.cancelled.clone();
+        let mut call = std::pin::pin!(host.send("test_read", "work", context));
+        tokio::select! {
+            biased;
+            _ = &mut call => unreachable!("the runtime could not see the end of the work yet"),
+            () = std::future::ready(()) => {},
+        }
+        // Nothing else runs on this thread, so the end of the work and the cancel are seen together.
+        std::thread::sleep(CALL / 2);
+        cancelled.cancel();
+        let answer = call.await.unwrap();
+        assert_eq!(answer["isError"], true, "{answer}");
+    }
+
     #[tokio::test]
     async fn two_questions_with_one_key_are_a_fault_and_not_asked() {
         let host = Host::new(Limits::default());

@@ -82,12 +82,17 @@ impl Tools {
         &self,
         entry: &Entry,
         arguments: JsonObject,
-        context: CallContext,
+        mut context: CallContext,
     ) -> (Outcome, Result<Reply, ToolError>) {
         let kept = context.clone();
         let (cancelled, input) = (&kept.cancelled, &kept.input);
+        // The work sees a token of its own, which is also cancelled when its time is over.
+        let own = cancelled.child_token();
         let mut task = match self.admit(entry, arguments, &context).await {
-            Ok(running) => running.start(context),
+            Ok(running) => {
+                context.cancelled = own.clone();
+                running.start(context)
+            },
             Err((outcome, error)) => return (outcome, Err(shorten(self.limits, error))),
         };
         // In this order, so that work which has ended is never reported as stopped.
@@ -99,8 +104,15 @@ impl Tools {
                     let outcome = result.as_ref().map_or(Outcome::Error, |_| Outcome::Ok);
                     return (outcome, result.map(|result| Reply::Give(result.into())));
                 },
-                Ok(Ok((Ended::Later(later), record))) => {
-                    let change = record.and_then(|mut record| record.change.take());
+                Ok(Ok((Ended::Later(later), guard))) => {
+                    let change = guard.and_then(|mut guard| guard.change.take());
+                    if cancelled.is_cancelled() {
+                        // Nobody would learn the ID of the task.
+                        if let Some(change) = change {
+                            record(change, Outcome::Cancelled);
+                        }
+                        return (Outcome::Cancelled, Err(ToolError::new(CANCELLED)));
+                    }
                     return hand_over(later.into_job(entry, self.limits, change, kept.clone()), &kept).await;
                 },
                 Ok(Err(error)) if error.is_waiting() => return (outcome(&error, input), Err(error)),
@@ -109,10 +121,11 @@ impl Tools {
                 Ok(Err(error)) => return (Outcome::Error, Err(shorten(self.limits, error))),
                 Err(_) => (Outcome::Panicked, FAULT),
             },
-            () = cancelled.cancelled() => (Outcome::Cancelled, "the call was cancelled"),
+            () = cancelled.cancelled() => (Outcome::Cancelled, CANCELLED),
             () = tokio::time::sleep(entry.time_limit) => (Outcome::TimedOut, "the tool took too long"),
         };
         task.stop(outcome);
+        own.cancel();
         let next = what_next(entry, outcome);
         (outcome, Err(ToolError::new(format!("{message}{next}"))))
     }
@@ -147,6 +160,13 @@ impl Tools {
                 Some(begun.map_err(|error| refused(error.to_string()))?)
             },
         };
+        // The first record can take a while, and nothing was changed yet.
+        if context.cancelled.is_cancelled() {
+            if let Some(change) = change {
+                record(change, Outcome::Cancelled);
+            }
+            return Err((Outcome::Cancelled, ToolError::new(CANCELLED)));
+        }
         let stopped = Arc::new(OnceLock::new());
         let guard = Guard::new(change, Arc::clone(&stopped), place);
         Ok(Running {
@@ -154,6 +174,17 @@ impl Tools {
             guard,
             stopped,
         })
+    }
+}
+
+const CANCELLED: &str = "the call was cancelled";
+
+/// Records how a change ended. It waits for the disk on a thread of its own, if there is a runtime to give one.
+pub fn record(change: Change, outcome: Outcome) {
+    if Handle::try_current().is_ok() {
+        spawn_blocking(move || change.finish(outcome));
+    } else {
+        change.finish(outcome);
     }
 }
 

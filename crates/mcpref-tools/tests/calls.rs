@@ -19,6 +19,7 @@ mod calls {
     use schemars::JsonSchema;
     use serde::{Deserialize, Serialize};
     use serde_json::{Value, json};
+    use tokio_util::sync::CancellationToken;
 
     /// Tells a tool how to behave.
     #[derive(Serialize, Deserialize, JsonSchema)]
@@ -45,13 +46,26 @@ mod calls {
     #[serde(deny_unknown_fields)]
     struct Inner {}
 
-    async fn obey(order: Order) -> Result<Text, ToolError> {
+    /// Whether the work of `count` ran.
+    static COUNTED: AtomicBool = AtomicBool::new(false);
+
+    /// Whether work that blocks was told to stop.
+    static HEARD: AtomicBool = AtomicBool::new(false);
+
+    async fn obey(order: Order, cancelled: CancellationToken) -> Result<Text, ToolError> {
         match order.how.as_str() {
             "fail" => return Err(ToolError::new("no such thing; try another")),
             "complain" => return Err(ToolError::new("é".repeat(100))),
             "panic" => drop("private words".parse::<u8>().expect("private words")),
             "wait" => std::future::pending::<()>().await,
             "block" => std::thread::sleep(Duration::from_millis(400)),
+            "count" => COUNTED.store(true, Ordering::SeqCst),
+            "listen" => {
+                while !cancelled.is_cancelled() {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                HEARD.store(true, Ordering::SeqCst);
+            },
             "soon" => std::thread::sleep(Duration::from_millis(30)),
             _ => {},
         }
@@ -74,8 +88,8 @@ mod calls {
             }
         }
 
-        async fn run(&self, order: Order, _: CallContext) -> Result<Text, ToolError> {
-            obey(order).await
+        async fn run(&self, order: Order, context: CallContext) -> Result<Text, ToolError> {
+            obey(order, context.cancelled).await
         }
     }
 
@@ -97,8 +111,8 @@ mod calls {
             (Self, Reads::sample())
         }
 
-        async fn run(&self, order: Order, _: CallContext) -> Result<Text, ToolError> {
-            obey(order).await
+        async fn run(&self, order: Order, context: CallContext) -> Result<Text, ToolError> {
+            obey(order, context.cancelled).await
         }
     }
 
@@ -461,6 +475,35 @@ mod calls {
         let ((failed, text), ()) =
             tokio::join!(call(&tools, "test_write", json!({"how": "work"})), other);
         assert!(!failed, "{text}");
+    }
+
+    #[tokio::test]
+    async fn work_that_blocks_can_hear_that_its_time_is_over() {
+        let (tools, _) = tools(Limits::default());
+        let (failed, text) = call(&tools, "test_read", json!({"how": "listen"})).await;
+        assert!(failed && text.contains("took too long"), "{text}");
+        let mut tries = 0;
+        while !HEARD.load(Ordering::SeqCst) {
+            tries += 1;
+            assert!(tries < 200, "nobody told it");
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    }
+
+    #[tokio::test]
+    async fn a_call_cancelled_before_it_starts_changes_nothing() {
+        let (tools, records) = tools(Limits::default());
+        // Many times, because the work could also be stopped just in time.
+        for number in 1..=200 {
+            let context = context();
+            context.cancelled.cancel();
+            let arguments = json!({"how": "count"});
+            let result = send(&tools, "test_write", arguments, context).await;
+            assert_eq!(result.unwrap().is_error, Some(true));
+            let outcomes = records.outcomes(number * 2).await;
+            assert!(outcomes.iter().all(|one| one == "cancelled"));
+        }
+        assert!(!COUNTED.load(Ordering::SeqCst), "the work ran");
     }
 
     #[tokio::test]

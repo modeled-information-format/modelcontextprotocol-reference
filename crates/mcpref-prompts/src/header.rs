@@ -42,11 +42,19 @@ pub fn split(file: &str) -> Result<(Header, &str), String> {
     for line in lines {
         if line.trim_end() == "---" {
             let header = read(&file[start..at])?;
-            return Ok((header, file[at + line.len()..].trim()));
+            return Ok((header, body(&file[at + line.len()..])));
         }
         at += line.len();
     }
     Err(NONE.to_owned())
+}
+
+/// The text without the empty lines around it. The first line keeps its spaces, which can mean something.
+fn body(text: &str) -> &str {
+    let lines = text.split_inclusive('\n');
+    let empty = lines.take_while(|line| line.trim().is_empty());
+    let start: usize = empty.map(str::len).sum();
+    text[start..].trim_end()
 }
 
 fn read(yaml: &str) -> Result<Header, String> {
