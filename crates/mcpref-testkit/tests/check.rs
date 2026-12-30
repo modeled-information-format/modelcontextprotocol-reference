@@ -26,6 +26,44 @@ mod check {
         rest: std::collections::BTreeMap<String, String>,
     }
 
+    /// A field of a variant has no description.
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    #[serde(deny_unknown_fields)]
+    enum Choice {
+        /// The ones with this name.
+        ByName {
+            value: String,
+            /// The first letter.
+            letter: String,
+        },
+    }
+
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    #[serde(deny_unknown_fields)]
+    struct Filtered {
+        /// Which ones.
+        filter: Choice,
+    }
+
+    struct ReadsFiltered;
+
+    impl ReadTool for ReadsFiltered {
+        const NAME: &'static str = "test_reads_filtered";
+        const DESCRIPTION: &'static str = "Reads.";
+        type Input = Filtered;
+        type Output = Text;
+
+        fn sample() -> Filtered {
+            let (value, letter) = ("ana".to_owned(), "a".to_owned());
+            let filter = Choice::ByName { value, letter };
+            Filtered { filter }
+        }
+
+        async fn run(&self, _: Filtered, _: CallContext) -> Result<Text, ToolError> {
+            Ok(Text("yes, there is one".to_owned()))
+        }
+    }
+
     struct Reads(&'static str);
     struct ReadsBadly;
     struct Fails;
@@ -217,6 +255,18 @@ mod check {
                 "test_reads: a result over the size limit is not refused",
                 "test_fails: its sample arguments fail: it never works",
             ]
+        );
+    }
+
+    #[tokio::test]
+    async fn a_field_inside_a_variant_needs_a_description_too() {
+        let mut registry = Registry::new();
+        registry.read(ReadsFiltered);
+        let faults = check(&registry).await.faults;
+        assert_eq!(faults.len(), 1, "{faults:?}");
+        assert!(
+            faults[0].contains("'value' in its type 'Choice'"),
+            "{faults:?}"
         );
     }
 

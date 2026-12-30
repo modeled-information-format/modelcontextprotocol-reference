@@ -128,3 +128,17 @@ Met when the tests in `crates/mcpref-core/tests/audit.rs` pass.
 **Summary:** The audit log follows the decision. No tool uses it yet.
 
 **Action Required:** Check again when tools that write exist.
+
+### 2026-12-29
+
+**Status:** Compliant
+
+**Findings:**
+
+| Finding | Files | Anchor | Assessment |
+|---|---|---|---|
+| A call that writes gets both records | `crates/mcpref-tools/tests/calls.rs` | `each_change_has_a_second_record_however_it_ends` | compliant |
+
+**Summary:** Tools that write exist now, and use the audit log.
+
+**Action Required:** None.

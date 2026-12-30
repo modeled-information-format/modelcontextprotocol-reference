@@ -1,8 +1,5 @@
 //! Runs the code of an event, which its author wrote. It can panic or hang, and the client still needs an answer.
 
-use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::pin::pin;
-use std::task::Poll;
 use std::time::Duration;
 
 use rmcp::ErrorData;
@@ -20,13 +17,7 @@ fn failed() -> ErrorData {
 
 /// Does the work, and gives an error if it panics.
 pub async fn caught<T>(work: impl Future<Output = T>) -> Result<T, ErrorData> {
-    let mut work = pin!(work);
-    std::future::poll_fn(|context| {
-        // Nobody uses the work again after a panic.
-        let step = AssertUnwindSafe(|| work.as_mut().poll(context));
-        catch_unwind(step).map_or_else(|_| Poll::Ready(Err(failed())), |step| step.map(Ok))
-    })
-    .await
+    mcpref_core::caught(work).await.ok_or_else(failed)
 }
 
 /// Asks whether the caller may hear of the event. An error means that nobody knows, so nothing may be sent.

@@ -4,6 +4,7 @@ mod about;
 mod cli;
 mod feature;
 pub mod features;
+mod place;
 mod problem;
 mod start;
 

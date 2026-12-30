@@ -8,8 +8,10 @@ use std::fmt::Debug;
 use std::io::Write;
 use std::panic::PanicHookInfo;
 use std::path::Path;
+use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
 use std::sync::{Mutex, OnceLock, PoisonError};
-use std::time::Duration;
+use std::thread;
+use std::time::{Duration, Instant};
 
 use jiff::Timestamp;
 use serde_json::{Map, Value};
@@ -115,6 +117,51 @@ pub fn also_to(signals: Box<dyn Signals>) -> Result<(), LogError> {
 pub fn finish() {
     if let Some(signals) = SIGNALS.get() {
         signals.finish();
+    }
+    written(LAST_LINES);
+}
+
+/// How many lines wait for a slow reader. The ones after that are lost.
+const WAITING: usize = 1000;
+
+/// How long the end of the program waits for the last lines.
+const LAST_LINES: Duration = Duration::from_secs(1);
+
+/// The way to the thread that writes the log.
+static WRITER: OnceLock<SyncSender<Message>> = OnceLock::new();
+
+enum Message {
+    Line(String),
+    /// Answers when all lines before it are written.
+    Written(SyncSender<()>),
+}
+
+/// Waits until every line so far is written, but no longer than this.
+fn written(most: Duration) {
+    let Some(writer) = WRITER.get() else {
+        return;
+    };
+    let until = Instant::now() + most;
+    let (done, wait) = mpsc::sync_channel(1);
+    let mut message = Message::Written(done);
+    while let Err(TrySendError::Full(back)) = writer.try_send(message) {
+        if Instant::now() >= until {
+            return;
+        }
+        message = back;
+        thread::sleep(Duration::from_millis(5));
+    }
+    let _ = wait.recv_timeout(until.saturating_duration_since(Instant::now()));
+}
+
+fn write_all<W: Write>(messages: &Receiver<Message>, mut lines: Lines<W>) {
+    while let Ok(message) = messages.recv() {
+        match message {
+            Message::Line(line) => lines.write(&line),
+            Message::Written(done) => {
+                let _ = done.try_send(());
+            },
+        }
     }
 }
 
@@ -239,27 +286,47 @@ fn milliseconds(time: Duration) -> u64 {
     u64::try_from(time.as_millis()).unwrap_or(u64::MAX)
 }
 
-/// Makes the receiver of the events. [`start`] uses it for the whole program.
+/// Makes a receiver of the events that writes each one before the program goes on, such as for a test.
 pub fn subscriber<W: Write + Send + 'static>(
     level: LevelFilter,
     out: W,
     clock: Clock,
 ) -> impl Subscriber + Send + Sync {
+    let lines = Mutex::new(Lines { out, torn: false });
+    let write = move |line: String| {
+        let mut lines = lines.lock().unwrap_or_else(PoisonError::into_inner);
+        lines.write(&line);
+    };
     tracing_subscriber::registry().with(JsonLines {
         level,
-        out: Mutex::new(Lines { out, torn: false }),
+        write,
         clock,
     })
 }
 
 /// Starts logging for the whole program, and logs where a panic happened, but never its message.
+///
+/// A thread of its own writes the lines, so that a reader that is slow or gone cannot hold up the server. Call
+/// [`finish`] at the end, or the last lines can be lost.
 pub fn start<W: Write + Send + 'static>(
     level: LevelFilter,
     out: W,
     clock: Clock,
 ) -> Result<(), LogError> {
-    tracing::subscriber::set_global_default(subscriber(level, out, clock))
-        .map_err(|_| LogError::AlreadyStarted)?;
+    let (writer, messages) = mpsc::sync_channel(WAITING);
+    let to = writer.clone();
+    let write = move |line| {
+        // If there is no room, the line is lost.
+        let _ = to.try_send(Message::Line(line));
+    };
+    let receiver = tracing_subscriber::registry().with(JsonLines {
+        level,
+        write,
+        clock,
+    });
+    tracing::subscriber::set_global_default(receiver).map_err(|_| LogError::AlreadyStarted)?;
+    let _ = WRITER.set(writer);
+    thread::spawn(move || write_all(&messages, Lines { out, torn: false }));
     std::panic::set_hook(Box::new(log_panic));
     Ok(())
 }
@@ -276,9 +343,9 @@ fn log_panic(info: &PanicHookInfo<'_>) {
     Event::new("panic").signal();
 }
 
-struct JsonLines<W> {
+struct JsonLines<F> {
     level: LevelFilter,
-    out: Mutex<Lines<W>>,
+    write: F,
     clock: Clock,
 }
 
@@ -298,10 +365,10 @@ impl<W: Write> Lines<W> {
     }
 }
 
-impl<S, W> Layer<S> for JsonLines<W>
+impl<S, F> Layer<S> for JsonLines<F>
 where
     S: Subscriber + for<'a> LookupSpan<'a>,
-    W: Write + Send + 'static,
+    F: Fn(String) + Send + Sync + 'static,
 {
     fn enabled(&self, metadata: &tracing::Metadata<'_>, _: Context<'_, S>) -> bool {
         metadata.target() == TARGET && *metadata.level() <= self.level
@@ -314,11 +381,7 @@ where
         let level = event.metadata().level().as_str().to_ascii_lowercase();
         line.0.insert("level".to_owned(), Value::from(level));
         event.record(&mut line);
-        let text = Value::Object(line.0).to_string();
-        self.out
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .write(&text);
+        (self.write)(Value::Object(line.0).to_string());
     }
 }
 

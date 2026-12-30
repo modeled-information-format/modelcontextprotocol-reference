@@ -127,6 +127,11 @@ pub trait PromptProvider: Send + Sync {
 
 /// Answers `completion/complete`. The values come from the providers of prompts and resources.
 pub trait CompletionProvider: Send + Sync {
+    /// Refuses a caller that asks too often. It comes first, because it can be costly to collect the values.
+    fn check(&self, _context: &CallContext) -> Result<(), ErrorData> {
+        Ok(())
+    }
+
     /// Chooses what to suggest for the text that a person has typed so far.
     fn complete(
         &self,

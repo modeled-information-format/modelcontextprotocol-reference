@@ -2,8 +2,8 @@
 
 #[cfg(test)]
 mod stdio {
-    use std::io::Write;
-    use std::process::{Command, Output, Stdio};
+    use std::io::{BufRead, BufReader, Write};
+    use std::process::{Child, Command, Output, Stdio};
     use std::time::Duration;
 
     use serde_json::{Value, json};
@@ -125,6 +125,54 @@ mod stdio {
         assert_eq!(output.status.code(), Some(2));
     }
 
+    /// Starts the program, and never reads its standard error.
+    fn unheard(arguments: &[&str]) -> Child {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_mcpref"));
+        command.args(arguments).stdin(Stdio::piped());
+        command.stdout(Stdio::piped()).stderr(Stdio::piped());
+        command.spawn().unwrap()
+    }
+
+    fn ended(child: &mut Child) -> Option<i32> {
+        let mut tries = 0;
+        loop {
+            if let Some(status) = child.try_wait().unwrap() {
+                return status.code();
+            }
+            tries += 1;
+            if tries > 600 {
+                child.kill().unwrap();
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    /// More lines than the pipe and the queue can hold.
+    #[test]
+    fn a_client_that_reads_no_log_still_gets_every_answer() {
+        const REQUESTS: u32 = 3000;
+        let mut child = unheard(&["stdio"]);
+        let mut stdin = child.stdin.take().unwrap();
+        let answers = BufReader::new(child.stdout.take().unwrap()).lines();
+        let asking = std::thread::spawn(move || {
+            for id in 0..REQUESTS {
+                writeln!(stdin, "{}", request(id, "server/discover", json!({}))).unwrap();
+            }
+        });
+        let answers = std::thread::spawn(move || answers.count());
+        assert_eq!(ended(&mut child), Some(0));
+        asking.join().unwrap();
+        assert_eq!(answers.join().unwrap(), 3000);
+    }
+
+    #[test]
+    fn a_problem_that_nobody_reads_does_not_keep_the_program() {
+        // More than a pipe holds, and less than Linux allows for one argument.
+        let long = "x".repeat(100_000);
+        let mut child = unheard(&["stdio", "--log-level", &long]);
+        assert_eq!(ended(&mut child), Some(2));
+    }
+
     #[test]
     fn a_connected_client_can_wait_before_it_speaks() {
         let mut child = Command::new(env!("CARGO_BIN_EXE_mcpref"))
@@ -157,7 +205,9 @@ mod stdio {
         assert!(kind.ends_with("#usage-invalid"), "{kind}");
         let detail = problems[0]["detail"].as_str().unwrap();
         assert!(
-            detail.starts_with("invalid value 'loud'") && !detail.contains("Usage"),
+            detail.starts_with("invalid value 'loud'")
+                && !detail.contains("Usage")
+                && !detail.contains("--help"),
             "{detail}"
         );
     }

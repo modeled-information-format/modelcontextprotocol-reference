@@ -153,3 +153,17 @@ Met when `just container` runs the server from a `scratch` image as a user that 
 **Summary:** Only the workspace and the server's identity exist.
 
 **Action Required:** Check again when the test named above exists.
+
+### 2026-12-29
+
+**Status:** Compliant
+
+**Findings:**
+
+| Finding | Files | Anchor | Assessment |
+|---|---|---|---|
+| The program runs from a `scratch` image as a user that is not root | `scripts/container.sh` | The whole file | compliant |
+
+**Summary:** The image is checked for x86-64 and ARM64.
+
+**Action Required:** None.

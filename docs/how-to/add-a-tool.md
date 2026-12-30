@@ -91,6 +91,11 @@ A result of more than 25,000 characters is refused, not shortened. Add a `cursor
    - `"example"` from `default`
    - the line that starts with `example =`
    - the line that starts with `mcpref-example =`
+   - `"example"` from the `[[test]]` sections named `subscriptions` and `telemetry`, if they are there
 4. In `crates/mcpref-server/src/features.rs`, delete `mcpref_example::register,` and the line above it.
-5. Delete this section and the sentence before it. Then run `just fmt` and `just check`.
+5. The files `subscriptions.rs` and `telemetry.rs` in `crates/mcpref-server/tests` call the samples, if you have
+   these files. Put tools of your own there, with their arguments: one that only reads in place of
+   `mcpref_list_notes`, and one that writes in place of `mcpref_save_note` and refuses a text of
+   only spaces. The second file checks that no log holds private text, so keep it.
+6. Delete this section and the sentence before it. Then run `just fmt` and `just check`.
 <!-- end: example -->

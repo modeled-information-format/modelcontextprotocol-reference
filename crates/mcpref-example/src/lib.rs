@@ -101,8 +101,8 @@ struct SaveNote(Notes);
 
 #[derive(Serialize, Deserialize, JsonSchema)]
 struct SaveInput {
-    /// The text of the note, up to 1,000 characters. A quote, a backslash, or a line break
-    /// counts as two, and any other control character as six.
+    /// The text of the note, up to 1,000 characters. A quote, a backslash, a line break, or a
+    /// tab counts as two, and any other control character as up to six.
     text: String,
 }
 

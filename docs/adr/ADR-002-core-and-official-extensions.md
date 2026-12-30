@@ -151,3 +151,17 @@ Met when a traceability page maps each rule for a server to a test, a reason it 
 **Summary:** Only the workspace and the server's identity exist.
 
 **Action Required:** Check again when the test named above exists.
+
+### 2026-12-29
+
+**Status:** Compliant
+
+**Findings:**
+
+| Finding | Files | Anchor | Assessment |
+|---|---|---|---|
+| Each rule for a server has a test, a reason, or an accepted gap | `docs/specs/reference-server/specification-rules.md`, `docs/specs/reference-server/extension-rules.md` | The whole files | compliant |
+
+**Summary:** Both pages exist, and `just check` compares them with the tests.
+
+**Action Required:** None.

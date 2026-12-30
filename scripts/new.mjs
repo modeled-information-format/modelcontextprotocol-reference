@@ -227,6 +227,8 @@ function feature(prefix, snake) {
   const kebab = snake.replaceAll('_', '-');
   const lib = prefix.replaceAll('-', '_');
   const pascal = snake.split('_').map((part) => part[0].toUpperCase() + part.slice(1)).join('');
+  // With this ending, no name is that of a type that the files use, such as Value.
+  const type = `${pascal}Extension`;
   const root = `crates/${prefix}-${kebab}`;
   const server = `crates/${prefix}-server`;
   if (existsSync(root)) throw new Stop(3, `${root} exists already`, 'choose another name');
@@ -273,9 +275,9 @@ use serde_json::Value;
 
 /// Answers the methods of the extension.
 #[derive(Debug, Clone, Copy, Default)]
-pub struct ${pascal};
+pub struct ${type};
 
-impl ExtensionProvider for ${pascal} {
+impl ExtensionProvider for ${type} {
     fn identifier(&self) -> &'static str {
         "${namespace}/${kebab}"
     }
@@ -303,18 +305,18 @@ impl ExtensionProvider for ${pascal} {
 
 #[cfg(test)]
 mod ${snake} {
-    use ${lib}_${snake}::${pascal};
+    use ${lib}_${snake}::${type};
     use ${lib}_core::{CallContext, Caller, ExtensionProvider};
     use serde_json::json;
 
     #[tokio::test]
     async fn the_text_comes_back_and_a_missing_one_is_refused() {
-        let method = ${pascal}.methods()[0];
+        let method = ${type}.methods()[0];
         let context = || CallContext::detached(1, Caller::claimed("test"));
         let params = Some(json!({"text": "hello"}));
-        let answer = ${pascal}.handle(method, params, context()).await.unwrap();
+        let answer = ${type}.handle(method, params, context()).await.unwrap();
         assert_eq!(answer["text"], "hello");
-        let error = ${pascal}.handle(method, None, context()).await.unwrap_err();
+        let error = ${type}.handle(method, None, context()).await.unwrap_err();
         assert!(error.message.contains("text"));
     }
 }
@@ -330,11 +332,11 @@ use ${lib}_core::ServerBuilder;
 use crate::{Feature, StartError};
 
 /// The extension.
-pub struct ${pascal};
+pub struct ${type};
 
-impl Feature for ${pascal} {
+impl Feature for ${type} {
     fn add(&self, _: &ArgMatches, builder: ServerBuilder) -> Result<ServerBuilder, StartError> {
-        Ok(builder.extension(Arc::new(${lib}_${snake}::${pascal})))
+        Ok(builder.extension(Arc::new(${lib}_${snake}::${type})))
     }
 }
 `);
@@ -345,7 +347,7 @@ impl Feature for ${pascal} {
   const list = `${server}/src/features.rs`;
   insert(list, /^use crate::\{Feature, Transport\};\n\n/m, `#[cfg(feature = "${kebab}")]\nmod ${snake};\n`, 'the modules');
   // At the end, because the first ones may prepare something for the others.
-  insert(list, /^pub\(crate\) const FEATURES: [^=]+= &\[\n(?: {4}[^\n]+\n)*/m, `    #[cfg(feature = "${kebab}")]\n    &${snake}::${pascal},\n`, 'the list of features');
+  insert(list, /^pub\(crate\) const FEATURES: [^=]+= &\[\n(?: {4}[^\n]+\n)*/m, `    #[cfg(feature = "${kebab}")]\n    &${snake}::${type},\n`, 'the list of features');
   return `The Cargo feature ${kebab} is off by default. Edit ${root}/src/lib.rs, then run: just check`;
 }
 
@@ -365,6 +367,7 @@ function main([kind, name, ...rest]) {
   if (!/^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/.test(snake) || snake.length > 40) {
     throw new Stop(2, `'${name}' is not a name that can be used`, 'use at most 40 lower-case letters, digits, and single underscores, and start with a letter');
   }
+  if (['main', 'std'].includes(snake)) throw new Stop(2, `'${name}' has a meaning for Cargo or Rust`, 'choose another name');
   if (KEYWORDS.has(snake)) throw new Stop(2, `'${name}' is a word of the Rust language`, 'choose another name');
   read('Cargo.toml');
   const server = readdirSync('crates').find((folder) => folder.endsWith('-server') && existsSync(`crates/${folder}/src/about.rs`));

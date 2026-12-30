@@ -18,9 +18,8 @@ clients do not support that revision yet, and they cannot use a server built fro
 
 ## Status
 
-This is early work. **You can generate a server with tools, resources, and prompts over standard input and output, or over HTTP.
-The rest of the protocol is not there yet.** The
-[tasks](docs/specs/reference-server/tasks.md) show what is planned and what is done.
+**Every planned part of the template is built, and there is no release yet.** The parts are in the table. The
+[tasks](docs/specs/reference-server/tasks.md) show how they were made.
 
 | Part | State |
 |---|---|

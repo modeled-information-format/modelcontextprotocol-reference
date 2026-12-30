@@ -1,5 +1,6 @@
 //! What an author calls.
 
+use http::Uri;
 use mcpref_core::{AskError, CallContext};
 use rmcp::model::{ElicitRequestParams, ElicitResult, ElicitationAction, ElicitationSchema};
 use schemars::JsonSchema;
@@ -59,7 +60,7 @@ pub fn form<T: JsonSchema + DeserializeOwned>(
 /// Asks the user to open a page, for example to sign in to another system or to pay.
 ///
 /// [`Reply::Accepted`] says that the user agreed to open it, not that they finished there: check that
-/// yourself. The address has to start with `https://`, and must not hold a secret or let anyone in who
+/// yourself. The address has to start with `https://` and be encoded, and must not hold a secret or let anyone in who
 /// has only the address.
 ///
 /// # Errors
@@ -72,9 +73,9 @@ pub fn page(
     url: impl Into<String>,
 ) -> Result<Reply<()>, AskError> {
     let url = url.into();
-    let host = url.strip_prefix("https://").unwrap_or_default();
-    if host.is_empty() || host.starts_with('/') || url.contains(char::is_whitespace) {
-        return Err(unusable(key, "the address of a page starts with https://"));
+    if let Some(reason) = fault(&url) {
+        let key = key.to_owned();
+        return Err(AskError::Page { key, reason });
     }
     let question = ElicitRequestParams::UrlElicitationParams {
         meta: None,
@@ -88,6 +89,19 @@ pub fn page(
         ElicitationAction::Decline => Reply::Declined,
         _ => Reply::Cancelled,
     })
+}
+
+/// What is wrong with the address of a page.
+fn fault(url: &str) -> Option<&'static str> {
+    if !url.starts_with("https://") {
+        return Some("its address has to start with https://");
+    }
+    let address: Result<Uri, _> = url.parse();
+    let Ok(address) = address else {
+        return Some("its address is not valid; encode spaces and special characters");
+    };
+    let has_host = address.host().is_some_and(|host| !host.is_empty());
+    (!has_host).then_some("its address names no host")
 }
 
 fn unusable(key: &str, reason: &(impl ToString + ?Sized)) -> AskError {

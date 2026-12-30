@@ -1,8 +1,8 @@
 //! Walks through a folder without following links.
 
 use std::ffi::OsStr;
-use std::fs::{self, DirEntry, FileType};
-use std::io::{self, ErrorKind};
+use std::fs::{self, DirEntry, FileType, Metadata};
+use std::io::{self, ErrorKind, Read};
 use std::path::Path;
 
 /// A file that was read.
@@ -62,6 +62,8 @@ pub struct Reading {
 /// content of that kind.
 pub fn read(content: &Path, kind: &str) -> Reading {
     let mut reading = Reading::default();
+    // From here on, a path that leads elsewhere has a link in it.
+    let content = fs::canonicalize(content).unwrap_or_else(|_| content.to_owned());
     let top = content.join(kind);
     match fs::symlink_metadata(&top) {
         Err(error) if error.kind() == ErrorKind::NotFound => {},
@@ -124,7 +126,7 @@ impl Reading {
         if kind.is_dir() {
             self.folder(&entry.path(), path);
         } else if kind.is_file() {
-            let bytes = fs::read(entry.path()).map_err(|error| unreadable(&error))?;
+            let bytes = bytes(&entry.path())?;
             let path = path.to_owned();
             self.files.push(File { path, bytes });
         } else {
@@ -132,6 +134,34 @@ impl Reading {
         }
         Ok(())
     }
+}
+
+/// Reads a file, and refuses it if a link took the place of the file, or of a folder above it, since its entry
+/// was looked at. The path has no link in it otherwise.
+fn bytes(path: &Path) -> Result<Vec<u8>, String> {
+    let failed = |error| unreadable(&error);
+    let mut file = fs::File::open(path).map_err(failed)?;
+    let opened = file.metadata().map_err(failed)?;
+    let there = fs::symlink_metadata(path).map_err(failed)?;
+    let is_direct = fs::canonicalize(path).map_err(failed)? == path;
+    if !is_direct || !opened.is_file() || !is_same(&opened, &there) {
+        return Err("it was replaced while the server read it".to_owned());
+    }
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes).map_err(failed)?;
+    Ok(bytes)
+}
+
+#[cfg(unix)]
+fn is_same(one: &Metadata, other: &Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    (one.dev(), one.ino()) == (other.dev(), other.ino())
+}
+
+/// Other systems give no number for a file.
+#[cfg(not(unix))]
+fn is_same(_: &Metadata, other: &Metadata) -> bool {
+    other.is_file()
 }
 
 /// A hidden file is refused, because it is seldom meant to be shared: `.env` and `.git` are two.
@@ -164,4 +194,32 @@ fn not_a_folder(kind: FileType) -> &'static str {
 
 fn unreadable(error: &io::Error) -> String {
     format!("it cannot be read: {error}")
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use std::os::unix::fs::symlink;
+    use std::path::PathBuf;
+
+    use super::*;
+
+    /// The walk refuses links before it gets here. This is for one that takes the place of a file after that.
+    #[test]
+    fn a_link_that_replaced_a_file_or_its_folder_is_refused() {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let root = fs::canonicalize(root).unwrap();
+        let name = format!("mcpref-replaced-{}", std::process::id());
+        let folder = fs::canonicalize(std::env::temp_dir()).unwrap().join(name);
+        fs::create_dir_all(&folder).unwrap();
+        symlink(root.join("Cargo.toml"), folder.join("file")).unwrap();
+        symlink(&root, folder.join("folder")).unwrap();
+        fs::write(folder.join("real"), "text").unwrap();
+        let file = bytes(&folder.join("file"));
+        let below = bytes(&folder.join("folder/Cargo.toml"));
+        let real = bytes(&folder.join("real"));
+        fs::remove_dir_all(&folder).unwrap();
+        assert!(file.unwrap_err().contains("replaced"));
+        assert!(below.unwrap_err().contains("replaced"));
+        assert_eq!(real.unwrap(), b"text");
+    }
 }

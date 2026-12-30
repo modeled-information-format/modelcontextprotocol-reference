@@ -18,7 +18,7 @@ use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
 use crate::registry::{Entry, shown};
-use crate::run::{Guard, Limits, measure, shorten, start, what_next};
+use crate::run::{Guard, Limits, measure, record, shorten, start, what_next};
 use crate::{Output, ToolError};
 
 /// The result of work, and why it cannot be shown if that is so.
@@ -90,7 +90,7 @@ struct Records {
 impl Drop for Records {
     fn drop(&mut self) {
         if let Some(change) = self.change.take().filter(|_| !self.is_started) {
-            change.finish(Outcome::Refused);
+            record(change, Outcome::Refused);
         }
     }
 }

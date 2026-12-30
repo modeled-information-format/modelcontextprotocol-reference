@@ -1,5 +1,6 @@
 //! Takes connections, and lets the last ones finish.
 
+use std::io;
 use std::time::Duration;
 
 use axum::Router;
@@ -19,8 +20,8 @@ use crate::{HttpError, Origin, Settings};
 const LONGEST_HEADERS: Duration = Duration::from_secs(30);
 
 /// How long requests may still run once the server is told to stop. Kubernetes ends the program after 30
-/// seconds.
-const LAST_REQUESTS: Duration = Duration::from_secs(25);
+/// seconds, and the last traces and lines of the log need some of them.
+const LAST_REQUESTS: Duration = Duration::from_secs(20);
 
 /// How long to wait when the system has no room for another connection.
 const BREATH: Duration = Duration::from_secs(1);
@@ -53,7 +54,7 @@ impl Http {
     }
 
     /// Serves until `stop` is cancelled. Then it takes no more connections, ends the subscriptions, and
-    /// gives the other requests 25 seconds to finish.
+    /// gives the other requests 20 seconds to finish.
     pub async fn serve(self, server: Server, stop: CancellationToken) {
         Event::new("http_listening").port(self.port()).info();
         let ended = CancellationToken::new();
@@ -80,9 +81,19 @@ async fn accept(listener: &TcpListener) -> TcpStream {
     loop {
         match listener.accept().await {
             Ok((connection, _)) => return connection,
+            Err(error) if is_of_one_client(&error) => {},
             Err(_) => tokio::time::sleep(BREATH).await,
         }
     }
+}
+
+/// Whether a client left before it was taken, which says nothing about the next one.
+fn is_of_one_client(error: &io::Error) -> bool {
+    use io::ErrorKind::{ConnectionAborted, ConnectionRefused, ConnectionReset};
+    matches!(
+        error.kind(),
+        ConnectionAborted | ConnectionRefused | ConnectionReset
+    )
 }
 
 fn answer(connection: TcpStream, routes: Router, open: &GracefulShutdown) {

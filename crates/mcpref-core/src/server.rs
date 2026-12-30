@@ -28,6 +28,7 @@ use rmcp::service::{RequestContext, RoleServer, SubscriptionContext};
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
+use crate::caught;
 use crate::log::{Event, Outcome};
 use crate::{
     Background, BuildError, CallContext, Caller, Changes, CompletionProvider, ExtensionProvider,
@@ -275,6 +276,10 @@ impl ServerBuilder {
 }
 
 /// Each listed resource has one owner, which is the provider that lists it.
+fn owners(providers: &[Arc<dyn ResourceProvider>], uri: &str) -> usize {
+    providers.iter().filter(|one| one.owns(uri)).count()
+}
+
 fn check_owners(providers: &[Arc<dyn ResourceProvider>]) -> Result<(), BuildError> {
     let mut seen = BTreeSet::new();
     for provider in providers {
@@ -286,8 +291,7 @@ fn check_owners(providers: &[Arc<dyn ResourceProvider>]) -> Result<(), BuildErro
             if !provider.owns(&uri) {
                 return Err(BuildError::ResourceNotOwned { uri });
             }
-            let owners = providers.iter().filter(|other| other.owns(&uri)).count();
-            if owners > 1 || !seen.insert(uri.clone()) {
+            if owners(providers, &uri) > 1 || !seen.insert(uri.clone()) {
                 return Err(BuildError::ResourceTwice { uri });
             }
         }
@@ -303,9 +307,16 @@ fn check_pages(
     for tool in tools.map(ToolProvider::tools).into_iter().flatten() {
         let page = tool.meta.as_ref().and_then(|meta| meta.get("ui"));
         let page = page.and_then(|ui| ui["resourceUri"].as_str());
-        if let Some(uri) = page.filter(|uri| !resources.iter().any(|one| one.owns(uri))) {
-            let (tool, uri) = (tool.name.to_string(), uri.to_owned());
-            return Err(BuildError::PageNotOwned { tool, uri });
+        let Some(uri) = page.map(str::to_owned) else {
+            continue;
+        };
+        match owners(resources, &uri) {
+            0 => {
+                let tool = tool.name.to_string();
+                return Err(BuildError::PageNotOwned { tool, uri });
+            },
+            1 => {},
+            _ => return Err(BuildError::ResourceTwice { uri }),
         }
     }
     Ok(())
@@ -336,8 +347,10 @@ fn check_skills(
         .flat_map(|one| one.skills())
         .map(|one| one.uri)
     {
-        if !resources.iter().any(|one| one.owns(&uri)) {
-            return Err(BuildError::SkillNotOwned { uri });
+        match owners(resources, &uri) {
+            0 => return Err(BuildError::SkillNotOwned { uri }),
+            1 => {},
+            _ => return Err(BuildError::ResourceTwice { uri }),
         }
         if !seen.insert(uri.clone()) {
             return Err(BuildError::SkillTwice { uri });
@@ -348,7 +361,6 @@ fn check_skills(
 
 type Methods = BTreeMap<&'static str, Arc<dyn ExtensionProvider>>;
 
-/// Gives each of an extension's methods to it, unless the method already has an owner.
 /// Whether the identifier of an extension has the form that the specification gives the keys of `_meta`, with a
 /// prefix: labels with dots between them, a slash, and a name.
 fn is_identifier(text: &str) -> bool {
@@ -367,6 +379,7 @@ fn is_identifier(text: &str) -> bool {
     parts.is_some_and(|(prefix, name)| prefix.split('.').all(is_label) && is_name(name))
 }
 
+/// Gives each of an extension's methods to it, unless the method already has an owner.
 fn claim(methods: &mut Methods, provider: &Arc<dyn ExtensionProvider>) -> Result<(), BuildError> {
     for method in provider.methods().iter().copied() {
         let taken = TAKEN
@@ -465,13 +478,14 @@ impl Server {
         let trace = request.meta.get_traceparent();
         let trace = trace.and_then(TraceParent::parse);
         let context = CallContext::new(number, request, self.2.caller, self.1.clone());
-        let progress = context.progress.clone();
-        let result = work(context).await;
+        let (progress, notices) = (context.progress.clone(), context.notices.clone());
+        let result = caught(async { work(context).await }).await;
+        notices.end();
         progress.end().await;
-        let outcome = if result.is_ok() {
-            Outcome::Ok
-        } else {
-            Outcome::Error
+        let outcome = match &result {
+            Some(Ok(_)) => Outcome::Ok,
+            Some(Err(_)) => Outcome::Error,
+            None => Outcome::Panicked,
         };
         Event::new("request_finished")
             .request(number)
@@ -480,7 +494,10 @@ impl Server {
             .took(started.elapsed())
             .trace(trace)
             .info();
-        result
+        result.unwrap_or_else(|| {
+            let message = "the server failed; its log says where";
+            Err(ErrorData::internal_error(message, None))
+        })
     }
 
     /// Refuses a method that no provider covers.
@@ -775,6 +792,7 @@ impl ServerHandler for Server {
             return self.missing::<CompleteRequestMethod, _>(context).await;
         };
         self.answer(CompleteRequestMethod::VALUE, context, |call| async move {
+            provider.check(&call)?;
             let values = self.0.values(&request).ok_or_else(|| {
                 ErrorData::invalid_params("no such prompt, template, or argument", None)
             })?;

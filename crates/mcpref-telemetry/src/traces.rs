@@ -22,7 +22,7 @@ use opentelemetry_sdk::Resource;
 use opentelemetry_sdk::trace::{Sampler, SdkTracer, SdkTracerProvider};
 
 /// How long the last spans may take when the program ends. Kubernetes waits 30 seconds, and the last requests
-/// and calls can take 26 of them.
+/// and calls can take 21 of them.
 const LAST_SPANS: Duration = Duration::from_secs(3);
 
 /// Where the exporter finds headers, which can hold a credential.

@@ -17,6 +17,7 @@ use rmcp::model::{
 use tokio::runtime::Handle;
 use tokio::sync::{Semaphore, oneshot};
 use tokio::task::{JoinHandle, spawn_blocking};
+use tokio_util::sync::CancellationToken;
 
 use crate::input::names;
 use crate::later::failure;
@@ -60,6 +61,10 @@ pub struct Tools {
     entries: BTreeMap<&'static str, Entry>,
     limits: Limits,
     places: Arc<Semaphore>,
+    /// Calls that wait for their first record. They have no place above, so that tools that read go on.
+    waiting: Arc<Semaphore>,
+    /// Held while a first record is written. If the disk hangs, one thread waits for it, and not one for each call.
+    recorder: Arc<Semaphore>,
     audit: Option<AuditLog>,
 }
 
@@ -68,12 +73,13 @@ impl Tools {
         let on = entries
             .into_iter()
             .filter(|entry| audit.is_some() || !entry.writes);
+        let calls = limits.calls.clamp(1, usize::from(Limits::MOST_CALLS));
         Self {
             entries: on.map(|entry| (entry.name, entry)).collect(),
             limits,
-            places: Arc::new(Semaphore::new(
-                limits.calls.clamp(1, usize::from(Limits::MOST_CALLS)),
-            )),
+            places: Arc::new(Semaphore::new(calls)),
+            waiting: Arc::new(Semaphore::new(calls)),
+            recorder: Arc::new(Semaphore::new(1)),
             audit,
         }
     }
@@ -82,12 +88,17 @@ impl Tools {
         &self,
         entry: &Entry,
         arguments: JsonObject,
-        context: CallContext,
+        mut context: CallContext,
     ) -> (Outcome, Result<Reply, ToolError>) {
         let kept = context.clone();
         let (cancelled, input) = (&kept.cancelled, &kept.input);
-        let mut task = match self.admit(entry, arguments, &context) {
-            Ok(running) => running.start(context),
+        // The work sees a token of its own, which is also cancelled when its time is over.
+        let own = cancelled.child_token();
+        let mut task = match self.admit(entry, arguments, &context).await {
+            Ok(running) => {
+                context.cancelled = own.clone();
+                running.start(context)
+            },
             Err((outcome, error)) => return (outcome, Err(shorten(self.limits, error))),
         };
         // In this order, so that work which has ended is never reported as stopped.
@@ -99,8 +110,15 @@ impl Tools {
                     let outcome = result.as_ref().map_or(Outcome::Error, |_| Outcome::Ok);
                     return (outcome, result.map(|result| Reply::Give(result.into())));
                 },
-                Ok(Ok((Ended::Later(later), record))) => {
-                    let change = record.and_then(|mut record| record.change.take());
+                Ok(Ok((Ended::Later(later), guard))) => {
+                    let change = guard.and_then(|mut guard| guard.change.take());
+                    if cancelled.is_cancelled() {
+                        // Nobody would learn the ID of the task.
+                        if let Some(change) = change {
+                            record(change, Outcome::Cancelled);
+                        }
+                        return (Outcome::Cancelled, Err(ToolError::new(CANCELLED)));
+                    }
                     return hand_over(later.into_job(entry, self.limits, change, kept.clone()), &kept).await;
                 },
                 Ok(Err(error)) if error.is_waiting() => return (outcome(&error, input), Err(error)),
@@ -109,26 +127,27 @@ impl Tools {
                 Ok(Err(error)) => return (Outcome::Error, Err(shorten(self.limits, error))),
                 Err(_) => (Outcome::Panicked, FAULT),
             },
-            () = cancelled.cancelled() => (Outcome::Cancelled, "the call was cancelled"),
+            () = cancelled.cancelled() => (Outcome::Cancelled, CANCELLED),
             () = tokio::time::sleep(entry.time_limit) => (Outcome::TimedOut, "the tool took too long"),
         };
         task.stop(outcome);
+        own.cancel();
         let next = what_next(entry, outcome);
         (outcome, Err(ToolError::new(format!("{message}{next}"))))
     }
 
     /// Everything that has to be true before the work starts.
-    fn admit(
+    async fn admit(
         &self,
         entry: &Entry,
         arguments: JsonObject,
         context: &CallContext,
     ) -> Result<Running, (Outcome, ToolError)> {
         let refused = |message: String| (Outcome::Refused, ToolError::new(message));
-        let place = Arc::clone(&self.places).try_acquire_owned();
-        let place: Box<dyn Send> = Box::new(
-            place.map_err(|_| refused("the server is busy; try again in a moment".to_owned()))?,
-        );
+        let busy = || refused("the server is busy; try again in a moment".to_owned());
+        if self.places.available_permits() == 0 {
+            return Err(busy());
+        }
         // The tool's author wrote a part of this too. A panic here would skip the event for the call.
         let ready = catch_unwind(AssertUnwindSafe(|| (entry.start)(arguments)))
             .map_err(|_| (Outcome::Panicked, ToolError::new(FAULT)))?
@@ -136,19 +155,103 @@ impl Tools {
         let change = match (&self.audit, &ready.target) {
             (_, None) => None,
             (None, Some(_)) => return Err(refused("this tool is off".to_owned())),
-            (Some(audit), Some(target)) => Some(
-                audit
-                    .begin(context.number, &context.caller, entry.name, target)
-                    .map_err(|error| refused(error.to_string()))?,
-            ),
+            (Some(audit), Some(target)) => {
+                let waiting = Arc::clone(&self.waiting).try_acquire_owned();
+                let _waiting = waiting.map_err(|_| busy())?;
+                let begun = self.begin(audit, target, entry, context);
+                let begun = tokio::select! {
+                    biased;
+                    begun = begun => begun,
+                    () = context.cancelled.cancelled() => {
+                        return Err((Outcome::Cancelled, ToolError::new(CANCELLED)));
+                    },
+                    // The same limit as for the work, whose time starts only after this.
+                    () = tokio::time::sleep(entry.time_limit) => {
+                        let why = "the audit log took too long, so nothing was changed";
+                        return Err((Outcome::TimedOut, ToolError::new(why)));
+                    },
+                };
+                Some(begun.map_err(refused)?)
+            },
         };
+        // The first record can take a while, and nothing was changed yet.
+        if context.cancelled.is_cancelled() {
+            return Err((Outcome::Cancelled, ToolError::new(CANCELLED)));
+        }
+        let place = Arc::clone(&self.places).try_acquire_owned();
+        let place: Box<dyn Send> = Box::new(place.map_err(|_| busy())?);
         let stopped = Arc::new(OnceLock::new());
-        let guard = Guard::new(change, Arc::clone(&stopped), place);
+        let guard = Guard::new(change.and_then(Begun::start), Arc::clone(&stopped), place);
         Ok(Running {
             work: ready.work,
             guard,
             stopped,
         })
+    }
+}
+
+impl Tools {
+    /// Writes the first record on a thread of its own, because a slow disk must not hold up the other requests.
+    async fn begin(
+        &self,
+        audit: &AuditLog,
+        target: &str,
+        entry: &Entry,
+        context: &CallContext,
+    ) -> Result<Begun, String> {
+        let stops = |_| "the server stops, so nothing was changed".to_owned();
+        let turn = Arc::clone(&self.recorder).acquire_owned().await;
+        let turn = turn.map_err(|error| stops(error.to_string()))?;
+        let (audit, target) = (audit.clone(), target.to_owned());
+        let cancelled = context.cancelled.clone();
+        let (number, caller, name) = (context.number, context.caller.clone(), entry.name);
+        let (give, take) = oneshot::channel();
+        spawn_blocking(move || {
+            let begun = audit.begin(number, &caller, name, &target);
+            drop(turn);
+            let begun = begun.map(|change| Begun {
+                change: Some(change),
+                cancelled,
+            });
+            // If nobody waits any more, this drops the change.
+            let _ = give.send(begun);
+        });
+        let begun = take.await.map_err(|error| stops(error.to_string()))?;
+        begun.map_err(|error| error.to_string())
+    }
+}
+
+/// A change with its first record, whose work has not started. Dropping it records that nothing was changed.
+struct Begun {
+    change: Option<Change>,
+    cancelled: CancellationToken,
+}
+
+impl Begun {
+    /// From here on, the work may change something.
+    fn start(mut self) -> Option<Change> {
+        self.change.take()
+    }
+}
+
+impl Drop for Begun {
+    fn drop(&mut self) {
+        let Some(change) = self.change.take() else {
+            return;
+        };
+        let gave_up = self.cancelled.is_cancelled().then_some(Outcome::Cancelled);
+        record(change, gave_up.unwrap_or(Outcome::Refused));
+    }
+}
+
+const CANCELLED: &str = "the call was cancelled";
+
+/// Records how a change ended. It waits for the disk on a thread of its own, if there is a runtime to give one.
+pub fn record(mut change: Change, outcome: Outcome) {
+    // A runtime that stops drops the work below without running it.
+    change.if_dropped(outcome);
+    if Handle::try_current().is_ok() {
+        spawn_blocking(move || drop(change));
     }
 }
 

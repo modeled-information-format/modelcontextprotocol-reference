@@ -73,6 +73,14 @@ Hello {{who}}, {{ how }}{{who}}!
     }
 
     #[tokio::test]
+    async fn the_first_line_keeps_its_spaces() {
+        let file = "---\n---\n\n  \n    let x = 1;\n    let y = 2;\n\n";
+        let (prompts, _) = load("code.md", file);
+        let text = get(&prompts, "code", json!({})).await;
+        assert_eq!(text, "    let x = 1;\n    let y = 2;");
+    }
+
+    #[tokio::test]
     async fn a_value_is_never_read_as_a_template() {
         let (prompts, _) = load("greet.md", GREET);
         let text = get(

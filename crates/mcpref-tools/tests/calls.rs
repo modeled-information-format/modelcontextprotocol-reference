@@ -4,7 +4,7 @@
 mod calls {
     use std::io;
     use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::{Arc, Mutex};
+    use std::sync::{Arc, Mutex, mpsc};
     use std::task::Poll;
     use std::time::Duration;
 
@@ -19,6 +19,7 @@ mod calls {
     use schemars::JsonSchema;
     use serde::{Deserialize, Serialize};
     use serde_json::{Value, json};
+    use tokio_util::sync::CancellationToken;
 
     /// Tells a tool how to behave.
     #[derive(Serialize, Deserialize, JsonSchema)]
@@ -45,13 +46,26 @@ mod calls {
     #[serde(deny_unknown_fields)]
     struct Inner {}
 
-    async fn obey(order: Order) -> Result<Text, ToolError> {
+    /// Whether the work of `count` ran.
+    static COUNTED: AtomicBool = AtomicBool::new(false);
+
+    /// Whether work that blocks was told to stop.
+    static HEARD: AtomicBool = AtomicBool::new(false);
+
+    async fn obey(order: Order, cancelled: CancellationToken) -> Result<Text, ToolError> {
         match order.how.as_str() {
             "fail" => return Err(ToolError::new("no such thing; try another")),
             "complain" => return Err(ToolError::new("é".repeat(100))),
             "panic" => drop("private words".parse::<u8>().expect("private words")),
             "wait" => std::future::pending::<()>().await,
             "block" => std::thread::sleep(Duration::from_millis(400)),
+            "count" => COUNTED.store(true, Ordering::SeqCst),
+            "listen" => {
+                while !cancelled.is_cancelled() {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+                HEARD.store(true, Ordering::SeqCst);
+            },
             "soon" => std::thread::sleep(Duration::from_millis(30)),
             _ => {},
         }
@@ -74,8 +88,8 @@ mod calls {
             }
         }
 
-        async fn run(&self, order: Order, _: CallContext) -> Result<Text, ToolError> {
-            obey(order).await
+        async fn run(&self, order: Order, context: CallContext) -> Result<Text, ToolError> {
+            obey(order, context.cancelled).await
         }
     }
 
@@ -97,8 +111,8 @@ mod calls {
             (Self, Reads::sample())
         }
 
-        async fn run(&self, order: Order, _: CallContext) -> Result<Text, ToolError> {
-            obey(order).await
+        async fn run(&self, order: Order, context: CallContext) -> Result<Text, ToolError> {
+            obey(order, context.cancelled).await
         }
     }
 
@@ -435,7 +449,86 @@ mod calls {
         assert!(!call(&tools, "test_read", json!({"how": "work"})).await.0);
         records.broken.store(false, Ordering::SeqCst);
         assert!(!call(&tools, "test_write", json!({"how": "work"})).await.0);
-        assert_eq!(records.outcomes(2).await, ["ok"]);
+        assert_eq!(records.outcomes(3).await, ["refused", "ok"]);
+    }
+
+    /// A disk that takes its time, until something else in the program could run.
+    struct Slow(mpsc::Receiver<()>);
+
+    impl Sink for Slow {
+        fn append(&mut self, _: &[u8]) -> io::Result<()> {
+            let waited = self.0.recv_timeout(Duration::from_secs(5));
+            waited.map_err(|_| io::Error::other("nothing else could run"))
+        }
+    }
+
+    #[tokio::test]
+    async fn a_slow_audit_disk_does_not_hold_up_other_requests() {
+        let (go, wait) = mpsc::channel();
+        let audit = AuditLog::new(Slow(wait), Timestamp::now);
+        let tools = registry().offer(Limits::default(), Some(audit)).unwrap();
+        let other = async {
+            // One for each record.
+            go.send(()).unwrap();
+            go.send(()).unwrap();
+        };
+        let ((failed, text), ()) =
+            tokio::join!(call(&tools, "test_write", json!({"how": "work"})), other);
+        assert!(!failed, "{text}");
+    }
+
+    #[tokio::test]
+    async fn an_audit_disk_that_hangs_stops_no_tool_that_reads() {
+        let (go, wait) = mpsc::channel();
+        let audit = AuditLog::new(Slow(wait), Timestamp::now);
+        let limits = Limits {
+            calls: 2,
+            ..Limits::default()
+        };
+        let tools = registry().offer(limits, Some(audit)).unwrap();
+        let started = std::time::Instant::now();
+        let write = || call(&tools, "test_write", json!({"how": "work"}));
+        for _ in 0..3 {
+            // As many as may run at once, and the read comes while they wait.
+            let read = call(&tools, "test_read", json!({"how": "work"}));
+            let (one, two, (failed, text)) = tokio::join!(write(), write(), read);
+            assert!(!failed, "{text}");
+            let told =
+                |(failed, text): &(bool, String)| *failed && text.contains("nothing was changed");
+            assert!(told(&one) && told(&two), "{one:?} {two:?}");
+        }
+        // The disk gives up only after five seconds.
+        assert!(started.elapsed() < Duration::from_secs(4));
+        drop(go);
+    }
+
+    #[tokio::test]
+    async fn work_that_blocks_can_hear_that_its_time_is_over() {
+        let (tools, _) = tools(Limits::default());
+        let (failed, text) = call(&tools, "test_read", json!({"how": "listen"})).await;
+        assert!(failed && text.contains("took too long"), "{text}");
+        let mut tries = 0;
+        while !HEARD.load(Ordering::SeqCst) {
+            tries += 1;
+            assert!(tries < 200, "nobody told it");
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    }
+
+    #[tokio::test]
+    async fn a_call_cancelled_before_it_starts_changes_nothing() {
+        let (tools, records) = tools(Limits::default());
+        // Many times, because the work could also be stopped just in time.
+        for number in 1..=20 {
+            let context = context();
+            context.cancelled.cancel();
+            let arguments = json!({"how": "count"});
+            let result = send(&tools, "test_write", arguments, context).await;
+            assert_eq!(result.unwrap().is_error, Some(true));
+            let outcomes = records.outcomes(number * 2).await;
+            assert!(outcomes.iter().all(|one| one == "cancelled"));
+        }
+        assert!(!COUNTED.load(Ordering::SeqCst), "the work ran");
     }
 
     #[tokio::test]

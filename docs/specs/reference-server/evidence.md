@@ -40,7 +40,7 @@ if a requirement has no row, or if a test or file does not exist.
 | 3.10 | `tools: a_long_result_is_refused_for_a_tool_that_reads`, `input: the_user_is_asked_in_rounds_and_the_result_is_whole`, `resources: a_text_and_a_picture_come_back_whole` |
 | 3.11 | `tools: the_pages_of_a_text_join_to_the_whole`, `tools: the_pages_of_a_list_join_to_the_whole`, `tools: a_change_between_two_pages_is_an_error` |
 | 4.1 | `scripts/features.mjs`, `server: a_client_is_served_until_it_leaves`, `server: a_client_is_served_until_the_system_stops_the_program` |
-| 4.2 | `server: a_client_is_served_until_it_leaves` |
+| 4.2 | `server: a_client_is_served_until_it_leaves`, `server: no_log_goes_between_the_messages_to_the_client`, `server: standard_error_may_not_be_the_place_of_the_messages`, `server: a_terminal_is_no_excuse_to_name_standard_output` |
 | 4.3 | `server: only_this_computer_is_served_unless_an_option_says_otherwise` |
 | 4.4 | `http: only_allowed_hosts_and_origins_are_answered`, `http: health_checks_skip_the_host_and_not_the_origin`, `http: any_web_page_can_read_a_document` |
 | 4.5 | `http: a_server_that_others_can_reach_needs_a_decision`, `server: a_start_that_is_not_safe_or_not_possible_says_what_to_do` |

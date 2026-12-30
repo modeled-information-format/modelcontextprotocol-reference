@@ -15,7 +15,7 @@ mod server {
     use rmcp::ErrorData;
     use rmcp::model::{
         CallToolRequestParams, CallToolResponse, CallToolResult, CompletionInfo, ContentBlock,
-        ElicitRequestParams, ElicitResult, GetPromptRequestParams, GetPromptResponse,
+        ElicitRequestParams, ElicitResult, ErrorCode, GetPromptRequestParams, GetPromptResponse,
         GetPromptResult, InputRequiredResult, JsonObject, Prompt, PromptArgument,
         ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult, Resource,
         ResourceContents, ResourceTemplate, Skill, SkillFrontmatter, SkillResources,
@@ -157,6 +157,12 @@ mod server {
     struct Echo;
 
     impl CompletionProvider for Echo {
+        fn check(&self, context: &CallContext) -> Result<(), ErrorData> {
+            let is_busy = context.caller.name() == "busy";
+            let refused = ErrorData::new(ErrorCode(-32000), "too many", None);
+            (!is_busy).then_some(()).ok_or(refused)
+        }
+
         fn complete(
             &self,
             typed: &str,
@@ -630,6 +636,11 @@ mod server {
             .resources(Arc::new(Shelf("skill://", &[])));
         let twice = twice.build().err();
         assert_eq!(twice, Some(BuildError::SkillTwice { uri: uri() }));
+        let shared = skills()
+            .resources(Arc::new(Shelf("skill://", &[])))
+            .resources(Arc::new(Shelf("skill://a", &[])));
+        let shared = shared.build().err();
+        assert_eq!(shared, Some(BuildError::ResourceTwice { uri: uri() }));
     }
 
     #[test]
@@ -713,6 +724,17 @@ mod server {
             let code = answer["error"]["code"].as_i64();
             assert_eq!(code, want.is_null().then_some(-32602));
         }
+
+        // Refused before anyone looks for the prompt, which can be costly.
+        let mut busy = request(
+            "completion/complete",
+            json!({
+                "ref": prompt("other"), "argument": {"name": "who", "value": ""},
+            }),
+        );
+        busy["params"]["_meta"]["io.modelcontextprotocol/clientInfo"]["name"] = "busy".into();
+        client.send(busy).await;
+        assert_eq!(client.next().await["error"]["code"], -32000);
 
         let twice = builder()
             .completion(Arc::new(Echo))

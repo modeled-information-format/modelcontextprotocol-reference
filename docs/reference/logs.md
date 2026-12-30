@@ -14,6 +14,9 @@ libraries are left out, because some hold whole requests.
 The file can hold empty lines: one after a write that failed, and one for each start if the program may
 write to the file but not read it. Leave them out when you read the file.
 
+If the reader is slow, such as a client that does not read standard error, up to 1,000 lines wait for it. The
+ones after that are lost, and the server goes on.
+
 | Field | Meaning |
 |---|---|
 | `at` | The time, in UTC |
@@ -31,7 +34,7 @@ write to the file but not read it. Leave them out when you read the file.
 
 | Event | When |
 |---|---|
-| `server_started`, `server_stopped` | The program starts to serve, and stops. If a problem stopped it, even before it served, the level and the `outcome` are `error`. The [problem](errors.md) itself is on standard error |
+| `server_started`, `server_stopped` | The program has read its options and starts its transport, and stops. A server on the network takes connections only from `http_listening` on. If a problem stopped it, even before it served, the level and the `outcome` are `error`. The [problem](errors.md) itself is on standard error |
 | `http_listening` | The server takes connections on `port` |
 | `http_refused` | A request over HTTP got an error `status`, such as 403 for a `Host` or `Origin` that is not allowed, or 404 for a method or path that does not exist. If it reached the server, it also has a `request_finished` |
 | `content_skipped` | The server started without some of the content. `count` says how many problems it passed over |
@@ -39,7 +42,7 @@ write to the file but not read it. Leave them out when you read the file.
 | `request_refused` | An older client sent `initialize` or `ping`, which this version of the protocol does not have |
 | `tool_finished` | A tool call was answered. `refused` means that the tool did not run, that the client cannot show its question, or that the tool ran and its task was not started. `input_required` means that it asked the user first, and `task` that the work goes on as a task |
 | `task_finished` | The work of a task ended, or the server stopped it. `request` is the number of the call that started it |
-| `calls_unfinished` | Calls still ran when the time to finish was over: ten minutes after the input ended, or 25 seconds after a server on the network was told to stop. The server stops them within a few seconds |
+| `calls_unfinished` | Calls still ran when the time to finish was over: ten minutes after the input ended, or 20 seconds after a server on the network was told to stop. The server stops them within a few seconds |
 | `audit_failed` | The second record of a change could not be written |
 | `panic` | Code failed. The fields `file` and `line` say where. Its message is left out |
 
@@ -76,7 +79,12 @@ With traces or metrics on, there are also these:
 ## The audit log
 
 Every call to a tool that writes has two records in the file that `--audit-file` names. The first is on
-disk before the change is made. If it cannot be written, the call is refused.
+disk before the change is made. If it cannot be written, the call is refused, and an `ended` record with the
+outcome `refused` follows as soon as the file can be written again. Calls that are refused while that record waits
+have none: the log shows them as `refused`.
+
+The path can also lead to a pipe or a device, for a platform that collects the records. The server then cannot
+make sure that they are kept. Start the program that reads a pipe first, because the server waits for it.
 
 | Field | In | Meaning |
 |---|---|---|
@@ -87,7 +95,10 @@ disk before the change is made. If it cannot be written, the call is refused.
 | `action` | Both | The tool |
 | `client`, `client_verified` | `started` | Who asked, and whether a token proved it |
 | `target` | `started` | What the call changes, as the tool's author worded it |
-| `outcome` | `ended` | As in the log |
+| `outcome` | `ended` | As in the log, with the exception below |
+
+If the first record takes longer than the time limit of the tool, nothing is changed: the log says `timed_out`, and
+the audit log says `refused`.
 
 An `ended` record comes when the work really ends. A tool that cannot be stopped can answer
 `timed_out` first and get its record later. If the program is killed, the disk fails, or a

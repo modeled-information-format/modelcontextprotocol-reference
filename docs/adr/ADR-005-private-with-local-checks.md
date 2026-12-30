@@ -128,3 +128,18 @@ Met when the repository's settings show Actions as off, and `just check` include
 **Summary:** Only the workspace and the server's identity exist.
 
 **Action Required:** Check again when the test named above exists.
+
+### 2026-12-29
+
+**Status:** Compliant
+
+**Findings:**
+
+| Finding | Files | Anchor | Assessment |
+|---|---|---|---|
+| `just check` includes `actionlint` and the pin check | `justfile` | `scripts-lint` | compliant |
+| Actions is off | None | The repository's settings, read on this day | compliant |
+
+**Summary:** The settings and the task runner follow the decision.
+
+**Action Required:** None.

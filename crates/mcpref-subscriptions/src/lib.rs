@@ -60,6 +60,18 @@ impl Ear {
         }
     }
 
+    /// Notes everything that the client asked to hear about.
+    fn assume_all(&self) {
+        let uris = self.accepted.resource_subscriptions.iter().flatten();
+        let resources = uris.map(|uri| Change::Resource { uri: uri.clone() });
+        for change in [Change::Tools, Change::Prompts, Change::Resources]
+            .into_iter()
+            .chain(resources)
+        {
+            self.changed(&change);
+        }
+    }
+
     fn news(&self) -> MutexGuard<'_, BTreeSet<Change>> {
         self.news.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -113,13 +125,29 @@ impl Subscriptions {
         self.prepared.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The ear that has listened longest for such a subscription. Any of them has heard enough.
+    /// The ear that has listened longest for such a subscription.
+    ///
+    /// `rmcp` does not say which one was prepared for this request, so it may belong to another client. What it
+    /// has heard therefore goes to the others like it too: a client may be told twice, but never too little.
     fn take(&self, accepted: &SubscriptionFilter) -> Option<Arc<Ear>> {
         let mut prepared = self.prepared();
         let at = prepared
             .iter()
             .position(|(_, ear)| ear.accepted == *accepted)?;
-        Some(prepared.remove(at).1)
+        let taken = prepared.remove(at).1;
+        let others = prepared.iter().map(|(_, ear)| ear);
+        let others: Vec<_> = others
+            .filter(|ear| ear.accepted == *accepted)
+            .cloned()
+            .collect();
+        drop(prepared);
+        let news = taken.news().clone();
+        for ear in others {
+            for change in &news {
+                ear.changed(change);
+            }
+        }
+        Some(taken)
     }
 }
 
@@ -139,9 +167,12 @@ impl SubscriptionProvider for Subscriptions {
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
         Box::pin(async move {
             let accepted = subscription.accepted();
-            let ear = self
-                .take(accepted)
-                .unwrap_or_else(|| Ear::new(accepted, sources));
+            let ear = self.take(accepted).unwrap_or_else(|| {
+                // It took too long to start, so nobody knows what this client has missed.
+                let ear = Ear::new(accepted, sources);
+                ear.assume_all();
+                ear
+            });
             tokio::select! {
                 // First, because the end of the server also cancels its requests.
                 biased;
@@ -150,5 +181,38 @@ impl SubscriptionProvider for Subscriptions {
                 _ = ear.tell(subscription.sink()) => {},
             }
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tools() -> SubscriptionFilter {
+        let mut filter = SubscriptionFilter::default();
+        filter.tools_list_changed = Some(true);
+        filter
+    }
+
+    /// Two clients want the same, and the second one starts to listen first.
+    #[test]
+    fn a_client_that_is_overtaken_still_hears_what_it_missed() {
+        let subscriptions = Subscriptions::default();
+        let source = Changes::default();
+        subscriptions.prepare(&tools(), std::slice::from_ref(&source));
+        source.report(&Change::Tools);
+        subscriptions.prepare(&tools(), std::slice::from_ref(&source));
+        let second = subscriptions.take(&tools()).unwrap();
+        let first = subscriptions.take(&tools()).unwrap();
+        assert!(second.news().contains(&Change::Tools));
+        assert!(first.news().contains(&Change::Tools));
+        assert!(subscriptions.take(&tools()).is_none());
+    }
+
+    #[test]
+    fn a_late_start_assumes_that_everything_changed() {
+        let ear = Ear::new(&tools(), &[]);
+        ear.assume_all();
+        assert_eq!(ear.news().iter().collect::<Vec<_>>(), [&Change::Tools]);
     }
 }

@@ -2,17 +2,40 @@
 
 #[cfg(test)]
 mod notices {
-    use std::sync::Arc;
+    use std::sync::{Arc, Mutex};
 
     use mcpref_core::{
-        Answer, CallContext, Caller, ExtensionProvider, Identity, NameHeader, ServerBuilder,
+        Answer, CallContext, Caller, ExtensionProvider, Identity, NameHeader, Notices,
+        ServerBuilder,
     };
+    use rmcp::ErrorData;
     use rmcp::model::JsonObject;
     use serde_json::{Value, json};
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 
     /// Says one thing, and then answers when the server stops.
-    struct Talks;
+    #[derive(Default)]
+    struct Talks(Arc<Mutex<Option<Notices>>>);
+
+    impl Talks {
+        async fn answer(
+            &self,
+            method: &'static str,
+            call: CallContext,
+        ) -> Result<JsonObject, ErrorData> {
+            if method == "talks/panic" {
+                let _ = "x".parse::<u8>().expect("planted");
+            }
+            if method == "talks/late" {
+                *self.0.lock().unwrap() = Some(call.notices.clone());
+                return Ok(call.notices.meta());
+            }
+            let said = JsonObject::from_iter([("text".to_owned(), "hello".into())]);
+            assert!(call.notices.send("notifications/talks/said", said).await);
+            call.closing.cancelled().await;
+            Ok(call.notices.meta())
+        }
+    }
 
     impl ExtensionProvider for Talks {
         fn identifier(&self) -> &'static str {
@@ -20,7 +43,7 @@ mod notices {
         }
 
         fn methods(&self) -> &'static [&'static str] {
-            &["talks/listen", "talks/plain"]
+            &["talks/listen", "talks/plain", "talks/late", "talks/panic"]
         }
 
         fn named(&self, method: &'static str) -> bool {
@@ -29,16 +52,11 @@ mod notices {
 
         fn handle(
             &self,
-            _: &'static str,
+            method: &'static str,
             _: Option<Value>,
             call: CallContext,
         ) -> Answer<'_, JsonObject> {
-            Box::pin(async move {
-                let said = JsonObject::from_iter([("text".to_owned(), "hello".into())]);
-                assert!(call.notices.send("notifications/talks/said", said).await);
-                call.closing.cancelled().await;
-                Ok(call.notices.meta())
-            })
+            Box::pin(self.answer(method, call))
         }
     }
 
@@ -47,8 +65,17 @@ mod notices {
         method: &str,
         find: fn(&rmcp::model::Extensions) -> Option<NameHeader>,
     ) -> Vec<Value> {
+        ask_of(Talks::default(), method, find).await.0
+    }
+
+    /// The lines, and the client, which is gone when that is dropped.
+    async fn ask_of(
+        talks: Talks,
+        method: &str,
+        find: fn(&rmcp::model::Extensions) -> Option<NameHeader>,
+    ) -> (Vec<Value>, impl Sized) {
         let identity = Identity::new("com.example", "test", "1.0.0", "Test").unwrap();
-        let server = ServerBuilder::new(identity).extension(Arc::new(Talks));
+        let server = ServerBuilder::new(identity).extension(Arc::new(talks));
         let server = server.build().unwrap().with_names(find);
         let closing = server.closing().clone();
         let (near, far) = tokio::io::duplex(1 << 16);
@@ -77,7 +104,7 @@ mod notices {
             let is_last = one["id"] == "a";
             heard.push(one);
             if is_last {
-                return heard;
+                return (heard, (lines, input));
             }
             closing.cancel();
         }
@@ -93,6 +120,28 @@ mod notices {
         for (key, value) in meta.as_object().unwrap() {
             assert_eq!(heard[1]["result"][key], *value);
         }
+    }
+
+    #[tokio::test]
+    async fn after_the_answer_nothing_more_is_sent() {
+        let talks = Talks::default();
+        let kept = Arc::clone(&talks.0);
+        // The client is still there, and could hear it.
+        let (_, _client) = ask_of(talks, "talks/late", |_| None).await;
+        let late = kept.lock().unwrap().take().unwrap();
+        assert!(
+            !late
+                .send("notifications/talks/said", JsonObject::new())
+                .await
+        );
+    }
+
+    #[tokio::test]
+    async fn a_provider_that_panics_still_gives_an_answer() {
+        let heard = ask("talks/panic", |_| None).await;
+        assert_eq!(heard[0]["error"]["code"], -32603);
+        let message = heard[0]["error"]["message"].as_str().unwrap();
+        assert!(message.contains("its log says where"), "{message}");
     }
 
     #[tokio::test]

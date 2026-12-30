@@ -26,7 +26,12 @@ const fn is_uri(uri: &[u8]) -> bool {
         }
         at += 1;
     }
-    uri.len() > 5 && starts_with(uri, b"ui://") && uri[5] != b'/'
+    // Clients compare the start letter by letter.
+    uri.len() > 5
+        && starts_with(uri, b"ui://")
+        && uri[0] == b'u'
+        && uri[1] == b'i'
+        && uri[5] != b'/'
 }
 
 const fn origins(list: &[&str]) {
@@ -50,20 +55,41 @@ const fn is_origin(origin: &[u8]) -> bool {
         return false;
     };
     let mut at = start;
-    // Every subdomain, but never every site.
-    if origin.len() > start + 2 && origin[start] == b'*' && origin[start + 1] == b'.' {
+    // Every subdomain, but never every site: a name with two parts has to follow.
+    let is_wide = origin.len() > start + 2 && origin[start] == b'*' && origin[start + 1] == b'.';
+    if is_wide {
         at += 2;
     }
-    if at == origin.len() || !origin[at].is_ascii_alphanumeric() {
-        return false;
-    }
-    while at < origin.len() {
-        if !(origin[at].is_ascii_alphanumeric() || matches!(origin[at], b'-' | b'.' | b':')) {
+    let mut parts = 1;
+    let mut part = at;
+    while at < origin.len() && origin[at] != b':' {
+        if origin[at] == b'.' {
+            if at == part || origin[at - 1] == b'-' {
+                return false;
+            }
+            parts += 1;
+            part = at + 1;
+        } else if !(origin[at].is_ascii_alphanumeric() || origin[at] == b'-' && at > part) {
             return false;
         }
         at += 1;
     }
-    true
+    if at == part || origin[at - 1] == b'-' || is_wide && parts < 2 {
+        return false;
+    }
+    at == origin.len() || is_port(origin, at + 1)
+}
+
+/// Whether the rest is a number of one to five digits.
+const fn is_port(text: &[u8], start: usize) -> bool {
+    let mut at = start;
+    while at < text.len() {
+        if !text[at].is_ascii_digit() {
+            return false;
+        }
+        at += 1;
+    }
+    start < at && at <= start + 5
 }
 
 /// Whether the text starts with these lower-case letters, in upper or lower case.
@@ -87,6 +113,8 @@ mod tests {
         for good in [
             "https://example.com",
             "https://*.example.com",
+            "https://localhost:8080",
+            "https://my-site.example.com",
             "wss://example.com:8443",
         ] {
             assert!(is_origin(good.as_bytes()), "{good}");
@@ -106,6 +134,16 @@ mod tests {
             "https://example.com other",
             "https://example.com/path",
             "https://a.*.example.com",
+            "https://*.com",
+            "https://*.com:443",
+            "https://a..b",
+            "https://.example.com",
+            "https://example.com.",
+            "https://-a.com",
+            "https://a-.com",
+            "https://example.com:",
+            "https://example.com:80:90",
+            "https://example.com:x",
             "'unsafe-eval'",
         ] {
             assert!(!is_origin(bad.as_bytes()), "{bad}");
@@ -121,6 +159,7 @@ mod tests {
             "https://example.com",
             "ui://a b",
             "ui://a?b",
+            "UI://weather/forecast",
         ] {
             assert!(!is_uri(bad.as_bytes()), "{bad}");
         }

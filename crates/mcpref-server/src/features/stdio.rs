@@ -19,6 +19,10 @@ impl Transport for Stdio {
         "Serve one client over standard input and output"
     }
 
+    fn owns_output(&self) -> bool {
+        true
+    }
+
     fn serve<'a>(
         &'a self,
         _: &'a ArgMatches,

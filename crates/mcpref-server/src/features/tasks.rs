@@ -15,7 +15,7 @@ pub struct Tasks;
 
 #[derive(Args)]
 struct TaskOptions {
-    /// How many tasks may run at once, from 1 to 128.
+    /// How many tasks may run at once, from 1 to 128. One caller with a token may have half of them.
     #[arg(
         long,
         value_name = "NUMBER",

@@ -29,8 +29,14 @@ pub enum StartError {
         message: String,
     },
     /// The log and the audit log would be mixed in one file.
-    #[error("--log-file and --audit-file both lead to '{}'", path.display())]
+    #[error("the log and the audit log both lead to '{}'", path.display())]
     SameFile {
+        /// The file.
+        path: PathBuf,
+    },
+    /// A log would be mixed with the messages of the protocol.
+    #[error("'{}' leads to standard output, which carries the messages to the client", path.display())]
+    OnOutput {
         /// The file.
         path: PathBuf,
     },
@@ -190,6 +196,8 @@ impl StartError {
     pub fn usage(error: &clap::Error) -> Self {
         let text = error.render().to_string();
         let text = text.split("\n\nUsage:").next().unwrap_or_default();
+        let text = text.split("\n\nFor more information").next();
+        let text = text.unwrap_or_default();
         let text = text.strip_prefix("error:").unwrap_or(text);
         Self::Usage {
             message: text.split_whitespace().collect::<Vec<_>>().join(" "),
@@ -259,6 +267,14 @@ pub struct Fix {
     pub applicability: &'static str,
 }
 
+const ON_OUTPUT: About = (
+    "output-shared",
+    "A log would go to standard output",
+    400,
+    2,
+    "give --log-file or --audit-file a file of its own",
+);
+
 impl StartError {
     const fn about(&self) -> About {
         match self {
@@ -276,6 +292,7 @@ impl StartError {
                 2,
                 "give --log-file and --audit-file different files",
             ),
+            Self::OnOutput { .. } => ON_OUTPUT,
             Self::File { .. } => (
                 "file-unusable",
                 "A file cannot be used",

@@ -37,6 +37,14 @@ pub enum AskError {
         /// The name.
         key: String,
     },
+    /// The page cannot be opened.
+    #[error("the question '{key}' cannot send the user to a page: {reason}")]
+    Page {
+        /// The question.
+        key: String,
+        /// What is wrong with the address.
+        reason: &'static str,
+    },
     /// The type of the answer cannot be shown as a form.
     #[error("the question '{key}' cannot be shown as a form: {reason}")]
     Form {
