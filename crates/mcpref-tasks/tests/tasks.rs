@@ -600,6 +600,19 @@ mod tasks {
     }
 
     #[tokio::test]
+    async fn the_id_of_a_task_is_random() {
+        let host = Host::new(Limits::default());
+        let mut ids = std::collections::BTreeSet::new();
+        for _ in 0..5 {
+            let id = host.start("test_read", "work").await;
+            // A UUID says with its version that it is made of 122 random bits.
+            assert_eq!((id.len(), id.as_bytes()[14]), (36, b'4'), "{id}");
+            ids.insert(id);
+        }
+        assert_eq!(ids.len(), 5);
+    }
+
+    #[tokio::test]
     async fn a_task_knows_for_its_owner_whether_it_writes() {
         let host = Host::new(Limits::default());
         for (name, writes) in [("test_read", false), ("test_write", true)] {

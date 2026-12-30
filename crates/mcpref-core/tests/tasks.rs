@@ -150,6 +150,9 @@ mod tasks {
             assert!(answer["error"].is_null(), "{method}: {answer}");
             let task = method.starts_with("tools") || method == "tasks/get";
             assert_eq!(answer["result"]["taskId"] == "one", task, "{answer}");
+            let is_new = answer["result"]["resultType"] == "task";
+            assert_eq!(is_new, method == "tools/call", "{answer}");
+            assert!(is_new || answer["result"]["resultType"] == "complete");
         }
         let noted = desk.0.lock().unwrap().clone();
         assert_eq!(

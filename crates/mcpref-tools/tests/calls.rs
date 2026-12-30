@@ -470,6 +470,27 @@ mod calls {
         assert_eq!(schema["required"], json!(["how"]));
     }
 
+    #[test]
+    fn every_schema_is_valid_under_the_version_it_names() {
+        let mut registry = Registry::new();
+        registry.read(Odd::<Nothing, Counted>(std::marker::PhantomData));
+        let (tools, _) = tools(Limits::default());
+        let odd = registry.offer(Limits::default(), None).unwrap();
+        let mut seen = 0;
+        for tool in tools.tools().iter().chain(odd.tools().iter()) {
+            let tool = serde_json::to_value(tool).unwrap();
+            let schemas = ["inputSchema", "outputSchema"].map(|key| &tool[key]);
+            for schema in schemas.into_iter().filter(|schema| !schema.is_null()) {
+                let version = "https://json-schema.org/draft/2020-12/schema";
+                assert_eq!(schema["$schema"], version, "{schema}");
+                assert!(jsonschema::draft202012::meta::is_valid(schema), "{schema}");
+                assert_eq!(schema["type"], "object", "{schema}");
+                seen += 1;
+            }
+        }
+        assert_eq!(seen, 4);
+    }
+
     /// A tool whose types are given.
     struct Odd<I, O>(std::marker::PhantomData<fn() -> (I, O)>);
 

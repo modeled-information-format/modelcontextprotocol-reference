@@ -53,3 +53,5 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
   public internet and has agreed, signs each message, and sends it again if it does not arrive.
 - The official conformance suite runs in `just check`. A result that is not the listed one fails it.
 - A sample content image that holds only files, and a guide to mount it in Docker and Kubernetes.
+- A page that maps each rule of the specification to its test, and one that shows the evidence for each requirement.
+  `just check` fails when either names something that does not exist.

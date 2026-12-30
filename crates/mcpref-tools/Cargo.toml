@@ -27,3 +27,4 @@ tokio-util.workspace = true
 
 [dev-dependencies]
 jiff.workspace = true
+jsonschema.workspace = true
