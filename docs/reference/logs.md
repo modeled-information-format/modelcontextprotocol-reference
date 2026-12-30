@@ -95,7 +95,10 @@ make sure that they are kept. Start the program that reads a pipe first, because
 | `action` | Both | The tool |
 | `client`, `client_verified` | `started` | Who asked, and whether a token proved it |
 | `target` | `started` | What the call changes, as the tool's author worded it |
-| `outcome` | `ended` | As in the log |
+| `outcome` | `ended` | As in the log, with the exception below |
+
+If the first record takes longer than the time limit of the tool, nothing is changed: the log says `timed_out`, and
+the audit log says `refused`.
 
 An `ended` record comes when the work really ends. A tool that cannot be stopped can answer
 `timed_out` first and get its record later. If the program is killed, the disk fails, or a

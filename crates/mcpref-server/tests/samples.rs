@@ -189,6 +189,10 @@ mod samples {
             options.extend(more);
             refused(&options, "#files-shared");
         }
+        // Without a log, there is nothing to mix.
+        let mut options = vec!["stdio", "--allow-writes", "--audit-file", "/dev/stderr"];
+        options.extend(["--log-level", "off"]);
+        assert_eq!(run(&options, &[]).status.code(), Some(0));
     }
 
     #[cfg(unix)]
@@ -200,6 +204,29 @@ mod samples {
         // Nothing is mixed there.
         let output = run(&["stdio", "--log-file", "/dev/null"], &[]);
         assert_eq!(output.status.code(), Some(0));
+    }
+
+    /// The path of a stream says something else when the stream goes to a file.
+    #[cfg(unix)]
+    #[test]
+    fn standard_output_is_known_when_it_goes_to_a_file() {
+        let path = file("messages.txt");
+        let link = file("link.txt");
+        std::os::unix::fs::symlink("/dev/stdout", &link).unwrap();
+        for log in [
+            "/dev/stdout",
+            path.to_str().unwrap(),
+            link.to_str().unwrap(),
+        ] {
+            let status = Command::new(env!("CARGO_BIN_EXE_mcpref"))
+                .args(["stdio", "--log-file", log])
+                .stdin(Stdio::null())
+                .stdout(std::fs::File::create(&path).unwrap())
+                .stderr(Stdio::null())
+                .status()
+                .unwrap();
+            assert_eq!(status.code(), Some(2), "{log}");
+        }
     }
 
     /// As after `2>&1` in a shell.

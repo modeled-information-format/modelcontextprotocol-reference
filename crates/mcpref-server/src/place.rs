@@ -3,6 +3,9 @@
 use std::io::{IsTerminal, stderr, stdout};
 use std::path::Path;
 
+/// How many links to follow. Links can form a circle.
+const MOST_LINKS: usize = 40;
+
 /// Where something is written.
 #[derive(Clone, Copy)]
 pub enum Place<'a> {
@@ -15,16 +18,12 @@ pub enum Place<'a> {
 }
 
 impl Place<'_> {
-    /// The stream, if the path is only another name for one. On macOS, such a path does not show where it goes.
+    /// The stream, if the path is only another name for one.
     fn resolved(self) -> Self {
         let Place::Path(path) = self else {
             return self;
         };
-        match path.canonicalize() {
-            Ok(path) if path == Path::new("/dev/fd/1") => Place::Output,
-            Ok(path) if path == Path::new("/dev/fd/2") => Place::Error,
-            _ => self,
-        }
+        stream(path).unwrap_or(self)
     }
 
     fn numbers(self) -> system::Numbers {
@@ -34,6 +33,26 @@ impl Place<'_> {
             Place::Error => system::of(&stderr()),
         }
     }
+}
+
+/// Follows the links to a stream, such as `/dev/stdout`. The system does not do it reliably: on macOS it gives a
+/// path that does not exist, and other numbers than those of the stream.
+fn stream(path: &Path) -> Option<Place<'static>> {
+    let streams = Path::new("/dev/fd").canonicalize().ok()?;
+    let mut path = path.to_owned();
+    for _ in 0..MOST_LINKS {
+        let folder = path.parent()?.canonicalize().ok()?;
+        let name = path.file_name()?;
+        if folder == streams {
+            return match name.to_str()? {
+                "1" => Some(Place::Output),
+                "2" => Some(Place::Error),
+                _ => None,
+            };
+        }
+        path = folder.join(folder.join(name).read_link().ok()?);
+    }
+    None
 }
 
 /// Whether two places are one. What goes to `/dev/null` is not mixed with anything.
@@ -50,9 +69,31 @@ pub fn is_same(one: Place<'_>, other: Place<'_>) -> bool {
     there.is_some() && there == other.numbers()
 }
 
-/// Whether what is written there lands between the messages on standard output. In a terminal a person reads both.
+/// Whether what is written there lands between the messages on standard output.
 pub fn is_between_messages(place: Place<'_>) -> bool {
-    !stdout().is_terminal() && is_same(place, Place::Output)
+    is_between(place, stdout().is_terminal())
+}
+
+/// In a terminal, a person reads both, and standard error is always on the same screen.
+fn is_between(place: Place<'_>, in_terminal: bool) -> bool {
+    let is_usual = in_terminal && matches!(place.resolved(), Place::Error);
+    !is_usual && is_same(place, Place::Output)
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_terminal_is_no_excuse_to_name_standard_output() {
+        let named = Place::Path(Path::new("/dev/stdout"));
+        // Nothing is mixed if somebody sends the output of this test to /dev/null.
+        let is_somewhere = Place::Output.numbers().is_some();
+        for in_terminal in [true, false] {
+            assert_eq!(is_between(named, in_terminal), is_somewhere);
+        }
+        assert!(!is_between(Place::Error, true));
+    }
 }
 
 #[cfg(unix)]

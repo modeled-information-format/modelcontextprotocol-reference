@@ -130,3 +130,18 @@ Met when a test sends `initialize` and other older requests, and each one is ref
 **Summary:** Only the workspace and the server's identity exist.
 
 **Action Required:** Check again when the test named above exists.
+
+### 2026-12-29
+
+**Status:** Compliant
+
+**Findings:**
+
+| Finding | Files | Anchor | Assessment |
+|---|---|---|---|
+| `initialize` is refused | `crates/mcpref-core/tests/server.rs` | `initialize_is_refused_and_the_supported_version_is_named` | compliant |
+| Another version is refused | `crates/mcpref-core/tests/server.rs` | `another_version_is_refused_and_the_supported_one_is_named` | compliant |
+
+**Summary:** Older clients get an error that names the supported version.
+
+**Action Required:** None.

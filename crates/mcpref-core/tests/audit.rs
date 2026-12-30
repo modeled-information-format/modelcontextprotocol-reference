@@ -88,6 +88,11 @@ mod audit {
         let (disk, log) = log();
         drop(log.begin(1, &Caller::claimed("x"), "a", "b").unwrap());
         assert_eq!(disk.records()[1]["outcome"], "aborted");
+        let mut change = log.begin(2, &Caller::claimed("x"), "a", "b").unwrap();
+        change.if_dropped(Outcome::Refused);
+        drop(change);
+        assert_eq!(disk.records()[3]["outcome"], "refused");
+        assert_eq!(disk.records().len(), 4);
     }
 
     #[test]

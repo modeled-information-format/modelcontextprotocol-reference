@@ -10,6 +10,7 @@ use jiff::Timestamp;
 use mcpref_core::ServerBuilder;
 use mcpref_core::audit::AuditLog;
 use mcpref_tools::{Limits, Registry};
+use tracing::level_filters::LevelFilter;
 
 use super::TOOLS;
 use crate::cli::LogOptions;
@@ -73,7 +74,7 @@ impl Feature for Tools {
                 let file = append(path, private())?;
                 // The log may be read by more people, and may be deleted sooner.
                 let log = logs.log_file.as_deref().map_or(Place::Error, Place::Path);
-                if is_same(log, Place::Path(path)) {
+                if logs.log_level != LevelFilter::OFF && is_same(log, Place::Path(path)) {
                     return Err(StartError::SameFile { path: path.clone() });
                 }
                 Some(AuditLog::new(file, Timestamp::now))

@@ -148,3 +148,17 @@ Met when `just template` generates three projects and each one passes its own ch
 **Summary:** Only the workspace and the server's identity exist.
 
 **Action Required:** Check again when the test named above exists.
+
+### 2026-12-29
+
+**Status:** Compliant
+
+**Findings:**
+
+| Finding | Files | Anchor | Assessment |
+|---|---|---|---|
+| Generated projects pass their own checks with no edits | `scripts/check-template.sh` | The whole file | compliant |
+
+**Summary:** The script generates five projects, two more than the decision asks for.
+
+**Action Required:** None.

@@ -247,11 +247,11 @@ impl Drop for Begun {
 const CANCELLED: &str = "the call was cancelled";
 
 /// Records how a change ended. It waits for the disk on a thread of its own, if there is a runtime to give one.
-pub fn record(change: Change, outcome: Outcome) {
+pub fn record(mut change: Change, outcome: Outcome) {
+    // A runtime that stops drops the work below without running it.
+    change.if_dropped(outcome);
     if Handle::try_current().is_ok() {
-        spawn_blocking(move || change.finish(outcome));
-    } else {
-        change.finish(outcome);
+        spawn_blocking(move || drop(change));
     }
 }
 

@@ -119,7 +119,7 @@ impl AuditLog {
             log: self.clone(),
             request,
             action,
-            open: true,
+            outcome: Outcome::Aborted,
         })
     }
 
@@ -150,27 +150,29 @@ impl AuditLog {
     }
 }
 
-/// A change that has its first record. Dropping it writes the second one, as `aborted`.
+/// A change that has its first record. Dropping it writes the second one, as `aborted` unless told otherwise.
 #[must_use = "dropping a change records it as aborted"]
 pub struct Change {
     log: AuditLog,
     request: u64,
     action: &'static str,
-    open: bool,
+    outcome: Outcome,
 }
 
 impl Change {
     /// Records how the change ended.
     pub fn finish(mut self, outcome: Outcome) {
-        self.open = false;
-        self.log.end(self.request, self.action, outcome);
+        self.outcome = outcome;
+    }
+
+    /// Says what to record when the change is dropped. It holds even if the server stops first.
+    pub const fn if_dropped(&mut self, outcome: Outcome) {
+        self.outcome = outcome;
     }
 }
 
 impl Drop for Change {
     fn drop(&mut self) {
-        if self.open {
-            self.log.end(self.request, self.action, Outcome::Aborted);
-        }
+        self.log.end(self.request, self.action, self.outcome);
     }
 }

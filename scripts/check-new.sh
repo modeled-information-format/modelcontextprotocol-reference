@@ -34,6 +34,8 @@ refuse 2 tool Bad.Name
 refuse 2 tool 'a; rm -rf x'
 refuse 2 tool async
 refuse 2 tool register
+refuse 2 tool main
+refuse 2 event main
 refuse 2 event register
 refuse 2 feature logging
 refuse 2 feature default
@@ -42,8 +44,9 @@ refuse 3 feature core
 just new tool say_hello
 just new tool second-one
 just new event water_rose
+just new feature value
 just new feature odd-jobs
-if ! grep -B1 '^];' crates/*-server/src/features.rs | grep -q OddJobs; then
+if ! grep -B1 '^];' crates/*-server/src/features.rs | grep -q OddJobsExtension; then
     echo "check-new: the new feature is not the last one in the list" >&2
     exit 1
 fi
