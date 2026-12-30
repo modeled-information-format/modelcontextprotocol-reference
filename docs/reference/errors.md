@@ -28,7 +28,8 @@ them. Without `--log-file`, the log goes to standard error.
 ## output-shared
 
 **A log would go to standard output.** Over standard input and output, the messages to the client go there, and a
-log between them would break the connection.
+log between them would break the connection. Without `--log-file`, the log goes to standard error, so this also
+happens when that leads to the same place, as after `2>&1`. In a terminal, both may go to the screen.
 
 | Status | Exit code | What to do |
 |---|---|---|

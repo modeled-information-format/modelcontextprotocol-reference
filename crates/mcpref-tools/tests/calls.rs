@@ -482,16 +482,23 @@ mod calls {
         let (go, wait) = mpsc::channel();
         let audit = AuditLog::new(Slow(wait), Timestamp::now);
         let limits = Limits {
-            calls: 1,
+            calls: 2,
             ..Limits::default()
         };
         let tools = registry().offer(limits, Some(audit)).unwrap();
+        let started = std::time::Instant::now();
+        let write = || call(&tools, "test_write", json!({"how": "work"}));
         for _ in 0..3 {
-            let (failed, text) = call(&tools, "test_write", json!({"how": "work"})).await;
-            assert!(failed && text.contains("nothing was changed"), "{text}");
-            let (failed, text) = call(&tools, "test_read", json!({"how": "work"})).await;
+            // As many as may run at once, and the read comes while they wait.
+            let read = call(&tools, "test_read", json!({"how": "work"}));
+            let (one, two, (failed, text)) = tokio::join!(write(), write(), read);
             assert!(!failed, "{text}");
+            let told =
+                |(failed, text): &(bool, String)| *failed && text.contains("nothing was changed");
+            assert!(told(&one) && told(&two), "{one:?} {two:?}");
         }
+        // The disk gives up only after five seconds.
+        assert!(started.elapsed() < Duration::from_secs(4));
         drop(go);
     }
 

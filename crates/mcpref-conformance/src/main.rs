@@ -12,6 +12,13 @@ use tracing::level_filters::LevelFilter;
 
 fn main() -> Result<(), Box<dyn Error>> {
     log::start(LevelFilter::INFO, io::stderr(), jiff::Timestamp::now)?;
+    let result = serve();
+    // Another thread writes the log.
+    log::finish();
+    result
+}
+
+fn serve() -> Result<(), Box<dyn Error>> {
     let stop = CancellationToken::new();
     // Ends with the script that started it, whatever becomes of that.
     std::thread::spawn({

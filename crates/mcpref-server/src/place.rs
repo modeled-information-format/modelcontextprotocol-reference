@@ -1,38 +1,58 @@
 //! Where a log really goes. Two paths can lead to one file, and `/dev/stdout` leads to where standard output goes.
 
-use std::io::{Stderr, Stdout};
+use std::io::{IsTerminal, stderr, stdout};
 use std::path::Path;
 
-/// A stream that the program was started with.
+/// Where something is written.
 #[derive(Clone, Copy)]
-pub enum Stream {
-    /// Standard output.
+pub enum Place<'a> {
+    /// A file, pipe, or device with a name.
+    Path(&'a Path),
+    /// Where the standard output of this program goes.
     Output,
-    /// Standard error.
+    /// Where its standard error goes.
     Error,
 }
 
-/// Whether a path leads to a stream of this program. What goes to `/dev/null` is not mixed with anything.
-pub fn leads_to(path: &Path, stream: Stream) -> bool {
-    let (number, about) = match stream {
-        Stream::Output => (1, system::of::<Stdout>(&std::io::stdout())),
-        Stream::Error => (2, system::of::<Stderr>(&std::io::stderr())),
-    };
-    // On macOS, the path of a stream does not show where it goes.
-    let is_named = path
-        .canonicalize()
-        .is_ok_and(|path| path == Path::new(&format!("/dev/fd/{number}")));
-    let there = system::at(path);
-    about.is_some_and(|about| is_named || there == Some(about))
+impl Place<'_> {
+    /// The stream, if the path is only another name for one. On macOS, such a path does not show where it goes.
+    fn resolved(self) -> Self {
+        let Place::Path(path) = self else {
+            return self;
+        };
+        match path.canonicalize() {
+            Ok(path) if path == Path::new("/dev/fd/1") => Place::Output,
+            Ok(path) if path == Path::new("/dev/fd/2") => Place::Error,
+            _ => self,
+        }
+    }
+
+    fn numbers(self) -> system::Numbers {
+        match self {
+            Place::Path(path) => system::at(path),
+            Place::Output => system::of(&stdout()),
+            Place::Error => system::of(&stderr()),
+        }
+    }
 }
 
-/// Whether two paths lead to one place.
-pub fn is_same(one: &Path, other: &Path) -> bool {
-    let is_null = |path: &Path| path == Path::new("/dev/null");
-    let real = |path: &Path| path.canonicalize().ok().filter(|path| !is_null(path));
-    let there = system::at(one);
-    real(one).is_some_and(|one| real(other) == Some(one))
-        || there.is_some() && there == system::at(other)
+/// Whether two places are one. What goes to `/dev/null` is not mixed with anything.
+pub fn is_same(one: Place<'_>, other: Place<'_>) -> bool {
+    let (one, other) = (one.resolved(), other.resolved());
+    if let (Place::Path(one), Place::Path(other)) = (one, other) {
+        let real = |path: &Path| path.canonicalize().ok();
+        let real = real(one).filter(|one| real(other).as_ref() == Some(one));
+        if real.is_some_and(|path| path != Path::new("/dev/null")) {
+            return true;
+        }
+    }
+    let there = one.numbers();
+    there.is_some() && there == other.numbers()
+}
+
+/// Whether what is written there lands between the messages on standard output. In a terminal a person reads both.
+pub fn is_between_messages(place: Place<'_>) -> bool {
+    !stdout().is_terminal() && is_same(place, Place::Output)
 }
 
 #[cfg(unix)]
@@ -43,7 +63,7 @@ mod system {
     use std::path::Path;
 
     /// The numbers of a file, pipe, or device. `None` for `/dev/null`.
-    type Numbers = Option<(u64, u64)>;
+    pub type Numbers = Option<(u64, u64)>;
 
     fn numbers(about: &Metadata) -> Numbers {
         let pair = |about: &Metadata| (about.dev(), about.ino());
@@ -66,11 +86,13 @@ mod system {
 mod system {
     use std::path::Path;
 
-    pub const fn at(_: &Path) -> Option<()> {
+    pub type Numbers = Option<()>;
+
+    pub const fn at(_: &Path) -> Numbers {
         None
     }
 
-    pub const fn of<S>(_: &S) -> Option<()> {
+    pub const fn of<S>(_: &S) -> Numbers {
         None
     }
 }

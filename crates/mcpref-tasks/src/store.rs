@@ -352,12 +352,12 @@ mod tests {
         Job { owner, ..job(run) }
     }
 
-    /// The task is cancelled at once, and work that blocks keeps its place for a while.
+    /// What work that blocks still holds. Only one test uses it.
+    static HELD: Mutex<Vec<JobContext>> = Mutex::new(Vec::new());
+
+    /// The task is cancelled at once, and its work keeps the place.
     fn leave(given: JobContext) -> Waiting<'static, JobEnd> {
-        std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(500));
-            drop(given);
-        });
+        HELD.lock().unwrap().push(given);
         Box::pin(std::future::ready(JobEnd::Cancelled))
     }
 
@@ -395,9 +395,8 @@ mod tests {
         all_end(&tasks).await;
         assert!(tasks.begin(blocks("ana")).is_none());
         assert!(tasks.begin(blocks("ben")).is_some());
-        while !running(&tasks.running).is_empty() {
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
+        HELD.lock().unwrap().clear();
+        assert!(running(&tasks.running).is_empty());
         assert!(tasks.begin(blocks("ana")).is_some());
     }
 

@@ -202,6 +202,25 @@ mod samples {
         assert_eq!(output.status.code(), Some(0));
     }
 
+    /// As after `2>&1` in a shell.
+    #[cfg(unix)]
+    #[test]
+    fn standard_error_may_not_be_the_place_of_the_messages() {
+        for (level, code, what) in [("info", 2, "#output-shared"), ("off", 0, "")] {
+            let path = file("both.txt");
+            let both = std::fs::File::create(&path).unwrap();
+            let status = Command::new(env!("CARGO_BIN_EXE_mcpref"))
+                .args(["stdio", "--log-level", level])
+                .stdin(Stdio::null())
+                .stdout(both.try_clone().unwrap())
+                .stderr(both)
+                .status()
+                .unwrap();
+            assert_eq!(status.code(), Some(code), "{level}");
+            assert!(std::fs::read_to_string(&path).unwrap().contains(what));
+        }
+    }
+
     #[cfg(unix)]
     fn refused(options: &[&str], why: &str) {
         let output = run(options, &[]);

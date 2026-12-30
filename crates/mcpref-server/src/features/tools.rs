@@ -13,7 +13,7 @@ use mcpref_tools::{Limits, Registry};
 
 use super::TOOLS;
 use crate::cli::LogOptions;
-use crate::place::{Stream, is_same, leads_to};
+use crate::place::{Place, is_between_messages, is_same};
 use crate::start::append;
 use crate::{Feature, StartError, Transport};
 
@@ -55,7 +55,7 @@ impl Feature for Tools {
     fn check(&self, options: &ArgMatches, transport: &dyn Transport) -> Result<(), StartError> {
         let options = ToolOptions::from_arg_matches(options).map_err(StartError::parts)?;
         let path = options.audit_file.filter(|_| transport.owns_output());
-        let path = path.filter(|path| leads_to(path, Stream::Output));
+        let path = path.filter(|path| is_between_messages(Place::Path(path)));
         path.map_or(Ok(()), |path| Err(StartError::OnOutput { path }))
     }
 
@@ -72,11 +72,8 @@ impl Feature for Tools {
             (true, Some(path)) => {
                 let file = append(path, private())?;
                 // The log may be read by more people, and may be deleted sooner.
-                let is_shared = logs
-                    .log_file
-                    .as_ref()
-                    .map_or_else(|| leads_to(path, Stream::Error), |log| is_same(log, path));
-                if is_shared {
+                let log = logs.log_file.as_deref().map_or(Place::Error, Place::Path);
+                if is_same(log, Place::Path(path)) {
                     return Err(StartError::SameFile { path: path.clone() });
                 }
                 Some(AuditLog::new(file, Timestamp::now))

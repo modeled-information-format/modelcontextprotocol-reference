@@ -17,6 +17,7 @@ use rmcp::model::{
 use tokio::runtime::Handle;
 use tokio::sync::{Semaphore, oneshot};
 use tokio::task::{JoinHandle, spawn_blocking};
+use tokio_util::sync::CancellationToken;
 
 use crate::input::names;
 use crate::later::failure;
@@ -60,6 +61,8 @@ pub struct Tools {
     entries: BTreeMap<&'static str, Entry>,
     limits: Limits,
     places: Arc<Semaphore>,
+    /// Calls that wait for their first record. They have no place above, so that tools that read go on.
+    waiting: Arc<Semaphore>,
     /// Held while a first record is written. If the disk hangs, one thread waits for it, and not one for each call.
     recorder: Arc<Semaphore>,
     audit: Option<AuditLog>,
@@ -70,12 +73,12 @@ impl Tools {
         let on = entries
             .into_iter()
             .filter(|entry| audit.is_some() || !entry.writes);
+        let calls = limits.calls.clamp(1, usize::from(Limits::MOST_CALLS));
         Self {
             entries: on.map(|entry| (entry.name, entry)).collect(),
             limits,
-            places: Arc::new(Semaphore::new(
-                limits.calls.clamp(1, usize::from(Limits::MOST_CALLS)),
-            )),
+            places: Arc::new(Semaphore::new(calls)),
+            waiting: Arc::new(Semaphore::new(calls)),
             recorder: Arc::new(Semaphore::new(1)),
             audit,
         }
@@ -141,10 +144,10 @@ impl Tools {
         context: &CallContext,
     ) -> Result<Running, (Outcome, ToolError)> {
         let refused = |message: String| (Outcome::Refused, ToolError::new(message));
-        let place = Arc::clone(&self.places).try_acquire_owned();
-        let place: Box<dyn Send> = Box::new(
-            place.map_err(|_| refused("the server is busy; try again in a moment".to_owned()))?,
-        );
+        let busy = || refused("the server is busy; try again in a moment".to_owned());
+        if self.places.available_permits() == 0 {
+            return Err(busy());
+        }
         // The tool's author wrote a part of this too. A panic here would skip the event for the call.
         let ready = catch_unwind(AssertUnwindSafe(|| (entry.start)(arguments)))
             .map_err(|_| (Outcome::Panicked, ToolError::new(FAULT)))?
@@ -153,6 +156,8 @@ impl Tools {
             (_, None) => None,
             (None, Some(_)) => return Err(refused("this tool is off".to_owned())),
             (Some(audit), Some(target)) => {
+                let waiting = Arc::clone(&self.waiting).try_acquire_owned();
+                let _waiting = waiting.map_err(|_| busy())?;
                 let begun = self.begin(audit, target, entry, context);
                 let begun = tokio::select! {
                     biased;
@@ -171,13 +176,12 @@ impl Tools {
         };
         // The first record can take a while, and nothing was changed yet.
         if context.cancelled.is_cancelled() {
-            if let Some(change) = change {
-                record(change, Outcome::Cancelled);
-            }
             return Err((Outcome::Cancelled, ToolError::new(CANCELLED)));
         }
+        let place = Arc::clone(&self.places).try_acquire_owned();
+        let place: Box<dyn Send> = Box::new(place.map_err(|_| busy())?);
         let stopped = Arc::new(OnceLock::new());
-        let guard = Guard::new(change, Arc::clone(&stopped), place);
+        let guard = Guard::new(change.and_then(Begun::start), Arc::clone(&stopped), place);
         Ok(Running {
             work: ready.work,
             guard,
@@ -194,7 +198,7 @@ impl Tools {
         target: &str,
         entry: &Entry,
         context: &CallContext,
-    ) -> Result<Change, String> {
+    ) -> Result<Begun, String> {
         let stops = |_| "the server stops, so nothing was changed".to_owned();
         let turn = Arc::clone(&self.recorder).acquire_owned().await;
         let turn = turn.map_err(|error| stops(error.to_string()))?;
@@ -205,14 +209,38 @@ impl Tools {
         spawn_blocking(move || {
             let begun = audit.begin(number, &caller, name, &target);
             drop(turn);
-            // If nobody waits any more, the work does not start.
-            if let Err(Ok(change)) = give.send(begun) {
-                let gave_up = cancelled.is_cancelled().then_some(Outcome::Cancelled);
-                change.finish(gave_up.unwrap_or(Outcome::Refused));
-            }
+            let begun = begun.map(|change| Begun {
+                change: Some(change),
+                cancelled,
+            });
+            // If nobody waits any more, this drops the change.
+            let _ = give.send(begun);
         });
         let begun = take.await.map_err(|error| stops(error.to_string()))?;
         begun.map_err(|error| error.to_string())
+    }
+}
+
+/// A change with its first record, whose work has not started. Dropping it records that nothing was changed.
+struct Begun {
+    change: Option<Change>,
+    cancelled: CancellationToken,
+}
+
+impl Begun {
+    /// From here on, the work may change something.
+    fn start(mut self) -> Option<Change> {
+        self.change.take()
+    }
+}
+
+impl Drop for Begun {
+    fn drop(&mut self) {
+        let Some(change) = self.change.take() else {
+            return;
+        };
+        let gave_up = self.cancelled.is_cancelled().then_some(Outcome::Cancelled);
+        record(change, gave_up.unwrap_or(Outcome::Refused));
     }
 }
 

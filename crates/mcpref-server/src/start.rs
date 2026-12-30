@@ -11,10 +11,11 @@ use mcpref_core::log::{self, Event, Outcome};
 use mcpref_core::{Identity, Server, ServerBuilder};
 use tokio::runtime::Builder;
 use tokio_util::sync::CancellationToken;
+use tracing::level_filters::LevelFilter;
 
 use crate::cli::LogOptions;
 use crate::features::{FEATURES, TRANSPORTS};
-use crate::place::{Stream, leads_to};
+use crate::place::{Place, is_between_messages};
 use crate::{BadFile, StartError, Transport, about};
 
 /// How long calls that are still running may take to stop.
@@ -28,10 +29,16 @@ pub fn run(matches: &ArgMatches) -> Result<(), StartError> {
         .find(|known| known.name() == name)
         .ok_or(StartError::NoTransport)?;
     let options = LogOptions::from_arg_matches(matches).map_err(StartError::parts)?;
+    let file = options.log_file.as_deref();
+    let writes = options.log_level != LevelFilter::OFF;
+    if writes
+        && transport.owns_output()
+        && is_between_messages(file.map_or(Place::Error, Place::Path))
+    {
+        let path = file.unwrap_or_else(|| Path::new("/dev/stderr")).to_owned();
+        return Err(StartError::OnOutput { path });
+    }
     match &options.log_file {
-        Some(path) if transport.owns_output() && leads_to(path, Stream::Output) => {
-            return Err(StartError::OnOutput { path: path.clone() });
-        },
         Some(path) => log::start(
             options.log_level,
             append(path, OpenOptions::new())?,
