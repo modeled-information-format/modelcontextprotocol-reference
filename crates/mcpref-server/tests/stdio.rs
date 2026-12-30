@@ -167,7 +167,8 @@ mod stdio {
 
     #[test]
     fn a_problem_that_nobody_reads_does_not_keep_the_program() {
-        let long = "x".repeat(200_000);
+        // More than a pipe holds, and less than Linux allows for one argument.
+        let long = "x".repeat(100_000);
         let mut child = unheard(&["stdio", "--log-level", &long]);
         assert_eq!(ended(&mut child), Some(2));
     }
