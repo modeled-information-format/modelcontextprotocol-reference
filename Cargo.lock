@@ -1356,7 +1356,6 @@ name = "mcpref-subscriptions"
 version = "0.1.0"
 dependencies = [
  "mcpref-core",
- "mcpref-stdio",
  "rmcp",
  "serde_json",
  "tokio",

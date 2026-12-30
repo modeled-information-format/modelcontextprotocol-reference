@@ -12,7 +12,8 @@ The image is built `FROM scratch`: it holds the program and nothing else. You ne
    docker build --tag mcpref .
    ```
 
-   To choose the features, add `--build-arg FEATURES=` and a list. It needs at least one transport.
+   To choose the features, add `--build-arg FEATURES=` and a list with commas. The list replaces
+   the default features, and needs at least one transport.
    <!-- only: stdio -->
 2. Run it with nothing that it does not need:
 
@@ -45,6 +46,9 @@ To serve clients over HTTP, [run it on the network](serve-over-http.md#run-it-in
 
 <!-- only: stdio -->
 Remove `--network none` if one of your tools reaches another system.
+<!-- only: telemetry -->
+Remove it as well to send traces or to serve metrics.
+<!-- end: telemetry -->
 <!-- end: stdio -->
 
 <!-- only: tools -->

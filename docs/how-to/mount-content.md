@@ -72,8 +72,11 @@ asks the person before it uses one. Skills can also be in folders of their own, 
 the other fields of the header.
 <!-- end: skills -->
 
-The folder `content` in this repository holds samples. Replace them with your own. `just check` fails
-when a file there cannot be served.
+The folder `content` in this repository holds samples. Replace them with your own, and keep at
+least one file: the checks need the folder, and Git keeps no empty one.
+<!-- only: stdio -->
+`just check` fails when a file there cannot be served.
+<!-- end: stdio -->
 
 <!-- only: template -->
 In this repository, add `--features skills` to `cargo run`, because the samples include a skill and that feature is off
@@ -94,6 +97,13 @@ For a server over HTTP:
 ```bash
 cargo run --features http -- http --content content
 ```
+
+<!-- only: input -->
+With the feature `input` it also needs a key. See [Serve clients over HTTP](serve-over-http.md#try-it-on-this-computer).
+<!-- end: input -->
+<!-- only: server-card -->
+With the feature `server-card` it also needs `--public-url http://localhost:8080/mcp`.
+<!-- end: server-card -->
 <!-- end: http -->
 
 ## Build the image
@@ -112,7 +122,8 @@ cargo run --features http -- http --content content
 
 <!-- only: template -->
 In this repository, the server needs the feature `skills` for these samples too. Build its image with
-`--build-arg FEATURES=` and a list that has `skills`, such as `stdio,tools,resources,prompts,skills`.
+`--build-arg FEATURES=` and a list that has `skills`, such as `stdio,tools,resources,prompts,skills`. To serve
+over HTTP, write `http` in place of `stdio`.
 <!-- end: template -->
 
 A tag can be moved to other content. A digest cannot, so use the digest wherever you mount the image.
@@ -186,19 +197,20 @@ To ship each kind of content separately, mount an image for each one, such as on
 The server reads everything when it starts. If a file cannot be served, it stops and names each one with
 the reason. It refuses:
 
-- a symbolic link, a special file such as a pipe, and a file or folder whose name starts with a dot;
+- a symbolic link, a special file such as a pipe, and a file or folder whose name starts with a dot, has a control
+  character, or is not UTF-8;
 - anything at the top of the folder that it has no use for, such as a folder with a misspelled name, or
   one for a feature that is not built in;
 <!-- only: prompts -->
 - a file in `prompts` that does not end in `.md`, that is in a folder of its own, or whose name has anything
   but letters, digits, `-`, `_`, and `.`;
-- a prompt with a mistake in its header, with no text, or whose header and text name different arguments;
+- a prompt that is not UTF-8, with a mistake in its header, with no text, or whose header and text name different arguments;
 <!-- end: prompts -->
 <!-- only: resources -->
-- a mistake in `resources.toml`, such as a file that does not exist;
+- a `resources.toml` that is not UTF-8, or has a mistake, such as a file that does not exist;
 <!-- end: resources -->
 <!-- only: skills -->
-- a skill with a mistake in its header, a name that is not that of its folder, more than 512 files, or more than
+- a skill whose `SKILL.md` is not UTF-8, or with a mistake in its header, a name that is not that of its folder, more than 512 files, or more than
   16 MiB;
 - a file in `skills` that belongs to no skill;
 <!-- end: skills -->

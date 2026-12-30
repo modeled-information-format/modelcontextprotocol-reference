@@ -26,7 +26,8 @@ feature `server-card`.
    ```
 
 You write nothing for the card. It has the name, version, and description that the server gives to every client
-that connects. Change those in `crates/mcpref-server/src/about.rs`.
+that connects. Change the name and the description in `crates/mcpref-server/src/about.rs`, and the version in the main
+`Cargo.toml`.
 
 ## Behind a proxy
 

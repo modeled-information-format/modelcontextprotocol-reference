@@ -16,9 +16,12 @@ feature `apps`.
 
 2. Copy [page.html](../../crates/mcpref-apps/tests/page.html) to `crates/mcpref-custom/src/forecast.html`. It
    connects to the client, waits for the result, and shows it. Change what it shows.
-3. Describe the page, next to the tool:
+3. Describe the page, next to the tool. The compiler checks that the address starts with `ui://` and goes on with
+   letters, digits, and `-`, `_`, `.`, or `/`, and that the page starts with `<!doctype html>`:
 
    ```rust
+   use mcpref_apps::{Page, Shown};
+
    struct Forecast;
 
    impl Page for Forecast {
@@ -29,17 +32,20 @@ feature `apps`.
    }
    ```
 
-4. Name the page in the type of the result:
+4. Move the work into a function of its own, here `fn forecast(input: Input) -> Result<Text, ToolError>`. Then name
+   the page in the type of the result:
 
    ```rust
    type Output = Shown<Forecast, Text>;
 
    async fn run(&self, input: Input, _: CallContext) -> Result<Shown<Forecast, Text>, ToolError> {
-       Ok(Shown::new(Text(forecast(input)?)))
+       Ok(Shown::new(forecast(input)?))
    }
    ```
 
-5. Run the checks:
+5. In the tests at the end of the file, call `forecast(input)` in place of `Tool.run(input, context).await`, and
+   delete the lines for `context` and `Caller`. The tests then need no `async`, `.await`, or `tokio`.
+6. Run the checks:
 
    ```bash
    just check
@@ -49,7 +55,8 @@ The server now lists the page as a resource, and the tool links to it.
 
 ## Let the page reach other sites
 
-A page reaches nothing outside its frame unless you say so. Name each origin in `SETTINGS`:
+A page reaches nothing outside its frame unless you say so. Name each origin in `SETTINGS`, inside
+`impl Page`, and add `Settings` to the `use` line:
 
 ```rust
 const SETTINGS: Settings = Settings {
@@ -58,7 +65,8 @@ const SETTINGS: Settings = Settings {
 };
 ```
 
-The other settings are for scripts and images, inner pages, the camera and similar permissions, and the border.
+The other settings are `load` for scripts, images, and styles, `frames` for inner pages, `bases` for a `<base>`,
+`permissions` for the camera and the like, `domain` for an origin of its own, and `border`.
 The program does not compile with an origin that stands for every site, or that is not encrypted. A client may
 still allow less, so the page has to work without what it asked for.
 

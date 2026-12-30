@@ -11,7 +11,8 @@ created: 2026-12-29
 updated: 2026-12-29
 author: project owner
 project: modelcontextprotocol-reference
-related: []
+related:
+  - ADR-009-platform-mounts-content.md
 ---
 
 # ADR-010: The server stops when content is bad
@@ -102,7 +103,7 @@ Met when a test gives the server one of each kind of bad content, and the proble
 
 ## Related Decisions
 
-- None.
+- [ADR-009](ADR-009-platform-mounts-content.md)
 
 ## Links
 

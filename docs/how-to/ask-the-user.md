@@ -14,7 +14,7 @@ and a client that can show the question.
    ```
 
 2. Describe the answer. Each field is a text, a number, a boolean, or an enum without data, and its comment is
-   what the user reads:
+   what the user reads. So is the comment of each choice in an enum:
 
    ```rust
    #[derive(Deserialize, JsonSchema)]
@@ -24,7 +24,8 @@ and a client that can show the question.
    }
    ```
 
-3. Ask in `run`, before the tool changes anything:
+3. Add `use mcpref_input::Reply;` at the top of the file. In `run`, change the name of the last argument from `_` to
+   `context`. Then ask there, before the tool changes anything:
 
    ```rust
    let reply = mcpref_input::form::<Confirm>(&context, "confirm", "Remove event 42?")?;
@@ -33,10 +34,13 @@ and a client that can show the question.
    };
    ```
 
-   The comment of a choice in an enum is what the user sees for it.
-
    `"confirm"` names the question within the call. Give each question its own name. Pass the
    error on with `?` as it is: in an error of your own, the question would not reach the user.
+
+<!-- only: http -->
+Over HTTP, a server with this feature starts only with a key.
+[Serve clients over HTTP](serve-over-http.md#try-it-on-this-computer) shows how to make one.
+<!-- end: http -->
 
 ## What to keep in mind
 
@@ -47,7 +51,8 @@ and a client that can show the question.
   always changes in a question.
 - **Never ask for a password or another secret in a form**, because the client reads the answer. Send the user
   to a page of your own with `mcpref_input::page`. An accepted page means that the user agreed to open it, not
-  that they finished there.
+  that they finished there. Put nothing private in its address, and nothing that lets in whoever opens it. On
+  the page, check that the person who opened it is the user who was asked.
 - The user has ten minutes for each round. After that the call has to start again.
 - The answers travel through the client, signed but not encrypted. A changed one is refused, but a call can be
   repeated with the same answers. If something may happen only once, check that in the system you change.

@@ -8,10 +8,11 @@ tags:
   - tooling
 status: accepted
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-29
 author: project owner
 project: modelcontextprotocol-reference
-related: []
+related:
+  - ADR-008-script-sets-up-a-project.md
 ---
 
 # ADR-004: Projects are created with cargo-generate
@@ -122,7 +123,7 @@ Met when `just template` generates three projects and each one passes its own ch
 
 ## Related Decisions
 
-- None.
+- [ADR-008](ADR-008-script-sets-up-a-project.md)
 
 ## Links
 
@@ -160,5 +161,19 @@ Met when `just template` generates three projects and each one passes its own ch
 | Generated projects pass their own checks with no edits | `scripts/check-template.sh` | The whole file | compliant |
 
 **Summary:** The script generates five projects, two more than the decision asks for.
+
+**Action Required:** None.
+
+### 2026-12-29, after the documentation audit
+
+**Status:** Compliant
+
+**Findings:**
+
+| Finding | Files | Anchor | Assessment |
+|---|---|---|---|
+| Generation needs Node | `template/setup.mjs` | The whole file | compliant |
+
+**Summary:** Since ADR-008, generation needs Node as well, against the driver that asks for no other language's tools.
 
 **Action Required:** None.

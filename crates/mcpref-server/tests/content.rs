@@ -117,9 +117,12 @@ mod content {
         let list = request("resources/list", json!({}));
         let output = run(&root, &["--skip-bad-content"], &[list]);
         assert_eq!(output.status.code(), Some(0));
-        let resources = &lines(&output.stdout)[0]["result"]["resources"];
-        assert_eq!(resources.as_array().unwrap().len(), 1);
-        assert_eq!(resources[0]["uri"], "content:///good.md");
+        // A project can have resources of its own too.
+        let answer = &lines(&output.stdout)[0];
+        let all = answer["result"]["resources"].as_array().unwrap().iter();
+        let uris = all.map(|one| one["uri"].as_str().unwrap());
+        let mounted: Vec<_> = uris.filter(|uri| uri.starts_with("content:")).collect();
+        assert_eq!(mounted, ["content:///good.md"]);
         let events = lines(&output.stderr);
         let skipped = events.iter().filter(|e| e["event"] == "content_skipped");
         let count: u64 = skipped.map(|e| e["count"].as_u64().unwrap()).sum();

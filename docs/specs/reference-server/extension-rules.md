@@ -1,5 +1,7 @@
 ---
 diataxis_type: reference
+title: Rules of the Events and Server Cards extensions
+description: Each rule that the two extensions state for a server with the word MUST, and the test that shows it.
 ---
 
 # Rules of the Events and Server Cards extensions
@@ -7,8 +9,8 @@ diataxis_type: reference
 The conformance suite has no scenarios for these two extensions. So this page lists each rule that their
 specifications state for a server with the word "MUST", and the test that shows it. It is the gate of Phase 5.
 
-`just check` fails if a test named here does not exist, or if a rule has neither a test nor a reason. A
-reason starts with "Does not apply", or names a file in `scripts/`. The first word of each test is its crate,
+`just check` fails if a test or file named here does not exist, or if a rule has neither one nor a reason that starts
+with "Does not apply", or with "Known gap" and the date on which the owner accepted it. A row can also explain itself. The first word of each test is its crate,
 without `mcpref-`.
 
 ## Events

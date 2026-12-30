@@ -134,3 +134,18 @@ pub fn is_safe(url: &str) -> bool {
         _ => false,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_program_holds_the_authorities_that_mozilla_trusts() {
+        let trusts = trusted(None).unwrap();
+        let RootCerts::Specific(roots) = trusts.root_certs() else {
+            unreachable!("the certificates come from somewhere else");
+        };
+        assert_eq!(roots.len(), TLS_SERVER_ROOT_CERTS.len());
+        assert!(roots.len() > 50, "{}", roots.len());
+    }
+}

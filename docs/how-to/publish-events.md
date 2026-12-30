@@ -28,8 +28,10 @@ The server can also [send events to a webhook](send-events-to-webhooks.md).
      the rest. The limit is 64 KiB.
    - `access`, to say who may hear of the event. Until you do, the answer is nobody. If you cannot find out,
      refuse. The server asks this for each poll. For a stream it asks at the start, before it sends events, and
-     at least once a minute while the client keeps up. For a webhook it asks when the client subscribes, and
-     before each delivery.
+     at least once a minute while the client keeps up.
+     <!-- only: events-webhook -->
+     For a webhook it asks when the client subscribes, and before each delivery.
+     <!-- end: events-webhook -->
    - `matches`, to say whether the client's arguments ask for this one.
 3. Correct the tests at the end of the file.
 4. Publish what happens, after it happened:
@@ -58,11 +60,18 @@ The server can also [send events to a webhook](send-events-to-webhooks.md).
    <!-- end: stdio -->
    <!-- only: http -->
 
-   Or over HTTP:
+   Over HTTP:
 
    ```bash
    cargo run --features events,http -- http
    ```
+
+   <!-- only: input -->
+   With the feature `input` it also needs a key. See [Serve clients over HTTP](serve-over-http.md#try-it-on-this-computer).
+   <!-- end: input -->
+   <!-- only: server-card -->
+   With the feature `server-card` it also needs `--public-url http://localhost:8080/mcp`.
+   <!-- end: server-card -->
    <!-- end: http -->
 
 <!-- only: tools -->
@@ -85,7 +94,7 @@ The server can also [send events to a webhook](send-events-to-webhooks.md).
    This fails only if the payload is too large, or is not a struct with named fields. If the tool has made its
    change by then, say so in the error, so that the client does not make it twice.
 
-A tool built like this always needs the feature `events`.
+Without the feature `events` the tool still works, but no client can hear of the event.
 <!-- end: tools -->
 
 ## What to keep in mind

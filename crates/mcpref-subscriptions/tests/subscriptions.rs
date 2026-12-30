@@ -104,6 +104,19 @@ mod subscriptions {
             .prompts(Arc::new(Fixed))
     }
 
+    /// As the transports do: the subscriptions hear of the end first, so that they can say goodbye.
+    async fn serve(server: Server, far: DuplexStream, stop: CancellationToken) {
+        let (closing, over) = (server.closing().clone(), CancellationToken::new());
+        let running = rmcp::service::serve_server_with_ct(server, far, over.clone());
+        let waiting = running.await.unwrap().waiting();
+        tokio::spawn(async move {
+            stop.cancelled().await;
+            closing.cancel();
+            over.cancel();
+        });
+        waiting.await.unwrap();
+    }
+
     struct Client {
         input: WriteHalf<DuplexStream>,
         output: BufReader<ReadHalf<DuplexStream>>,
@@ -112,12 +125,10 @@ mod subscriptions {
     }
 
     impl Client {
-        fn new(server: Server, room: usize) -> Self {
+        fn new(server: &Server, room: usize) -> Self {
             let (near, far) = tokio::io::duplex(room);
             let stop = CancellationToken::new();
-            let (read, write) = tokio::io::split(far);
-            let serving = mcpref_stdio::serve_on(server, read, write, stop.clone());
-            let ended = tokio::spawn(async { serving.await.unwrap() });
+            let ended = tokio::spawn(serve(server.connection(), far, stop.clone()));
             let (output, input) = tokio::io::split(near);
             Self {
                 input,
@@ -129,7 +140,7 @@ mod subscriptions {
 
         fn live(live: &Live) -> Self {
             let server = builder(live).subscriptions(Arc::new(Subscriptions::default()));
-            Self::new(server.build().unwrap(), 1 << 16)
+            Self::new(&server.build().unwrap(), 1 << 16)
         }
 
         async fn send(&mut self, id: u32, method: &str, mut params: Value) {
@@ -238,7 +249,7 @@ mod subscriptions {
         let live = Live::default();
         let server = builder(&live).subscriptions(Arc::new(Subscriptions::default()));
         // So small that the server is still writing its first message when the change comes.
-        let mut client = Client::new(server.build().unwrap(), 16);
+        let mut client = Client::new(&server.build().unwrap(), 16);
         client.listen(1, json!({"toolsListChanged": true})).await;
         let first = client.output.fill_buf();
         let first = tokio::time::timeout(Duration::from_secs(5), first).await;
@@ -291,13 +302,6 @@ mod subscriptions {
     }
 
     #[tokio::test]
-    async fn a_subscription_ends_with_a_result_when_the_input_ends() {
-        let mut client = listening().await;
-        client.input.shutdown().await.unwrap();
-        ends_well(client).await;
-    }
-
-    #[tokio::test]
     async fn a_subscription_ends_with_a_result_when_the_server_is_told_to_stop() {
         let client = listening().await;
         client.stop.cancel();
@@ -309,13 +313,13 @@ mod subscriptions {
         let live = Live::default();
         let server = builder(&live).subscriptions(Arc::new(Subscriptions::default()));
         let server = server.build().unwrap();
-        let mut leaves = Client::new(server.clone(), 1 << 16);
-        let mut stays = Client::new(server.clone(), 1 << 16);
+        let mut leaves = Client::new(&server, 1 << 16);
+        let mut stays = Client::new(&server, 1 << 16);
         for client in [&mut leaves, &mut stays] {
             client.listen(1, json!({"toolsListChanged": true})).await;
             client.hears(OPEN, 1).await;
         }
-        leaves.input.shutdown().await.unwrap();
+        leaves.stop.cancel();
         ends_well(leaves).await;
         live.0.report(&Change::Tools);
         stays.hears(TOOLS, 1).await;
@@ -327,7 +331,7 @@ mod subscriptions {
     #[tokio::test]
     async fn without_the_feature_nothing_is_offered() {
         let live = Live::default();
-        let mut client = Client::new(builder(&live).build().unwrap(), 1 << 16);
+        let mut client = Client::new(&builder(&live).build().unwrap(), 1 << 16);
         let about = client.answers(1).await;
         let can = &about["result"]["capabilities"];
         assert_eq!((&can["tools"], &can["resources"]), (&json!({}), &json!({})));

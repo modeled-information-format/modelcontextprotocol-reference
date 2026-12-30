@@ -373,6 +373,29 @@ mod server {
         assert_eq!(last["tools"][0]["name"], "tool_100");
         assert_eq!(last["tools"].as_array().unwrap().len(), 50);
         assert!(last.get("nextCursor").is_none());
+        for hint in ["cacheScope", "ttlMs"] {
+            assert_eq!(last[hint], first[hint], "{hint}");
+        }
+    }
+
+    #[tokio::test]
+    async fn every_client_gets_the_same_lists() {
+        let server = builder()
+            .tools(Arc::new(Tools::default()))
+            .resources(Arc::new(Shelf("b:", &["b:2", "b:1"])))
+            .resources(Arc::new(Shelf("a:", &["a:1"])))
+            .prompts(Arc::new(Greeting("b")))
+            .prompts(Arc::new(Greeting("a")))
+            .build()
+            .unwrap();
+        let mut one = Client::connect(server.clone());
+        let mut other = Client::connect(server);
+        for kind in ["tools", "resources", "prompts"] {
+            let method = format!("{kind}/list");
+            let list = one.ask(&method, json!({})).await;
+            assert!(list["result"][kind].is_array(), "{list}");
+            assert_eq!(list, other.ask(&method, json!({})).await);
+        }
     }
 
     #[tokio::test]

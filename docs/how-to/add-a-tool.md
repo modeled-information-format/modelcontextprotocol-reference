@@ -35,11 +35,15 @@ You need the tools that [CONTRIBUTING.md](../../CONTRIBUTING.md) lists.
 
 ## If the tool changes something
 
-Implement `WriteTool` instead of `ReadTool`, and add it with `registry.write`. You also give:
+Implement `WriteTool` instead of `ReadTool`, here and in the `use` line, and add it with `registry.write`. It has no
+`sample`. In its place you give:
 
 - `target`: what a call changes, for the audit log, such as `event 42`. Never put private text in it.
 - `stand_in`: the same tool with a harmless replacement for what it changes. The safety tests use only
   this, so that they never make a real change.
+
+Clients see two more constants, and may ask the user because of them. Set `DESTRUCTIVE` to `false` if the tool only adds
+something, and `IDEMPOTENT` to `true` if a second call with the same arguments changes nothing more.
 
 The tool stays off until the server is started with `--allow-writes` and `--audit-file PATH`.
 
@@ -75,7 +79,8 @@ leave the tool out. Never do this with private text: proxies often log headers.
 
 ## If the tool can return a lot
 
-A result of more than 25,000 characters is refused, not shortened. Add a `cursor` to `Input`, and use
+If the tool only reads, a result of more than 25,000 characters is refused, not shortened. The operator can change that
+number with `--max-result-characters`. Add a `cursor` to `Input`, and use
 `page_items` or `page_text` from `mcpref-tools`.
 
 <!-- only: example -->

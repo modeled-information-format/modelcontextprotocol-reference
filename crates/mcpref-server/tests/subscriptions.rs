@@ -16,8 +16,9 @@ mod subscriptions {
         json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params})
     }
 
+    /// The input ends while both subscriptions are open.
     #[test]
-    fn a_subscription_does_not_count_towards_the_limit_on_calls() {
+    fn a_subscription_does_not_count_towards_the_limit_on_calls_and_ends_with_the_input() {
         let mut child = Command::new(env!("CARGO_BIN_EXE_mcpref"))
             .args(["stdio", "--max-calls", "1"])
             .stdin(Stdio::piped())
@@ -39,11 +40,19 @@ mod subscriptions {
         let output = child.wait_with_output().unwrap();
         assert_eq!(output.status.code(), Some(0));
         let text = String::from_utf8(output.stdout).unwrap();
-        let answers = text.lines().map(|line| serde_json::from_str(line).unwrap());
-        let mut answers: Vec<Value> = answers.filter(|one: &Value| one["id"].is_u64()).collect();
+        let said = text.lines().map(|line| serde_json::from_str(line).unwrap());
+        let (mut answers, notices): (Vec<Value>, Vec<Value>) =
+            said.partition(|one: &Value| one["id"].is_u64());
         answers.sort_by_key(|one| one["id"].as_u64());
         let ids: Vec<_> = answers.iter().map(|one| &one["id"]).collect();
         assert_eq!(ids, [1, 2, 3], "{text}");
         assert_eq!(answers[2]["result"]["isError"], false, "{text}");
+        for (id, answer) in (1..).zip(&answers[..2]) {
+            assert_eq!(answer["result"]["resultType"], "complete", "{text}");
+            let goodbye = |one: &&Value| {
+                one["method"] == "notifications/cancelled" && one["params"]["requestId"] == id
+            };
+            assert_eq!(notices.iter().filter(goodbye).count(), 1, "{text}");
+        }
     }
 }

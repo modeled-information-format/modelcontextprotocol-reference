@@ -30,7 +30,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - Subscriptions: a provider written in code can report that a list or resource changed, and each client that
   subscribed is told. A subscription ends with a notification and a result when the server stops.
 - Streamable HTTP, off by default. The server listens only on this computer, checks the `Host` and `Origin` of each
-  request, answers `/livez` and `/readyz`, and finishes running requests before it stops. It refuses to
+  request for the protocol, answers `/livez` and `/readyz`, and finishes running requests before it stops. It refuses to
   start where others could reach it without authorization or HTTPS, unless an option accepts that by name.
 - Authorization over HTTP, off by default: the server publishes where to get a token, and accepts only an
   unexpired one that a configured issuer signed for this server. Tools that change something need a scope of their own.
@@ -50,12 +50,12 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - Events, off by default: a client polls for what happened in another system, or keeps a stream open. The author
   has to say who may hear of each event. `just new event NAME` adds one with a test.
 - Events by webhook, off by default and only with authorization. The server sends to an address only if it is on the
-  public internet and has agreed, signs each message, and sends it again if it does not arrive.
+  public internet, and has agreed or is on a host that the operator trusts. It signs each message, and sends it again if it does not arrive.
 - The official conformance suite runs in `just check`. A result that is not the listed one fails it.
 - A sample content image that holds only files, and a guide to mount it in Docker and Kubernetes.
 - A page that maps each rule of the specification to its test, and one that shows the evidence for each requirement.
   `just check` fails when either names something that does not exist.
-- One full read of all phases, with its fixes: a slow log, a slow audit disk, or a provider that panics no longer
-  leaves clients without an answer, and one caller cannot use up all tasks.
+- A slow log, a slow audit disk, or a provider that panics does not leave clients without an answer, and one caller with
+  a token cannot use up all tasks.
 - A tutorial, and a page that says what each feature adds and needs.
 - `just evaluate` asks a model ten questions about invented documents through a real client.

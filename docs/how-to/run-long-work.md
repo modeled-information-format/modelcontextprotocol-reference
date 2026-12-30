@@ -14,7 +14,14 @@ the feature `tasks`.
    mcpref-tasks.workspace = true
    ```
 
-2. Let the tool return a task. The first argument is the longest time that the work may take:
+2. Move the work into a function of its own, such as
+   `async fn make_report(input: Input) -> Result<Text, ToolError>`.
+3. Let the tool return a task that calls it. The first argument is the longest time that the work may take:
+
+   ```rust
+   use std::time::Duration;
+   use mcpref_tasks::Task;
+   ```
 
    ```rust
    type Output = Task<Text>;
@@ -22,13 +29,14 @@ the feature `tasks`.
    async fn run(&self, input: Input, _: CallContext) -> Result<Task<Text>, ToolError> {
        Ok(Task::new(Duration::from_secs(600), |task| async move {
            task.say("reading the numbers");
-           let report = make_report(input).await?;
-           Ok(Text(report))
+           make_report(input).await
        }))
    }
    ```
 
-3. Run the checks. The safety tests also run the task of the sample arguments, for at most 30 seconds:
+4. In the tests at the end of the file, call `make_report(input).await` in place of `Tool.run(input, context).await`,
+   and delete the lines for `context` and `Caller`. A test cannot look into a task, so it tests the work itself.
+5. Run the checks. The safety tests also run the task of the sample arguments, for at most 30 seconds:
 
    ```bash
    just check
@@ -48,6 +56,7 @@ let reply = task
     .await?;
 ```
 
+- The time that the user takes counts toward the longest time of the task, so allow for it.
 - Only the questions run again when the answers are there, so do nothing else in `task.ask`.
 - If the client cannot show the question, `task.ask` gives an error.
 - To ask before the task starts, ask in `run` as [any other tool does](ask-the-user.md).
