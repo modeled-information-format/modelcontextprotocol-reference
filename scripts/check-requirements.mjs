@@ -72,6 +72,14 @@ for (const [number, row] of evidence) {
 }
 for (const r of defined) if (!evidence.has(r)) problems.push(`requirement ${r} has no evidence`);
 
+// The page of the features says the same as the question for a new project, and as Cargo.
+const offered = [.../^choices = \[(.*)\]/m.exec(readFileSync('cargo-generate.toml', 'utf8'))[1].matchAll(/"([\w-]+)"/g)].map((m) => m[1]);
+const cargo = readFileSync('crates/mcpref-server/Cargo.toml', 'utf8');
+const needs = (one) => [...new RegExp(`^${one} = \\[(.*)\\]`, 'm').exec(cargo)[1].matchAll(/"([\w-]+)"/g)].map((m) => m[1]).filter((name) => offered.includes(name)).sort().join();
+const listed = new Map([...readFileSync('docs/reference/features.md', 'utf8').matchAll(/^\| `([\w-]+)` \|[^|]*\|([^|]*)\|/gm)].map((m) => [m[1], [...m[2].matchAll(/`([\w-]+)`/g)].map((n) => n[1]).sort().join()]));
+for (const one of offered) if (listed.get(one) !== needs(one)) problems.push(`features.md: '${one}' is missing, or it needs '${needs(one)}'`);
+for (const one of listed.keys()) if (!offered.includes(one)) problems.push(`features.md has '${one}', which is not offered`);
+
 if (process.argv.includes('--show')) for (const row of evidence.values()) console.log(row.slice(2, -2).replace(' | ', '  '));
 console.log(problems.length ? problems.join('\n') : `ok: ${defined.size} requirements, all with a task and evidence, and ${tests} times a test is named`);
 process.exit(problems.length ? 1 : 0);
