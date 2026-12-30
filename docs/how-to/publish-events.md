@@ -2,7 +2,7 @@
 id: cd4f4ce3-256b-4ce7-8283-885f0017e6e3
 type: procedural
 created: '2026-12-29T22:38:56Z'
-modified: '2026-12-30T03:29:01Z'
+modified: '2026-12-30T03:33:55Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to tell clients about events"
@@ -13,8 +13,8 @@ tags:
   - publish-events
 temporal:
   '@type': TemporalMetadata
-  validFrom: '2026-12-30T03:29:01Z'
-  recordedAt: '2026-12-30T03:29:01Z'
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
 relationships:
   - type: relates-to
     target: /how-to/send-events-to-webhooks.md

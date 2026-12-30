@@ -2,7 +2,7 @@
 id: 3dd2a223-dad4-4118-b1e4-e4062c77f018
 type: procedural
 created: '2026-12-30T03:13:16Z'
-modified: '2026-12-30T03:29:01Z'
+modified: '2026-12-30T03:33:55Z'
 namespace: tutorials/mcp-server
 diataxis_type: tutorial
 title: "Ship skills and resources in an image"
@@ -13,8 +13,8 @@ tags:
   - first-content-image
 temporal:
   '@type': TemporalMetadata
-  validFrom: '2026-12-30T03:29:01Z'
-  recordedAt: '2026-12-30T03:29:01Z'
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
 relationships:
   - type: relates-to
     target: /explanation/what-keeps-the-server-safe.md

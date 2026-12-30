@@ -2,7 +2,7 @@
 id: d1bacf30-7942-41d6-be3d-37a0ca307eac
 type: procedural
 created: '2026-12-30T01:25:03Z'
-modified: '2026-12-30T03:29:01Z'
+modified: '2026-12-30T03:33:55Z'
 namespace: tutorials/mcp-server
 diataxis_type: tutorial
 title: "Build your first server"
@@ -13,8 +13,8 @@ tags:
   - first-server
 temporal:
   '@type': TemporalMetadata
-  validFrom: '2026-12-30T03:29:01Z'
-  recordedAt: '2026-12-30T03:29:01Z'
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
 relationships:
   - type: relates-to
     target: /explanation/how-the-server-is-built.md

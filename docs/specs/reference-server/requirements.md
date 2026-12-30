@@ -2,7 +2,7 @@
 id: 64067961-9c23-408a-aa1b-532cf1e77e2a
 type: semantic
 created: '2026-12-29T13:22:30Z'
-modified: '2026-12-30T03:29:01Z'
+modified: '2026-12-30T03:33:55Z'
 namespace: specs/mcp-server
 title: "Requirements: MCP reference server template"
 description: "What the template must do."
@@ -12,8 +12,8 @@ tags:
   - requirements
 temporal:
   '@type': TemporalMetadata
-  validFrom: '2026-12-30T03:29:01Z'
-  recordedAt: '2026-12-30T03:29:01Z'
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
 relationships:
   - type: relates-to
     target: /specs/reference-server/design.md

@@ -2,7 +2,7 @@
 id: 4aa9ed13-5809-4216-a8c8-7bb130b4a90f
 type: procedural
 created: '2026-12-29T17:28:45Z'
-modified: '2026-12-30T03:29:01Z'
+modified: '2026-12-30T03:33:55Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to check who calls"
@@ -13,8 +13,8 @@ tags:
   - check-callers
 temporal:
   '@type': TemporalMetadata
-  validFrom: '2026-12-30T03:29:01Z'
-  recordedAt: '2026-12-30T03:29:01Z'
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
 relationships:
   - type: relates-to
     target: /how-to/let-programs-in.md
@@ -89,7 +89,7 @@ This page is about callers who sign in. For a job that has no user, also see
    authorization server there.
 6. Give your client the public address. It gets a token from your authorization server, and the server then answers it.
 
-[What keeps the server safe](../explanation/what-keeps-the-server-safe.md#a-token-proves-who-calls) says how the server
+[Understanding what keeps the server safe](../explanation/what-keeps-the-server-safe.md#a-token-proves-who-calls) says how the server
 checks a token.
 
 ## Choose the scopes

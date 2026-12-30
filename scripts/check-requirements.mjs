@@ -87,16 +87,17 @@ const ids = new Map();
 const pages = readdirSync('docs', { recursive: true }).filter((page) => page.endsWith('.md') && !page.startsWith('adr'));
 for (const page of pages) {
   const [, head, body] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(readFileSync(`docs/${page}`, 'utf8')) ?? [null, '', ''];
-  const field = (name) => new RegExp(`^${name}: '?([^'\\n]+)`, 'm').exec(head)?.[1];
+  const field = (name) => new RegExp(`^${name}: (['"]?)([^'"\\n>|][^\\n]*?)\\1$`, 'm').exec(head)?.[2];
   for (const name of ['type', 'created', 'modified', 'namespace', 'title', 'description']) if (!field(name)) problems.push(`docs/${page} has no ${name} in its header`);
   const id = field('id');
   if (!/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/.test(id)) problems.push(`docs/${page} has no UUID as its id`);
   else if (ids.has(id)) problems.push(`docs/${page} has the id of docs/${ids.get(id)}`);
   ids.set(id, page);
   if (page === 'README.md') continue;
-  const links = [...body.replace(/^ *```[\s\S]*?^ *```/gm, '').matchAll(/\]\(([^)#\s:]+\.md)/g)].map((m) => posix.join(posix.dirname(page), m[1])).filter((to) => pages.includes(to) && to !== page && to !== 'README.md');
+  const links = [...body.replace(/^ *```[\s\S]*?^ *```/gm, '').matchAll(/\]\(([^)#\s:]+\.md)/g)].map((m) => posix.join(posix.dirname(page), m[1]));
   const named = [...head.matchAll(/^ {4}target: \/(.+)$/gm)].map((m) => m[1]);
-  for (const to of new Set(links)) if (!named.includes(to)) problems.push(`docs/${page} links to ${to}, which its header does not name`);
+  const expected = links.filter((to) => pages.includes(to) && to !== page && to !== 'README.md');
+  for (const to of new Set(expected)) if (!named.includes(to)) problems.push(`docs/${page} links to ${to}, which its header does not name`);
   for (const to of named) if (!links.includes(to)) problems.push(`docs/${page} names ${to} in its header, and does not link to it`);
 }
 

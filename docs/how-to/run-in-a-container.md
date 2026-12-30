@@ -2,7 +2,7 @@
 id: f97d9cb3-01d8-48c8-a82c-52f38078a1bf
 type: procedural
 created: '2026-12-29T13:22:32Z'
-modified: '2026-12-30T03:29:01Z'
+modified: '2026-12-30T03:33:55Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to run the server in a container"
@@ -13,8 +13,8 @@ tags:
   - run-in-a-container
 temporal:
   '@type': TemporalMetadata
-  validFrom: '2026-12-30T03:29:01Z'
-  recordedAt: '2026-12-30T03:29:01Z'
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
 relationships:
   - type: relates-to
     target: /how-to/serve-over-http.md
@@ -99,7 +99,7 @@ Remove it as well to send traces or to serve metrics.
 <!-- end: stdio -->
 
 [Command line](../reference/command-line.md) lists the options that you can add at the end of the command.
-[What keeps the server safe](../explanation/what-keeps-the-server-safe.md#little-to-attack) says why the image holds
+[Understanding what keeps the server safe](../explanation/what-keeps-the-server-safe.md#little-to-attack) says why the image holds
 only the program.
 
 <!-- only: tools -->
@@ -141,5 +141,5 @@ To give the server files to serve, [mount a content image](mount-content.md).
    just container
    ```
 
-2. Look for a line that starts with `ok: amd64`, and one that starts with `ok: arm64`. Each image then holds only the
+2. Look for a line with the size for each processor, such as `ok: amd64, 9000 KiB` and `ok: arm64, 8000 KiB`. Each image then holds only the
    program, runs with these limits, answers a client, and stops when it is asked to.

@@ -2,7 +2,7 @@
 id: e0eff7de-7a30-46cb-b122-aacdf2096fa7
 type: semantic
 created: '2026-12-30T03:13:16Z'
-modified: '2026-12-30T03:29:01Z'
+modified: '2026-12-30T03:33:55Z'
 namespace: explanation/mcp-server
 diataxis_type: explanation
 title: "Why the server is built from small crates"
@@ -13,8 +13,8 @@ tags:
   - how-the-server-is-built
 temporal:
   '@type': TemporalMetadata
-  validFrom: '2026-12-30T03:29:01Z'
-  recordedAt: '2026-12-30T03:29:01Z'
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
 relationships:
   - type: relates-to
     target: /explanation/what-keeps-the-server-safe.md
@@ -153,8 +153,8 @@ the answer, so all copies need the same key. That is why a server on the network
 
 This decides how such a tool runs. It starts from the top each time, and stops at the first question that has no answer yet. The
 answers are signed but not encrypted, so the user can read them. An answer that was changed is refused, but the same call can be
-sent twice with the same answers. An answer counts only for the question that the user saw: if the message or the fields are
-different when the tool runs again, the user is asked again.
+sent twice with the same answers. An answer counts only for the question that the user saw: if the message, the fields, or the address
+of a page are different when the tool runs again, the user is asked again.
 <!-- end: input -->
 <!-- only: subscriptions -->
 

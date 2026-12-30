@@ -2,7 +2,7 @@
 id: 879cb557-f388-4d5a-b32e-126011e786f3
 type: procedural
 created: '2026-12-29T22:38:56Z'
-modified: '2026-12-30T03:29:01Z'
+modified: '2026-12-30T03:33:55Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to tell clients about the server before they connect"
@@ -13,8 +13,8 @@ tags:
   - publish-a-card
 temporal:
   '@type': TemporalMetadata
-  validFrom: '2026-12-30T03:29:01Z'
-  recordedAt: '2026-12-30T03:29:01Z'
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
 relationships:
   - type: relates-to
     target: /how-to/serve-over-http.md
@@ -91,7 +91,7 @@ connect, and which version of the protocol it speaks. An AI Catalog says where t
 ## Who can read them
 
 Everyone can read both, from any web page and without a token, even if the rest of the server needs one.
-[What keeps the server safe](../explanation/what-keeps-the-server-safe.md#it-does-not-open-by-accident) says what else is
+[Understanding what keeps the server safe](../explanation/what-keeps-the-server-safe.md#it-does-not-open-by-accident) says what else is
 open.
 
 After a change, allow an hour: a reader may keep each one that long before it asks again.

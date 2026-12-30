@@ -2,7 +2,7 @@
 id: daf026da-dc65-4306-83f1-32a1ddc6a051
 type: procedural
 created: '2026-12-29T22:38:57Z'
-modified: '2026-12-30T03:29:01Z'
+modified: '2026-12-30T03:33:55Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to send events to webhooks"
@@ -13,8 +13,8 @@ tags:
   - send-events-to-webhooks
 temporal:
   '@type': TemporalMetadata
-  validFrom: '2026-12-30T03:29:01Z'
-  recordedAt: '2026-12-30T03:29:01Z'
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
 relationships:
   - type: relates-to
     target: /how-to/publish-events.md
@@ -58,14 +58,15 @@ client names.
 ## Turn webhooks on
 
 1. Let the server reach the public internet over HTTPS. It does not use a proxy for webhooks.
-2. Start the server with the feature:
+2. If a company's own authority signed the certificate of a receiver, get its file. You add it with `--ca-file` in the next
+   step.
+3. Start the server with the feature:
 
    ```bash
    cargo run --features events-webhook -- http \
      --public-url https://mcp.example.com/mcp --issuer https://login.example.com
    ```
 
-3. If a company's own authority signed the certificate of a receiver, add `--ca-file`.
 4. Look at the list of events. `events/list` now shows `webhook` as a way of delivery for each one.
 
 You write nothing more. Every event that a client can poll can also go to a webhook, and `access` in the event decides
@@ -112,13 +113,14 @@ Do this only if all addresses on a host belong to you. The server then does not 
   [Webhooks go only outside](../explanation/what-keeps-the-server-safe.md#webhooks-go-only-outside) says why.
 - **Run one copy of the server.** Subscriptions are in memory. A restart loses them, and another copy does not know them.
 - **If `lastError` is `http_4xx`,** the address may redirect. Use the address that it leads to.
-- **If `lastError` is `timeout`,** `access` may have taken longer than 5 seconds. Make it faster.
+- **If `lastError` is `timeout`,** the receiver did not answer within 5 seconds, or `access` took longer than that. Make the
+  slow one faster.
 - **If the log has `webhook_given_up`,** an event did not arrive in five attempts over about 8 minutes. The client can still
   get it with `events/poll` and a cursor from before the event, as long as the feed holds it. To renew with an old cursor
   does not help.
 - **If the log has `webhook_ended` with `panicked`,** the code of the event failed, and its subscriptions are over. Correct
   the code. The client got the error `-32603`.
-- **If a subscription is refused with `verificationsPerMinute`,** the client asked for too many new addresses. Wait a minute,
-  or trust the host.
+- **If a subscription is refused with `verificationsPerMinute`,** too many new addresses were asked in this minute,
+  for this caller or on this host. Wait a minute, or trust the host.
 - **If there are too many subscriptions,** change the limit with `--max-webhooks`.
   [Command line](../reference/command-line.md) describes this option and the others.

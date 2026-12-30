@@ -2,7 +2,7 @@
 id: aa3becbf-1418-4176-b524-ea4fb97cead7
 type: procedural
 created: '2026-12-29T15:11:24Z'
-modified: '2026-12-30T03:29:01Z'
+modified: '2026-12-30T03:33:55Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to ask the user"
@@ -13,8 +13,8 @@ tags:
   - ask-the-user
 temporal:
   '@type': TemporalMetadata
-  validFrom: '2026-12-30T03:29:01Z'
-  recordedAt: '2026-12-30T03:29:01Z'
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
 relationships:
   - type: relates-to
     target: /how-to/add-a-tool.md
@@ -97,7 +97,7 @@ When a client calls the tool now, the user sees "Remove event 42?", and the tool
 - If something may happen only once, check that in the system you change. A call can be repeated with the same answers.
 - If the client cannot show the question, the call is refused with the code `-32021`.
 
-[How the server is built](../explanation/how-the-server-is-built.md#little-is-remembered) says where the state of a
+[Why the server is built from small crates](../explanation/how-the-server-is-built.md#little-is-remembered) says where the state of a
 question is kept.
 
 Prompts and resources that you write in code can ask in the same way. Where the question has no answer yet, they

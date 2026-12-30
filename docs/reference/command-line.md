@@ -2,7 +2,7 @@
 id: f980a232-9abb-432f-8638-21309c7cbe38
 type: semantic
 created: '2026-12-29T13:22:31Z'
-modified: '2026-12-30T03:29:01Z'
+modified: '2026-12-30T03:33:55Z'
 namespace: reference/mcp-server
 diataxis_type: reference
 title: "Command line"
@@ -13,8 +13,8 @@ tags:
   - command-line
 temporal:
   '@type': TemporalMetadata
-  validFrom: '2026-12-30T03:29:01Z'
-  recordedAt: '2026-12-30T03:29:01Z'
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
 relationships:
   - type: relates-to
     target: /explanation/what-keeps-the-server-safe.md
@@ -65,8 +65,8 @@ mcpref --help
 mcpref --version
 ```
 
-[Understanding what keeps the server safe](../explanation/what-keeps-the-server-safe.md) holds the reasons for the refusals and
-limits on this page.
+[Understanding what keeps the server safe](../explanation/what-keeps-the-server-safe.md) holds the reasons for the most
+important refusals and limits.
 
 ## Transports
 
@@ -172,7 +172,7 @@ Guide: [Add a tool](../how-to/add-a-tool.md).
 | `--allow-writes` | Off | Needs `--audit-file` | Turn on the tools that change something |
 | `--audit-file PATH` | None | Needs `--allow-writes` | Add a record of every change to this file. A new file can be read only by the user that runs the program |
 | `--max-result-characters NUMBER` | 25000 | At least 1 | The longest result or error of a tool that only reads, and the longest error when a call is refused. A longer one is refused, never shortened. An error of under about 70 characters is always kept |
-| `--max-calls NUMBER` | 32 | From 1 to 256 | How many tool calls may run at once. The next one is told to try again. |
+| `--max-calls NUMBER` | 32 | From 1 to 256 | How many tool calls may run at once. The next one is told to try again |
 
 <!-- only: input -->
 A result for which the user answered a question is never refused for its length.
@@ -220,6 +220,16 @@ These options have no effect without `--issuer`. Guide:
 |---|---|---|---|
 | `--max-webhooks NUMBER` | 1000 | From 1 to 10000 | How many webhook subscriptions there may be. One caller can have a tenth of them, and at least one |
 | `--trust-webhook-host URL` | None | Can be repeated | Send events to every address on this host and port without asking it first, such as `https://hooks.example.com`. The port is 443 unless given |
+
+These limits are fixed:
+
+| What | For one caller | For one caller on one host | For one host |
+|---|---|---|---|
+| Deliveries on their way at once | 8 | None | None |
+| First messages to a new address on their way at once | 4 | None | None |
+| First messages to a new address in a minute | 30 | 10 | 60 |
+
+A trusted host gets no first message, so the last two do not count there.
 <!-- end: events-webhook -->
 
 <!-- only: tasks -->
@@ -229,7 +239,7 @@ Guide: [Run long work as a task](../how-to/run-long-work.md).
 
 | Option | Default | Rules | Meaning |
 |---|---|---|---|
-| `--max-tasks NUMBER` | 32 | From 1 to 128 | How many tasks may run at once. One caller with a token may have half of them, and may keep 100 with those that have ended. A call that would start another one is told to try again. |
+| `--max-tasks NUMBER` | 32 | From 1 to 128 | How many tasks may run at once. One caller with a token may have half of them, and may keep 100 with those that have ended. A call that would start another one is told to try again |
 | `--max-task-seconds SECONDS` | 3600 | From 1 to 604800, which is a week | The longest that a task may take, whatever its tool allows |
 <!-- end: tasks -->
 

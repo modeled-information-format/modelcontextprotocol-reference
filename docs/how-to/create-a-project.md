@@ -2,7 +2,7 @@
 id: 20579d8f-5b9f-4f11-8105-5b5993dd659c
 type: procedural
 created: '2026-12-29T13:22:32Z'
-modified: '2026-12-30T03:29:01Z'
+modified: '2026-12-30T03:33:55Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to create a project from the template"
@@ -13,8 +13,8 @@ tags:
   - create-a-project
 temporal:
   '@type': TemporalMetadata
-  validFrom: '2026-12-30T03:29:01Z'
-  recordedAt: '2026-12-30T03:29:01Z'
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
 relationships:
   - type: relates-to
     target: /reference/features.md
@@ -64,7 +64,7 @@ Do this when you start a new MCP server. You get a project of your own that hold
 
    Choose every feature that you may need. The code of the others is left out, and no command adds it later. A feature
    that you have can be left out of each build.
-   [How the server is built](../explanation/how-the-server-is-built.md#features-are-chosen-when-you-build) says why.
+   [Why the server is built from small crates](../explanation/how-the-server-is-built.md#features-are-chosen-when-you-build) says why.
 
 3. Agree to the command `node template/setup.mjs`. It renames the crates and removes what you did not
    choose. Read it first if you like: it is in the template's `template` folder.

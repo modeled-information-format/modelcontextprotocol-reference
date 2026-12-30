@@ -2,7 +2,7 @@
 id: 40568b81-eb31-447e-90e3-2349fab1a245
 type: procedural
 created: '2026-12-29T17:28:44Z'
-modified: '2026-12-30T03:29:01Z'
+modified: '2026-12-30T03:33:55Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to serve clients over HTTP"
@@ -13,8 +13,8 @@ tags:
   - serve-over-http
 temporal:
   '@type': TemporalMetadata
-  validFrom: '2026-12-30T03:29:01Z'
-  recordedAt: '2026-12-30T03:29:01Z'
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
 relationships:
   - type: relates-to
     target: /how-to/publish-a-card.md
@@ -88,7 +88,7 @@ find it at `target/release/mcpref`.
 ## Let other computers use it
 
 The server refuses to start in a way that opens it to others until you have decided about encryption and authorization.
-[What keeps the server safe](../explanation/what-keeps-the-server-safe.md#it-does-not-open-by-accident) says why.
+[Understanding what keeps the server safe](../explanation/what-keeps-the-server-safe.md#it-does-not-open-by-accident) says why.
 
 1. Put a proxy with HTTPS in front of the server, which has no HTTPS of its own. Set the proxy up to:
    - pass on the `Host` that the client sent, or a name that you allow with `--allow-host`

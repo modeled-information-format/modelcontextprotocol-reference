@@ -2,7 +2,7 @@
 id: fcf87218-4008-450e-91ff-095676e1a464
 type: procedural
 created: '2026-12-29T13:22:31Z'
-modified: '2026-12-30T03:29:01Z'
+modified: '2026-12-30T03:33:55Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to add a feature"
@@ -13,8 +13,8 @@ tags:
   - add-a-feature
 temporal:
   '@type': TemporalMetadata
-  validFrom: '2026-12-30T03:29:01Z'
-  recordedAt: '2026-12-30T03:29:01Z'
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
 relationships:
   - type: relates-to
     target: /how-to/add-a-tool.md
@@ -61,7 +61,7 @@ For a tool, see [Add a tool](add-a-tool.md) instead.
    Cargo feature `odd-jobs`, which is off by default, and joins it to the program in
    `crates/mcpref-server/src/features.rs`.
 2. Edit `crates/mcpref-odd-jobs/src/lib.rs`. Do not change `mcpref-core` or another feature's crate.
-   [How the server is built](../explanation/how-the-server-is-built.md#a-core-that-nobody-has-to-edit) says why.
+   [Why the server is built from small crates](../explanation/how-the-server-is-built.md#a-core-that-nobody-has-to-edit) says why.
    The name of an extension needs a prefix that you control, such as `com.example/odd-jobs`. Each part of the
    prefix starts with a letter. Otherwise the server does not start.
 3. If the feature has options for the command line, add them in

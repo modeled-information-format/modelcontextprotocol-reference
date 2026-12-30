@@ -2,7 +2,7 @@
 id: 6f8acb28-6cde-40ea-aeb6-e2251e026228
 type: procedural
 created: '2026-12-29T17:28:46Z'
-modified: '2026-12-30T03:29:01Z'
+modified: '2026-12-30T03:33:55Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to let a company decide who may call"
@@ -13,8 +13,8 @@ tags:
   - let-a-company-decide
 temporal:
   '@type': TemporalMetadata
-  validFrom: '2026-12-30T03:29:01Z'
-  recordedAt: '2026-12-30T03:29:01Z'
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
 relationships:
   - type: relates-to
     target: /how-to/check-callers.md
@@ -62,11 +62,12 @@ they sign in once, and are not asked again for each server.
    ```
 
    `--issuer` names the authorization server and not the identity provider.
-6. Let one of the chosen people connect with the client. The server now answers, and does not ask them to sign in again.
+6. Let one of the chosen people connect with the client. The server now answers. They sign in only at the
+   company's identity provider.
 
 If a token is refused, [find the reason in the log](check-callers.md#if-a-token-is-refused). The reason `form` can mean
 that the client sent the grant itself, and not an access token.
 
 [Command line](../reference/command-line.md) describes the options.
-[What keeps the server safe](../explanation/what-keeps-the-server-safe.md#a-token-proves-who-calls) says how the server
+[Understanding what keeps the server safe](../explanation/what-keeps-the-server-safe.md#a-token-proves-who-calls) says how the server
 checks a token.

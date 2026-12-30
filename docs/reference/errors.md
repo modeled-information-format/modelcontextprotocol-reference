@@ -2,7 +2,7 @@
 id: 7c70c7ef-2aab-4d54-a5dd-6c072fbe185c
 type: semantic
 created: '2026-12-29T13:22:31Z'
-modified: '2026-12-30T03:29:01Z'
+modified: '2026-12-30T03:33:55Z'
 namespace: reference/mcp-server
 diataxis_type: reference
 title: "Errors"
@@ -13,8 +13,8 @@ tags:
   - errors
 temporal:
   '@type': TemporalMetadata
-  validFrom: '2026-12-30T03:29:01Z'
-  recordedAt: '2026-12-30T03:29:01Z'
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
 relationships:
   - type: relates-to
     target: /explanation/what-keeps-the-server-safe.md
@@ -46,7 +46,7 @@ line of JSON, as RFC 9457 describes, with the address of a section on this page 
 | `retry_after` | Always `null` |
 | `code_actions` | Always empty |
 
-Two pages hold the reasons: [Understanding what keeps the server safe](../explanation/what-keeps-the-server-safe.md) for each refusal,
+Two pages hold the reasons: [Understanding what keeps the server safe](../explanation/what-keeps-the-server-safe.md) for the most important refusals,
 and [Why the server is built from small crates](../explanation/how-the-server-is-built.md#a-problem-has-one-form) for this
 form.
 
@@ -122,8 +122,8 @@ the reason. If the reason is about the folder itself, `--skip-bad-content` does 
 
 ## state-key-missing
 
-**No key for the state of a question.** The server can ask the user questions and serves clients over the
-network, and no file with a key was given.
+**No key for the state of a question.** The server can ask the user questions and serves clients over HTTP,
+also if only this computer can reach it, and no file with a key was given.
 
 | Status | Exit code | What to do |
 |---|---|---|

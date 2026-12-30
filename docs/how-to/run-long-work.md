@@ -2,7 +2,7 @@
 id: 2bd0dff8-02c8-44b1-bb8f-682ba0c80048
 type: procedural
 created: '2026-12-29T20:04:13Z'
-modified: '2026-12-30T03:29:01Z'
+modified: '2026-12-30T03:33:55Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to run long work as a task"
@@ -13,8 +13,8 @@ tags:
   - run-long-work
 temporal:
   '@type': TemporalMetadata
-  validFrom: '2026-12-30T03:29:01Z'
-  recordedAt: '2026-12-30T03:29:01Z'
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
 relationships:
   - type: relates-to
     target: /how-to/add-a-tool.md
@@ -126,7 +126,7 @@ let reply = task
   it, whoever knows the ID can.
 
 [Command line](../reference/command-line.md) lists the options for tasks, with the limits for one caller.
-[How the server is built](../explanation/how-the-server-is-built.md#little-is-remembered) says why tasks are in memory.
+[Why the server is built from small crates](../explanation/how-the-server-is-built.md#little-is-remembered) says why tasks are in memory.
 
 To keep the tasks somewhere else, implement `TaskProvider` from `mcpref-core`, and give it to the server in
 `crates/mcpref-server/src/features/tasks.rs`.

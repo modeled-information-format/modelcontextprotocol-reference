@@ -2,7 +2,7 @@
 id: a349e0f9-d1a1-4179-979d-3f01d6f8b405
 type: procedural
 created: '2026-12-29T17:28:46Z'
-modified: '2026-12-30T03:29:01Z'
+modified: '2026-12-30T03:33:55Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to let a program in without a user"
@@ -13,8 +13,8 @@ tags:
   - let-programs-in
 temporal:
   '@type': TemporalMetadata
-  validFrom: '2026-12-30T03:29:01Z'
-  recordedAt: '2026-12-30T03:29:01Z'
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
 relationships:
   - type: relates-to
     target: /how-to/check-callers.md
@@ -81,5 +81,5 @@ with that name.
 <!-- only: tools -->
 The name is in the field `client` of the [audit log](../reference/logs.md#the-audit-log).
 <!-- end: tools -->
-[What keeps the server safe](../explanation/what-keeps-the-server-safe.md#a-token-proves-who-calls) says how the server
+[Understanding what keeps the server safe](../explanation/what-keeps-the-server-safe.md#a-token-proves-who-calls) says how the server
 knows its callers.

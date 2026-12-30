@@ -2,7 +2,7 @@
 id: 13025e22-d04c-4482-ac7b-0785c9ff2979
 type: semantic
 created: '2026-12-30T03:13:16Z'
-modified: '2026-12-30T03:29:01Z'
+modified: '2026-12-30T03:33:55Z'
 namespace: explanation/mcp-server
 diataxis_type: explanation
 title: "Why content travels in an image of its own"
@@ -13,8 +13,8 @@ tags:
   - content-in-an-image
 temporal:
   '@type': TemporalMetadata
-  validFrom: '2026-12-30T03:29:01Z'
-  recordedAt: '2026-12-30T03:29:01Z'
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
 relationships:
   - type: relates-to
     target: /how-to/mount-content.md

@@ -2,7 +2,7 @@
 id: d79d1ee2-9e4d-4358-9a54-a366710c7054
 type: procedural
 created: '2026-12-29T17:28:46Z'
-modified: '2026-12-30T03:29:01Z'
+modified: '2026-12-30T03:33:55Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to watch the server"
@@ -13,8 +13,8 @@ tags:
   - watch-the-server
 temporal:
   '@type': TemporalMetadata
-  validFrom: '2026-12-30T03:29:01Z'
-  recordedAt: '2026-12-30T03:29:01Z'
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
 relationships:
   - type: relates-to
     target: /reference/logs.md
@@ -38,8 +38,10 @@ Do this when you want to see how the server is used, how long requests take, and
 trace of each request, and serve metrics. Both are off until you turn them on, and the [log](../reference/logs.md) works
 without them.
 
-Neither holds arguments, results, content, or names of people.
-[What keeps the server safe](../explanation/what-keeps-the-server-safe.md#logs-do-not-leak) says why.
+Neither holds arguments, results, content, or names of people. Both hold the names of methods, tools, and events, how each
+ended, and times. Metrics also hold the HTTP status, and the `subject` of events in the log. Traces also hold the name and version
+of the server, and the number of the client's own trace.
+[Understanding what keeps the server safe](../explanation/what-keeps-the-server-safe.md#logs-do-not-leak) says why.
 
 ## Prerequisites
 
@@ -53,16 +55,16 @@ In the commands, `TRANSPORT` is `stdio` or `http`, with the options that you use
 ## Send traces
 
 1. Run the collector. Most use port 4318.
-2. Start the server with the whole address, path included:
+2. If the collector needs a password or a key, put it in the variable `OTEL_EXPORTER_OTLP_HEADERS`, such as
+   `authorization=Bearer%20KEY`. The address in the next step then has to be `https`, except on this computer.
+3. Start the server with the whole address, path included. If a private authority signed the collector's certificate, add
+   `--ca-file`:
 
    ```bash
    mcpref TRANSPORT --trace-export http://127.0.0.1:4318/v1/traces
    ```
 
-3. If the collector needs a password or a key, put it in the variable `OTEL_EXPORTER_OTLP_HEADERS` before you start the
-   server, such as `authorization=Bearer%20KEY`. The address then has to be `https`, except on this computer.
-4. If a private authority signed the collector's certificate, add `--ca-file`.
-5. Send a request, and look for the service `mcpref` in the collector. A trace can take about five seconds to
+4. Send a request, and look for the service `mcpref` in the collector. A trace can take about five seconds to
    arrive.
 
 You now see one span for each request. Its name is the method, with the name of the tool after it in a tool call:

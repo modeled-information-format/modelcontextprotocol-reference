@@ -2,7 +2,7 @@
 id: 131b41d0-9081-4371-9402-a43b9a8d8345
 type: semantic
 created: '2026-12-30T03:13:16Z'
-modified: '2026-12-30T03:29:01Z'
+modified: '2026-12-30T03:33:55Z'
 namespace: explanation/mcp-server
 diataxis_type: explanation
 title: "Understanding what keeps the server safe"
@@ -13,8 +13,8 @@ tags:
   - what-keeps-the-server-safe
 temporal:
   '@type': TemporalMetadata
-  validFrom: '2026-12-30T03:29:01Z'
-  recordedAt: '2026-12-30T03:29:01Z'
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
 relationships:
   - type: relates-to
     target: /explanation/how-the-server-is-built.md
@@ -81,20 +81,22 @@ address out by itself, so it does not start with a card until you name the addre
 With authorization on, each caller brings a token from an authorization server that you trust, the issuer. This server checks who issued it, that it is meant for this server, that it is still valid, and what it
 allows. It checks the signature with the keys that the issuer publishes, and does not ask the issuer about each token. So
 it needs no password at the issuer, and goes on for a while when the issuer is away. In exchange, a token that was withdrawn counts here until it expires.
-It reads the keys again after an hour, or when a token names a key that it does not know, but at most once in 10 seconds. If the
-issuer cannot be reached, the last keys count for a day.
-
-A token without a user counts for the program that brings it. The name of a caller starts with the issuer, so two issuers cannot mix
-up their callers. A token that names neither a user nor a program is refused. If an authorization server gives a program a `sub`
-that differs from its `client_id`, the program looks like a user with that name, but never like another caller of that issuer.
-A company's identity provider hands out grants, which are not tokens for this server, so a client that sends the grant itself is refused.
 <!-- only: events -->
-A stream of events that is already open can go on for up to an hour after that, because a token is checked only when a request arrives.
+A stream of events that is already open can go on for up to an hour after its token has expired, because a token is checked only when a request arrives.
 <!-- end: events -->
 <!-- only: subscriptions -->
 A subscription to changes that is already open can go on for up to an hour too, and then has to be opened again with a valid token. The
 client then reads again what it needs, because it may have missed a change in between.
 <!-- end: subscriptions -->
+
+The server reads the keys again after an hour, or when a token names a key that it does not know, but at most once in 10 seconds. If the
+issuer cannot be reached, the last keys count for a day.
+
+A token without a user counts for the program that brings it. The name of a caller starts with the issuer, so two issuers cannot mix
+up their callers. A token that names neither a user nor a program is refused. If an authorization server gives a program a `sub`
+that differs from its `client_id`, the program looks like a user with that name, but never like another caller of that issuer, because an
+issuer gives each `sub` only once.
+A company's identity provider hands out grants, which are not tokens for this server, so a client that sends the grant itself is refused.
 
 Tools never see the token. If they did, one careless tool could pass it on to another system, which could then act as the
 user.
@@ -129,7 +131,7 @@ the end is missing.
 Rust can also end the whole program at the first panic, which would make it a little smaller. We decided against that,
 because one faulty tool would then end the connection of every client.
 
-This has limits. A tool that waits for another system is stopped when its time is over. One that blocks its thread is not: the caller
+The protection of the other calls has limits. A tool that waits for another system is stopped when its time is over. One that blocks its thread is not: the caller
 gets an answer, but the work goes on and keeps its place. If enough of them hang, the server answers that it is busy.
 All callers share these places, so one caller with many calls can also take them all. And a tool that uses up the memory
 or ends the program ends it for everyone.
@@ -144,7 +146,8 @@ code.
 <!-- end: tools -->
 <!-- only: tasks -->
 
-Running tasks have places of their own, and one caller can use at most half of them. So others can still start one.
+Running tasks have places of their own. With authorization on, one caller can use at most half of them, so that others can still
+start one. Without it, the server cannot tell callers apart, and one of them can take all the places.
 <!-- end: tasks -->
 <!-- only: content -->
 
@@ -183,7 +186,7 @@ proxy would look up the name again and could end up inside your network. The add
 so that nobody can make the server flood a stranger. Without authorization there are no webhooks at all, because the server could
 not tell whose subscription it is.
 
-One caller cannot hold up the others. Each has only a few deliveries on their way at once, and the rest of its own wait. The server also asks
+One caller cannot hold up the others. Each has at most 8 deliveries on their way at once, and the rest of its own wait. The server also asks
 new addresses slowly, with a limit for each caller and each host. If a caller loses access, the server sends nothing more, except
 one message that the subscription is over.
 <!-- end: events-webhook -->
@@ -200,6 +203,7 @@ helps you to find a fault, but it does not prove that something never happened.
 
 Over standard input and output, the messages to the client share the standard output of the program. A line of a log between them
 would break the connection, so the server does not start if a log leads there.
+In a terminal, where a person reads both, standard error may share the screen.
 <!-- end: stdio -->
 <!-- only: telemetry -->
 

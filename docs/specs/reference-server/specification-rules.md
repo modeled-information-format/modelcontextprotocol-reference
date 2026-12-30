@@ -2,7 +2,7 @@
 id: bee2747c-4c71-4090-83bc-e8950a405e89
 type: semantic
 created: '2026-12-30T01:25:03Z'
-modified: '2026-12-30T03:29:01Z'
+modified: '2026-12-30T03:33:55Z'
 namespace: specs/mcp-server
 diataxis_type: reference
 title: "Rules of the specification"
@@ -13,8 +13,8 @@ tags:
   - specification-rules
 temporal:
   '@type': TemporalMetadata
-  validFrom: '2026-12-30T03:29:01Z'
-  recordedAt: '2026-12-30T03:29:01Z'
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
 relationships:
   - type: relates-to
     target: /specs/reference-server/extension-rules.md

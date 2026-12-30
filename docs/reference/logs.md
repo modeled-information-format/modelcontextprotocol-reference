@@ -2,7 +2,7 @@
 id: 9893bb28-e058-4d9b-aecc-123a6bf246b6
 type: semantic
 created: '2026-12-29T13:22:31Z'
-modified: '2026-12-30T03:29:01Z'
+modified: '2026-12-30T03:33:55Z'
 namespace: reference/mcp-server
 diataxis_type: reference
 title: "Logs"
@@ -13,8 +13,8 @@ tags:
   - logs
 temporal:
   '@type': TemporalMetadata
-  validFrom: '2026-12-30T03:29:01Z'
-  recordedAt: '2026-12-30T03:29:01Z'
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
 relationships:
   - type: relates-to
     target: /explanation/what-keeps-the-server-safe.md
@@ -148,7 +148,7 @@ An `ended` record comes when the work really ends. A tool that cannot be stopped
 `timed_out` first and get its record later. If the program is killed, the disk fails, or a
 tool still blocks a second after the time to finish is over, a `started` record can have no `ended`
 record, and the outcome is unknown. After a disk failure, a record
-can also appear twice, or a line can hold half a record.
+can also appear twice, or a line can hold half a record. The copy and the half line stand for no further change.
 
 This file can hold empty lines for the same reasons as the log.
 <!-- end: tools -->

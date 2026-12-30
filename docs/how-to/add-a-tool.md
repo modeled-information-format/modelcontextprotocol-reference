@@ -2,7 +2,7 @@
 id: 23af16fc-bb0c-41c2-a8dd-56456763b7ca
 type: procedural
 created: '2026-12-29T13:22:31Z'
-modified: '2026-12-30T03:29:01Z'
+modified: '2026-12-30T03:33:55Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to add a tool"
@@ -13,8 +13,8 @@ tags:
   - add-a-tool
 temporal:
   '@type': TemporalMetadata
-  validFrom: '2026-12-30T03:29:01Z'
-  recordedAt: '2026-12-30T03:29:01Z'
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
 relationships:
   - type: relates-to
     target: /explanation/what-keeps-the-server-safe.md
@@ -74,7 +74,7 @@ Do this when a model should be able to do or look up something new through your 
 When the checks pass, the server lists the tool as `mcpref_get_forecast`. A tool that changes something is listed only
 after the operator [turns it on](#if-the-tool-changes-something).
 
-[What keeps the server safe](../explanation/what-keeps-the-server-safe.md#a-faulty-tool-does-little-harm-to-the-others)
+[Understanding what keeps the server safe](../explanation/what-keeps-the-server-safe.md#a-faulty-tool-does-little-harm-to-the-others)
 says why the server limits each call and refuses unknown arguments.
 
 ## If the tool changes something
@@ -91,7 +91,7 @@ something, and `IDEMPOTENT` to `true` if a second call with the same arguments c
 
 The tool stays off until the server is started with `--allow-writes` and `--audit-file PATH`.
 [Command line](../reference/command-line.md) describes both options, and
-[What keeps the server safe](../explanation/what-keeps-the-server-safe.md#reading-is-on-and-changing-is-off) gives the reasons.
+[Understanding what keeps the server safe](../explanation/what-keeps-the-server-safe.md#reading-is-on-and-changing-is-off) gives the reasons.
 
 <!-- only: tasks -->
 ## If the work takes long

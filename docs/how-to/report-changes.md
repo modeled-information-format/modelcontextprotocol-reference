@@ -2,7 +2,7 @@
 id: 5eeb7d31-e07b-4685-8ab6-c9b1c8dfde6c
 type: procedural
 created: '2026-12-29T15:11:24Z'
-modified: '2026-12-30T03:29:01Z'
+modified: '2026-12-30T03:33:55Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to tell clients what changed"
@@ -13,8 +13,8 @@ tags:
   - report-changes
 temporal:
   '@type': TemporalMetadata
-  validFrom: '2026-12-30T03:29:01Z'
-  recordedAt: '2026-12-30T03:29:01Z'
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
 relationships:
   - type: relates-to
     target: /reference/command-line.md
@@ -144,11 +144,12 @@ while the server runs.
    <!-- end: http -->
 
 The server now says in `server/discover` that the list can change, and a client that subscribes hears of each change.
+When the server stops, the client gets `notifications/cancelled`, and then the result of its subscription.
 
 [Command line](../reference/command-line.md) lists the options for each way to start the server.
 <!-- only: auth -->
 
-With authorization on, a subscription ends after an hour. The client then has to subscribe again with a valid token, and
-read again what it needs. [What keeps the server safe](../explanation/what-keeps-the-server-safe.md#a-token-proves-who-calls)
+With authorization on, a subscription ends in the same way after an hour. The client then has to subscribe again with a valid token, and
+read again what it needs. [Understanding what keeps the server safe](../explanation/what-keeps-the-server-safe.md#a-token-proves-who-calls)
 says why.
 <!-- end: auth -->

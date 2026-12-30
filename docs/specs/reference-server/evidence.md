@@ -2,7 +2,7 @@
 id: 690adfaa-95e0-450f-8ff7-97ac6628e2d8
 type: semantic
 created: '2026-12-30T01:25:03Z'
-modified: '2026-12-30T03:29:01Z'
+modified: '2026-12-30T03:33:55Z'
 namespace: specs/mcp-server
 diataxis_type: reference
 title: "Evidence"
@@ -13,8 +13,8 @@ tags:
   - evidence
 temporal:
   '@type': TemporalMetadata
-  validFrom: '2026-12-30T03:29:01Z'
-  recordedAt: '2026-12-30T03:29:01Z'
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
 relationships:
   - type: relates-to
     target: /specs/reference-server/requirements.md

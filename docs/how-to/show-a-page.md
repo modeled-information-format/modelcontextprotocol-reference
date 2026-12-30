@@ -2,7 +2,7 @@
 id: da5d3de9-ee92-4c19-9d24-259287ced3ae
 type: procedural
 created: '2026-12-29T20:04:14Z'
-modified: '2026-12-30T03:29:01Z'
+modified: '2026-12-30T03:33:55Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to show a result as a page"
@@ -13,8 +13,8 @@ tags:
   - show-a-page
 temporal:
   '@type': TemporalMetadata
-  validFrom: '2026-12-30T03:29:01Z'
-  recordedAt: '2026-12-30T03:29:01Z'
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
 relationships:
   - type: relates-to
     target: /how-to/add-a-tool.md
@@ -114,7 +114,7 @@ model. Other clients do, so make it as safe as any other tool.
 ## What to keep in mind
 
 - The model reads the result and not the page, so make the result clear by itself.
-- The limit on the length of a result also holds for one that a page shows. The operator sets it with
+- If the tool only reads, the limit on the length of a result also holds for one that a page shows. The operator sets it with
   [`--max-result-characters`](../reference/command-line.md).
 - Show text from a result with `textContent`, never with `innerHTML`. It can hold words from anywhere.
 - The page is part of the program. Anyone who can connect can read it, so put no secret in it.

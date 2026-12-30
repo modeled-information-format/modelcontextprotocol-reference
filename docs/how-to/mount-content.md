@@ -2,7 +2,7 @@
 id: 2d9fe209-ffd5-4bef-af50-37e7c94acd66
 type: procedural
 created: '2026-12-29T15:11:23Z'
-modified: '2026-12-30T03:29:01Z'
+modified: '2026-12-30T03:33:55Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to mount content"
@@ -13,8 +13,8 @@ tags:
   - mount-content
 temporal:
   '@type': TemporalMetadata
-  validFrom: '2026-12-30T03:29:01Z'
-  recordedAt: '2026-12-30T03:29:01Z'
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
 relationships:
   - type: relates-to
     target: /explanation/content-in-an-image.md
@@ -100,7 +100,7 @@ arguments:
 Explain {{topic}} in five sentences.
 ```
 
-A value goes in as it is. An argument that is not `required` leaves
+A value goes in as it is, and is never read for places itself. An argument that is not `required` leaves
 nothing when it is not given. Braces around anything but a name, as in `${{ github.ref }}`, are ordinary text.
 <!-- end: prompts -->
 <!-- only: completion -->
@@ -121,7 +121,8 @@ description: Reviews a text against the style guide. Use when someone asks for a
 Read the text, and compare it with [the style guide](references/style.md).
 ```
 
-A client finds the skill as `skill://review-text/SKILL.md`. Skills can also be in folders of their own, such as
+A client finds the skill as `skill://review-text/SKILL.md`, and loads the other files only when it needs them. It
+asks the person before it uses one. Skills can also be in folders of their own, such as
 `skills/billing/refunds/SKILL.md`. The [specification of Agent Skills](https://agentskills.io/specification) lists
 the other fields of the header.
 <!-- end: skills -->
@@ -159,6 +160,9 @@ by default.
    <!-- end: http -->
 2. Look for the event `server_started` in the [log](../reference/logs.md). It is there only if the server can serve every
    file.
+   <!-- only: http -->
+   Over HTTP, clients can connect once the event `http_listening` follows.
+   <!-- end: http -->
    <!-- only: stdio -->
    `just check` also fails when a file in `content` cannot be served.
    <!-- end: stdio -->
@@ -213,7 +217,10 @@ over HTTP, write `http` in place of `stdio`.
    name of the image, add `--mount "type=image,source=$IMAGE,destination=/content"`, and at the end,
    `--content /content`.
    <!-- end: http -->
-3. Look for the event `server_started` in the log. The server now serves your files.
+3. Look for the event `server_started` in the log. The server has accepted your files, and serves them.
+   <!-- only: http -->
+   Over HTTP, wait for the event `http_listening` too. Without it, the server stopped for another reason.
+   <!-- end: http -->
 
 ## Mount it in Kubernetes
 
@@ -246,7 +253,10 @@ over HTTP, write `http` in place of `stdio`.
 
 2. In place of `<transport>`, write the transport and its options, each in quotes. `stdio` also needs `stdin: true`.
 3. To ship each kind of content separately, mount an image for each one, such as one at `/content/resources`.
-4. Create the pod, and look for the event `server_started` in its log. The server now serves your files.
+4. Create the pod, and look for the event `server_started` in its log. The server has accepted your files, and serves them.
+   <!-- only: http -->
+   Over HTTP, wait for the event `http_listening` too. Without it, the server stopped for another reason.
+   <!-- end: http -->
 
 Do not use a ConfigMap. Kubernetes mounts its files as symbolic links, which the server refuses.
 
