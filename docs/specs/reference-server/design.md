@@ -2,7 +2,7 @@
 id: b3654e9c-4d15-4155-be04-48ae93cb9649
 type: semantic
 created: '2026-12-29T13:22:30Z'
-modified: '2026-12-30T03:33:55Z'
+modified: '2026-12-30T04:04:11Z'
 namespace: specs/mcp-server
 title: "Design: MCP reference server template"
 description: "How it is built, and every decision with its source."
@@ -332,8 +332,10 @@ refuses to send `notifications/tasks`, so clients ask for the status with `tasks
 For the same reason, the server cannot refuse such a request with `-32021`, as the Tasks specification
 requires.
 Checked again when Phase 4 started (2026-12-29): `rmcp` 3.17.1, the newest version, still cannot send them, and
-neither can its main branch. The owner then chose to leave the gap (2026-12-29). Check it again with each new
-version of `rmcp`.
+neither can its main branch. The owner then chose to leave the gap (2026-12-29). An open pull request of the SDK,
+[1702](https://github.com/modelcontextprotocol/rust-sdk/pull/1702), adds both the subscription by task ID and the refusal.
+Check it again with each new version of `rmcp`. Once a release has it, this server still has to accept only the caller's own
+tasks, and to report each change of their status.
 
 ## Template
 
