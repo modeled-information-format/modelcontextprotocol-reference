@@ -32,6 +32,9 @@ who may have it.
 The client sends `events/subscribe` with the event, its arguments, an address, and a secret. It gets the time until
 which the subscription lasts, and renews it before then with the same request. `events/unsubscribe` ends it.
 
+The address has to be `https`, with at most 2,048 bytes and no user name or password. The secret is `whsec_` followed
+by the Base64 form of 24 to 64 random bytes.
+
 The receiver at the address has to:
 
 - answer the first message, which has the type `verification`, by sending its `challenge` back as
@@ -43,7 +46,8 @@ The receiver at the address has to:
 
 ## Trust a host
 
-If all addresses on a host belong to you, the server need not ask them first:
+If all addresses on a host belong to you, the server need not ask them first. This covers one port, which is 443 unless
+you give another:
 
 ```bash
 --trust-webhook-host https://hooks.example.com
@@ -71,5 +75,8 @@ The server still checks where the address leads.
   `-32603`. The log has `webhook_ended` with `panicked`.
 - **One caller cannot hold up the others.** It has at most 8 deliveries and 4 first checks on their way at once, and
   the rest of its own wait.
+- **New addresses are asked slowly.** In a minute, the server asks at most 30 for one caller, 10 for one caller on one
+  host, and 60 on one host. More are refused with `verificationsPerMinute`. Addresses on a host that you trust are not
+  asked, so they do not count.
 - There can be 1,000 subscriptions, and one caller can have a tenth of them. `--max-webhooks` changes that.
 - To trust the certificate authority of a company, use `--ca-file`.

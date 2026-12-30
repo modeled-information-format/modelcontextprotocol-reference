@@ -115,7 +115,8 @@ mod tests {
 }
 ```
 
-There is no schema to write and no argument to check by hand. The server makes both from `Input`.
+There is no schema to write, and the server refuses a missing, misspelled, or mistyped argument by itself. It takes both
+from `Input`. Only the rule about the length, from 1 to 100, is yours to check.
 
 ## 4. Check it
 

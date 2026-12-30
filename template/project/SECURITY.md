@@ -6,8 +6,8 @@ Do not open a public issue. Add here how to reach you in private.
 
 ## What this project can touch
 
-The program reads standard input and writes standard output and standard error. It writes to the files
-that its options name, and to no other.
+The program reads standard input and writes standard output and standard error. It reads and writes only the files
+that its options name.
 
 <!-- only: http -->
 Over HTTP, it opens the port that `--listen` names.
@@ -22,5 +22,14 @@ never through a proxy.
 <!-- only: telemetry -->
 It sends traces to the collector that `--trace-export` names, and opens the port that `--metrics` names.
 <!-- end: telemetry -->
+
+<!-- only: https -->
+Requests to an issuer or a collector on another computer use the proxy that the environment names, if there is one.
+<!-- end: https -->
+
+<!-- only: http -->
+HTTPS and a limit on connections are left to you.
+[Serve clients over HTTP](docs/how-to/serve-over-http.md) says what the proxy in front of the server has to do.
+<!-- end: http -->
 
 Your own code can do more: it runs with all the rights of the program. Keep this section up to date.

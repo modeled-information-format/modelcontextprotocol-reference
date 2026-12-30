@@ -14,7 +14,9 @@ server from it and keep only the features they need. Read `README.md`, then `doc
 | `crates/` | One crate for each feature. `mcpref` is a placeholder that generation replaces |
 | `docs/specs/reference-server/` | The accepted requirements, design, and tasks |
 | `docs/adr/` | Decision records |
-| `scripts/` | Checks that the task runner and the workflows share |
+| `scripts/` | What the task runner and the workflows run |
+| `content/` | Sample files to serve |
+| `evaluation/` | Questions and files that test the server with a model |
 | `template/` | What `cargo generate` runs, and the files that only a generated project has |
 
 ## Rules

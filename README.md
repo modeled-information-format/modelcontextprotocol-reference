@@ -34,14 +34,17 @@ clients do not support that revision yet, and they cannot use a server built fro
 | Streamable HTTP, with health checks | Built |
 | The official conformance suite | 33 of the 37 required scenarios pass. The other four need Sampling or Roots, which are left out |
 | Authorization: metadata, tokens, scopes, and its two official extensions | Built |
-| Telemetry: traces and metrics, both off by default | Built |
-| Skills from a mounted content image, off by default | Built |
-| Tasks for long work, off by default | Built, without status notifications, which the Rust SDK cannot send yet |
-| Pages that show the result of a tool, off by default | Built |
-| Server card and AI Catalog, off by default | Built |
-| Events by polling and by streams, off by default | Built |
-| Events by webhook, off by default | Built |
+| Telemetry: traces and metrics | Built |
+| Skills from a mounted content image | Built |
+| Tasks for long work | Built, without status notifications, which the Rust SDK cannot send yet |
+| Pages that show the result of a tool | Built |
+| Server card and AI Catalog | Built |
+| Events by polling and by streams | Built |
+| Events by webhook | Built |
 | Evidence for each requirement and each rule of the specification | [Built](docs/specs/reference-server/evidence.md) |
+
+In this repository, `stdio`, `tools`, `resources`, `prompts`, and `example` are on by default, and all other features are
+off. A project that you generate has the ones that you choose.
 
 ## Create a server
 

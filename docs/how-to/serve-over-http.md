@@ -39,6 +39,9 @@ The feature `server-card` needs the address that clients use. Add `--public-url 
 
 Only programs on this computer can reach it. Requests from web pages are refused.
 
+The commands below call the program `mcpref`. Build it with `cargo build --release` and the same `--features`, and
+find it at `target/release/mcpref`.
+
 ## Let other computers use it
 
 The server refuses to start in a way that opens it to others until you have made two decisions.
@@ -51,7 +54,8 @@ The server refuses to start in a way that opens it to others until you have made
    ```
 
    An `https` address says that the proxy encrypts the requests. Only `--allow-plain-http` accepts a network
-   without encryption.
+   without encryption. There is then no public address, so also name each host that clients use, such as
+   `--allow-host 192.0.2.10:8080`. Requests for any other host get the status 403.
 2. **Authorization.** `--allow-no-authorization` accepts that anyone who reaches the server can use everything
    it offers. Use it only on a network that you trust.
    <!-- only: auth -->
@@ -80,21 +84,31 @@ mcpref http --allow-origin https://app.example.com
 A container has a network of its own, so the server has to listen on all of its addresses. Here Docker opens
 the port only to this computer:
 
+<!-- only: template -->
+In this repository, `http` is off by default. Add a list to the first command, such as
+`--build-arg FEATURES=http,tools,resources,prompts`. It replaces the default features, so name every feature that you
+use, such as `auth` for `--issuer`, or `skills` for the sample content.
+<!-- end: template -->
+
 ```bash
-docker build --build-arg FEATURES=http --tag mcpref .
+docker build --tag mcpref .
 docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
   --publish 127.0.0.1:8080:8080 --stop-timeout 30 \
   mcpref http --listen 0.0.0.0:8080 --allow-no-authorization --allow-plain-http
 ```
 
 <!-- only: input -->
-With the feature `input`, build with `FEATURES=http,input`. The container also needs the key from the first step:
+With the feature `input`, the container also needs the key from the first step:
 
 1. Make a copy for the container: `cp state.key container.key`. On Linux, also let the user of the image read
    it: `sudo chown 65532 container.key`.
 2. Before the name of the image, add `--volume "$PWD/container.key:/state.key:ro"`.
 3. At the end of the command, add `--state-key-file /state.key`.
 <!-- end: input -->
+
+<!-- only: server-card -->
+With the feature `server-card`, also add `--public-url http://localhost:8080/mcp` at the end.
+<!-- end: server-card -->
 
 When it is told to stop, the server gives running requests 20 seconds. Docker allows only 10 unless you give
 `--stop-timeout`. Kubernetes allows 30.

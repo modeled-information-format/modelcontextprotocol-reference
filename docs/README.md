@@ -1,7 +1,7 @@
 ---
 diataxis_type: reference
 title: Documentation index
-description: Where to find the plan and the decisions of the MCP server template.
+description: Where to find each page about the MCP server template.
 ---
 
 # Documentation

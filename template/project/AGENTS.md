@@ -12,7 +12,7 @@ A Model Context Protocol (MCP) server in Rust. Read `README.md`, then `docs/READ
 |---|---|
 | `crates/` | One crate for each feature. `mcpref-server` is the program |
 | `docs/` | How-to and reference pages |
-| `scripts/` | Checks that the task runner and the workflows share |
+| `scripts/` | What the task runner and the workflows run |
 
 ## Rules
 

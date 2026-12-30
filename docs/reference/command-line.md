@@ -11,7 +11,7 @@ mcpref TRANSPORT [OPTIONS]
 <!-- only: stdio -->
 `stdio` serves one client over standard input and output, and stops when the input ends or the program
 gets an interrupt or terminate signal. Calls that are running when the input ends are finished first,
-if that takes at most ten minutes.
+if that takes at most ten minutes. After a signal, they have about two seconds, and are then stopped.
 <!-- end: stdio -->
 
 <!-- only: http -->
@@ -24,6 +24,9 @@ send the headers of a request, or the next part of its body, is dropped. A reque
 |---|---|---|
 | `--log-level LEVEL` | `info` | The least serious events to log: `off`, `error`, `warn`, `info`, or `debug` |
 | `--log-file PATH` | Standard error | Add the log to this file |
+| `--help` | | List the options of a transport. Without a transport, list the transports |
+
+`mcpref --version` prints the version.
 
 <!-- only: http -->
 These options are for `http`. [Serve clients over HTTP](../how-to/serve-over-http.md) explains how to choose
@@ -100,6 +103,10 @@ These options are for the tools:
 | `--audit-file PATH` | None | Add a record of every change to this file. Needs `--allow-writes`. A new file can be read only by the user that runs the program |
 | `--max-result-characters NUMBER` | 25000 | At least 1. The longest result or error of a tool that only reads, and the longest error when a call is refused. A longer one is refused, never shortened. An error of under about 70 characters is always kept |
 | `--max-calls NUMBER` | 32 | How many tool calls may run at once, from 1 to 256. The next one is told to try again |
+
+<!-- only: input -->
+A result for which the user answered a question is never refused for its length.
+<!-- end: input -->
 <!-- end: tools -->
 
 <!-- only: content -->
@@ -134,7 +141,7 @@ These options are for webhooks. They have no effect without `--issuer`.
 | Option | Default | Meaning |
 |---|---|---|
 | `--max-webhooks NUMBER` | 1000 | How many webhook subscriptions there may be, from 1 to 10000. One caller can have a tenth of them, and at least one |
-| `--trust-webhook-host URL` | None | Send events to every address on this host without asking it first, such as `https://hooks.example.com`. Repeat it for more |
+| `--trust-webhook-host URL` | None | Send events to every address on this host and port without asking it first, such as `https://hooks.example.com`. The port is 443 unless given. Repeat it for more |
 <!-- end: events-webhook -->
 
 <!-- only: tasks -->
@@ -150,7 +157,7 @@ These options are for tasks. [Run long work as a task](../how-to/run-long-work.m
 
 | Code | Meaning |
 |---|---|
-| 0 | The client left, or the system asked the program to stop |
+| 0 | The client left, the system asked the program to stop, or it printed its help or version |
 | 2 | An option is wrong or missing |
 | 4 | A file cannot be used |
 | 5 | The connection failed, or the address cannot be used |

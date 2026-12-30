@@ -5,33 +5,90 @@ diataxis_type: how-to
 # Tell clients what changed
 
 A client can subscribe to changes, so that it does not have to ask again and again. This needs the feature
-`subscriptions`. Mounted files never change while the server runs, so this is for resources, prompts, or tools
-that a feature of your own provides in code. [Add a feature](add-a-feature.md) says how to make one.
+`subscriptions`. Mounted files never change while the server runs, so this is for resources or prompts that your own code
+provides.
 
-1. Keep a `Changes` in your provider:
+1. Create a crate for them:
+
+   ```bash
+   just new feature forecasts
+   ```
+
+2. Replace everything in `crates/mcpref-forecasts/src/lib.rs`. The sample there is an extension, and you need a
+   provider of resources, which keeps a `Changes`:
 
    ```rust
+   //! Forecasts that change while the server runs.
+
+   use std::sync::{Mutex, PoisonError};
+
+   use mcpref_core::{Answer, CallContext, Change, Changes, ResourceProvider};
+   use rmcp::model::{
+       ReadResourceRequestParams, ReadResourceResponse, ReadResourceResult, Resource, ResourceContents,
+   };
+
+   const OSLO: &str = "forecast:oslo";
+
+   /// The forecasts.
    #[derive(Default)]
-   struct Forecasts {
-       changes: mcpref_core::Changes,
+   pub struct Forecasts {
+       changes: Changes,
+       oslo: Mutex<String>,
+   }
+
+   impl Forecasts {
+       /// Takes a new forecast, and then tells clients.
+       pub fn set(&self, text: &str) {
+           text.clone_into(&mut self.oslo.lock().unwrap_or_else(PoisonError::into_inner));
+           self.changes.report(&Change::Resource {
+               uri: OSLO.to_owned(),
+           });
+       }
+   }
+
+   impl ResourceProvider for Forecasts {
+       fn resources(&self) -> Vec<Resource> {
+           vec![Resource::new(OSLO, "oslo")]
+       }
+
+       fn owns(&self, uri: &str) -> bool {
+           uri == OSLO
+       }
+
+       fn read(
+           &self,
+           request: ReadResourceRequestParams,
+           _: CallContext,
+       ) -> Answer<'_, ReadResourceResponse> {
+           let text = self.oslo.lock().unwrap_or_else(PoisonError::into_inner);
+           let content = ResourceContents::text(text.clone(), request.uri);
+           Box::pin(async move { Ok(ReadResourceResult::new(vec![content]).into()) })
+       }
+
+       fn changes(&self) -> Option<Changes> {
+           Some(self.changes.clone())
+       }
    }
    ```
 
-2. Return a copy of it from the provider's function `changes`:
+   Report a change **after** you have made it. Use `Change::Resources` when the list itself changed. For prompts,
+   implement `PromptProvider`, and use `Change::Prompts`.
+3. In `crates/mcpref-server/src/features/forecasts.rs`, add the provider in place of the extension. For prompts, use
+   `builder.prompts`:
 
    ```rust
-   fn changes(&self) -> Option<Changes> {
-       Some(self.changes.clone())
-   }
+   let forecasts = Arc::new(mcpref_forecasts::Forecasts::default());
+   Ok(builder.resources(forecasts))
    ```
 
-3. Report each change **after** you have made it:
+   Whatever learns of news, such as a thread that you start here, needs a clone of this `Arc` to call `set`.
+4. Replace the sample test in `crates/mcpref-forecasts/tests/forecasts.rs` with one for your provider. In the
+   crate's `Cargo.toml`, delete the dependencies that you no longer use.
+5. Run the checks:
 
-   ```rust
-   self.changes.report(&Change::Resource { uri: "forecast:oslo".to_owned() });
+   ```bash
+   just check
    ```
-
-   Use `Change::Resources`, `Change::Prompts`, or `Change::Tools` when the list itself changed.
 
 The server then says in `server/discover` that the list can change. A report never waits for a client, and a
 change that happens many times before the client hears of it is told once. When the server stops, each client gets

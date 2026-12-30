@@ -6,7 +6,16 @@ diataxis_type: reference
 
 When the program stops because of a problem, it writes one problem to standard error. On a terminal
 that is a sentence and a fix. Anywhere else it is one line of JSON, as RFC 9457 describes, with the
-address of a section on this page as its `type`.
+address of a section on this page as its `type`:
+
+| Field | Holds |
+|---|---|
+| `type` | The address of the section. It has no host while `repository` in the main `Cargo.toml` is empty |
+| `title`, `status`, `exit_code` | The same for each problem of a type |
+| `detail` | What happened this time |
+| `suggested_fix` | `description` says what to do, and `applicability` how sure that is |
+| `retry_after` | Always `null`, because waiting does not help |
+| `code_actions` | Always empty |
 
 ## usage-invalid
 
@@ -134,7 +143,8 @@ metrics hold nothing private, but they show how the server is used.
 
 ## address-unusable
 
-**The address cannot be used.** Another program uses the port, or the address is not one of this computer.
+**The address cannot be used.** Another program uses the port, the address is not one of this computer, or this user
+may not use the port, such as one under 1024. The address can be that of `--listen` or `--metrics`.
 
 | Status | Exit code | What to do |
 |---|---|---|
