@@ -1,7 +1,23 @@
 ---
+id: 74033b9d-2082-4018-9dce-b499d38fde44
+type: semantic
+created: '2026-12-29T22:38:57Z'
+modified: '2026-12-30T03:33:55Z'
+namespace: specs/mcp-server
 diataxis_type: reference
-title: Rules of the Events and Server Cards extensions
-description: Each rule that the two extensions state for a server with the word MUST, and the test that shows it.
+title: "Rules of the Events and Server Cards extensions"
+description: "Each rule that the two extensions state for a server with the word MUST, and the test that shows it."
+tags:
+  - specs
+  - mcp
+  - extension-rules
+temporal:
+  '@type': TemporalMetadata
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
+relationships:
+  - type: relates-to
+    target: /specs/reference-server/design.md
 ---
 
 # Rules of the Events and Server Cards extensions

@@ -1,14 +1,78 @@
 ---
+id: 13025e22-d04c-4482-ac7b-0785c9ff2979
+type: semantic
+created: '2026-12-30T03:13:16Z'
+modified: '2026-12-30T03:33:55Z'
+namespace: explanation/mcp-server
 diataxis_type: explanation
-title: Content in an image
-description: What an OCI image is made of, why content travels in one of its own, and why the digest matters.
+title: "Why content travels in an image of its own"
+description: "What an OCI image is made of, why content travels in one of its own, and why the digest matters."
+tags:
+  - explanation
+  - mcp
+  - content-in-an-image
+temporal:
+  '@type': TemporalMetadata
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
+relationships:
+  - type: relates-to
+    target: /how-to/mount-content.md
+  - type: relates-to
+    target: /explanation/what-keeps-the-server-safe.md
+  - type: relates-to
+    target: /reference/command-line.md
+  - type: relates-to
+    target: /tutorials/first-content-image.md
+citations:
+  - '@type': Citation
+    citationType: website
+    citationRole: source
+    title: "Signing containers with Cosign"
+    url: https://docs.sigstore.dev/cosign/signing/signing_with_containers/
+  - '@type': Citation
+    citationType: specification
+    citationRole: source
+    title: "OCI image specification"
+    url: https://github.com/opencontainers/image-spec/blob/main/spec.md
+  - '@type': Citation
+    citationType: specification
+    citationRole: source
+    title: "OCI image index"
+    url: https://github.com/opencontainers/image-spec/blob/main/image-index.md
+  - '@type': Citation
+    citationType: specification
+    citationRole: source
+    title: "OCI image manifest"
+    url: https://github.com/opencontainers/image-spec/blob/main/manifest.md
+  - '@type': Citation
+    citationType: specification
+    citationRole: source
+    title: "OCI image layer"
+    url: https://github.com/opencontainers/image-spec/blob/main/layer.md
+  - '@type': Citation
+    citationType: website
+    citationRole: source
+    title: "Docker build attestations"
+    url: https://docs.docker.com/build/metadata/attestations/
+ontology:
+  '@type': OntologyReference
+  id: mif-docs
+  version: 1.0.0
+  uri: https://mif-spec.dev/ontologies/mif-docs
+entity:
+  name: "Why content travels in an image of its own"
+  entity_type: explanation
 ---
 
-# Content in an image
+# Why content travels in an image of its own
 
 Container images are known for programs. This server uses them for its content as well, which is mostly text. It
 travels in an image that holds no program at all. A **registry** stores images. A **platform**, such as Docker or Kubernetes, fetches one,
-and **mounts** it: it shows the files to the server as a folder. This page says what such an image is, and why it is worth the trouble.
+and **mounts** it: it shows the files to the server as a folder.
+
+That looks like a lot of machinery for a few pages of text. Why not copy the files into the server, or let it download them?
+This page says what such an image is, what you gain by it, and when it is the wrong way.
 
 ## What an image is
 
@@ -40,7 +104,7 @@ layer, and it is stored once.
 The index can also have entries for `unknown/unknown`. Docker adds them. They hold notes on how the image was built, and
 platforms pass over them.
 
-## Why content has an image of its own
+## Two images, two owners
 
 The simplest way would be to copy the content into the image of the server. That is a good choice if the same people change both, at the
 same time. But then a corrected sentence needs a new build of the server, and whoever approves it has to ask what else changed.
@@ -48,14 +112,17 @@ same time. But then a corrected sentence needs a new build of the server, and wh
 With two images, each has its own pace and its own owner. People who write content need no Rust. The server stays as it was
 tested. If new content is bad, you go back to the old digest, and the program does not change.
 
-Other ways were possible:
+## Why the server does not fetch it
 
-| Way | Good | Not so good |
-|---|---|---|
-| The server downloads files when it starts | Works everywhere | The server needs a network, a password, and code that unpacks files from outside |
-| A ConfigMap in Kubernetes | Nothing to build | It is small, and mounts its files as symbolic links, which this server refuses |
-| A shared folder | Changes at once | Nobody can say which version a user saw |
-| Another kind of OCI artifact, not an image | Made for files | Platforms differ in what they do with it. An image keeps its folders on those we checked |
+The server could take the address of an image and download it when it starts. That would work on every platform. We decided
+against it, because the server would then need a network, a password for the registry, and code that unpacks files from outside.
+That is the kind of thing that its own image is meant to leave out. The platform already does this work.
+
+A Kubernetes ConfigMap needs no image at all, and there is nothing to build. But it is small, and it mounts its files as symbolic
+links, which this server refuses. A shared folder changes at once, but then nobody can say which version a user saw.
+
+OCI also has artifacts that are not images, and that are made for files. Platforms differ in what they do with them. An image
+keeps its folders on those we checked, so the content travels in an ordinary image.
 
 ## What a digest proves, and what not
 
@@ -80,13 +147,20 @@ the server. The digests in the list let the client see that each file it reads i
 ## What this costs
 
 You need a registry, a platform that can mount images, and one more build. New content needs a new container, because the server reads it once,
-at the start. For content that changes every few minutes, this is the wrong way. Write code that asks the system
-where the content lives.
+at the start, and it is all held in memory. For content that changes every few minutes, this is the wrong way. Code that asks the
+system where the content lives fits better.
+
+## What to take from this
+
+The image is not there for the text. It is there for the digest, which gives a folder of files one name that nobody can move. With
+that name you can approve content, replace it, and go back to it, and the server needs no part in it. The digest says that
+the content is the approved one. Whether it should have been approved stays a question for a person.
 
 ## Read next
 
 - [Mount content](../how-to/mount-content.md): do it
-- [What keeps the server safe](what-keeps-the-server-safe.md): what else the server refuses, and why
+- [Understanding what keeps the server safe](what-keeps-the-server-safe.md): what else the server refuses, and why
+- [Command line](../reference/command-line.md): the options for content
 <!-- only: template -->
 - [Ship skills and resources in an image](../tutorials/first-content-image.md): learn it step by step
 - [ADR-009](../adr/ADR-009-platform-mounts-content.md): the decision

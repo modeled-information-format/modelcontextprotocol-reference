@@ -1,12 +1,47 @@
 ---
+id: da5d3de9-ee92-4c19-9d24-259287ced3ae
+type: procedural
+created: '2026-12-29T20:04:14Z'
+modified: '2026-12-30T03:33:55Z'
+namespace: how-to/mcp-server
 diataxis_type: how-to
+title: "How to show a result as a page"
+description: "Link a tool to a page, such as a chart."
+tags:
+  - how-to
+  - mcp
+  - show-a-page
+temporal:
+  '@type': TemporalMetadata
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
+relationships:
+  - type: relates-to
+    target: /how-to/add-a-tool.md
+  - type: relates-to
+    target: /reference/command-line.md
+ontology:
+  '@type': OntologyReference
+  id: mif-docs
+  version: 1.0.0
+  uri: https://mif-spec.dev/ontologies/mif-docs
+entity:
+  name: "How to show a result as a page"
+  entity_type: how-to-guide
 ---
 
-# Show a result as a page
+# How to show a result as a page
 
-A tool can link to a page that shows its result, such as a chart or a map. A client that supports the Apps
-extension puts the page in a closed frame. Every other client uses the text of the result. This needs the
-feature `apps`.
+Do this when the result of a tool is better seen than read, such as a chart or a map. A client that supports the Apps
+extension shows the page. Every other client uses the text of the result.
+
+## Prerequisites
+
+- The tools that [CONTRIBUTING.md](../../CONTRIBUTING.md) lists
+- A project with the feature `apps`
+- A tool of your own in `crates/mcpref-custom`. [Add a tool](add-a-tool.md) shows how to make one
+
+## Steps
 
 1. In `crates/mcpref-custom/Cargo.toml`, add this line under `[dependencies]`:
 
@@ -16,8 +51,8 @@ feature `apps`.
 
 2. Copy [page.html](../../crates/mcpref-apps/tests/page.html) to `crates/mcpref-custom/src/forecast.html`. It
    connects to the client, waits for the result, and shows it. Change what it shows.
-3. Describe the page, next to the tool. The compiler checks that the address starts with `ui://` and goes on with
-   letters, digits, and `-`, `_`, `.`, or `/`, and that the page starts with `<!doctype html>`:
+3. Describe the page, next to the tool. Start the address with `ui://`, and go on with letters, digits, and `-`, `_`,
+   `.`, or `/`. Start the page with `<!doctype html>`. Otherwise the program does not compile:
 
    ```rust
    use mcpref_apps::{Page, Shown};
@@ -68,7 +103,7 @@ const SETTINGS: Settings = Settings {
 The other settings are `load` for scripts, images, and styles, `frames` for inner pages, `bases` for a `<base>`,
 `permissions` for the camera and the like, `domain` for an origin of its own, and `border`.
 The program does not compile with an origin that stands for every site, or that is not encrypted. A client may
-still allow less, so the page has to work without what it asked for.
+still allow less, so make the page work without what it asked for.
 
 ## Add a tool for the page alone
 
@@ -78,6 +113,8 @@ model. Other clients do, so make it as safe as any other tool.
 
 ## What to keep in mind
 
-- The model reads the result and not the page, so the result has to make sense by itself.
+- The model reads the result and not the page, so make the result clear by itself.
+- If the tool only reads, the limit on the length of a result also holds for one that a page shows. The operator sets it with
+  [`--max-result-characters`](../reference/command-line.md).
 - Show text from a result with `textContent`, never with `innerHTML`. It can hold words from anywhere.
 - The page is part of the program. Anyone who can connect can read it, so put no secret in it.

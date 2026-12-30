@@ -1,12 +1,48 @@
 ---
+id: 5eeb7d31-e07b-4685-8ab6-c9b1c8dfde6c
+type: procedural
+created: '2026-12-29T15:11:24Z'
+modified: '2026-12-30T03:33:55Z'
+namespace: how-to/mcp-server
 diataxis_type: how-to
+title: "How to tell clients what changed"
+description: "Let clients subscribe to changes."
+tags:
+  - how-to
+  - mcp
+  - report-changes
+temporal:
+  '@type': TemporalMetadata
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
+relationships:
+  - type: relates-to
+    target: /reference/command-line.md
+  - type: relates-to
+    target: /explanation/what-keeps-the-server-safe.md
+ontology:
+  '@type': OntologyReference
+  id: mif-docs
+  version: 1.0.0
+  uri: https://mif-spec.dev/ontologies/mif-docs
+entity:
+  name: "How to tell clients what changed"
+  entity_type: how-to-guide
 ---
 
-# Tell clients what changed
+# How to tell clients what changed
 
-A client can subscribe to changes, so that it does not have to ask again and again. This needs the feature
-`subscriptions`. Mounted files never change while the server runs, so this is for resources or prompts that your own code
-provides.
+Do this when your own code provides resources or prompts that change while the server runs. A client can then subscribe
+to the changes, and does not have to ask again and again. Mounted files need none of this, because they never change
+while the server runs.
+
+## Prerequisites
+
+- The tools that [CONTRIBUTING.md](../../CONTRIBUTING.md) lists
+- A project with the feature `subscriptions`
+- A terminal in the root folder of the project
+
+## Steps
 
 1. Create a crate for them:
 
@@ -107,11 +143,13 @@ provides.
    Over HTTP, use `cargo run --features forecasts,http -- http`, with the options that you use there.
    <!-- end: http -->
 
-The server then says in `server/discover` that the list can change. A report never waits for a client, and a
-change that happens many times before the client hears of it is told once. When the server stops, each client gets
-`notifications/cancelled` and then the result of its subscription, so it knows that it hears no more.
+The server now says in `server/discover` that the list can change, and a client that subscribes hears of each change.
+When the server stops, the client gets `notifications/cancelled`, and then the result of its subscription.
+
+[Command line](../reference/command-line.md) lists the options for each way to start the server.
 <!-- only: auth -->
 
-With authorization on, a subscription ends in the same way after an hour, because the token may have expired. The client
-subscribes again with a valid one, and reads again what it needs, because it may have missed a change in between.
+With authorization on, a subscription ends in the same way after an hour. The client then has to subscribe again with a valid token, and
+read again what it needs. [Understanding what keeps the server safe](../explanation/what-keeps-the-server-safe.md#a-token-proves-who-calls)
+says why.
 <!-- end: auth -->

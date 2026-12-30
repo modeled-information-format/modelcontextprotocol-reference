@@ -7,6 +7,9 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ### Added
 
+- Every page under `docs` is a MIF document, and has the form of its kind: prerequisites and a result in each guide, one
+  shape for each entry in the reference, and the reasons on the pages that explain. Generated projects get the pages without
+  the ids.
 - Three pages that explain how the server is built, what keeps it safe, and why content travels in an image, and a
   tutorial that ships skills and resources in one.
 - The workspace, its checks, and the first decision records.

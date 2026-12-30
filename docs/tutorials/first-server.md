@@ -1,17 +1,56 @@
 ---
+id: d1bacf30-7942-41d6-be3d-37a0ca307eac
+type: procedural
+created: '2026-12-30T01:25:03Z'
+modified: '2026-12-30T03:33:55Z'
+namespace: tutorials/mcp-server
 diataxis_type: tutorial
-title: Build your first server
-description: Make a server from the template, give it a tool of your own, and use it from a client.
+title: "Build your first server"
+description: "Make a server from the template, give it a tool of your own, and use it from a client."
+tags:
+  - tutorials
+  - mcp
+  - first-server
+temporal:
+  '@type': TemporalMetadata
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
+relationships:
+  - type: relates-to
+    target: /explanation/how-the-server-is-built.md
+  - type: relates-to
+    target: /how-to/add-a-tool.md
+  - type: relates-to
+    target: /how-to/run-in-a-container.md
+  - type: relates-to
+    target: /explanation/what-keeps-the-server-safe.md
+  - type: relates-to
+    target: /reference/features.md
+ontology:
+  '@type': OntologyReference
+  id: mif-docs
+  version: 1.0.0
+  uri: https://mif-spec.dev/ontologies/mif-docs
+entity:
+  name: "Build your first server"
+  entity_type: tutorial
 ---
 
 # Build your first server
 
-In this tutorial you make a server that plans walks. It has one tool, which says how long a walk takes. At the
-end, a model uses it to answer a question.
+In this tutorial you make a server that plans walks, give it a tool that says how long a walk takes, and let a model use that
+tool to answer a question.
 
-You need the tools that [CONTRIBUTING.md](../../CONTRIBUTING.md) lists, `cargo-generate` 0.26 or later, and
-[Claude Code](https://code.claude.com/docs) as the client. Another client works too, if it knows the
-2026-07-28 version of the protocol.
+## Prerequisites
+
+Have these ready before you start:
+
+- [`rustup`](https://rustup.rs) with stable Rust and Rust 1.95, and the Rust component `llvm-tools`
+- [`just`](https://just.systems), `cargo-llvm-cov`, `cargo-deny`, `actionlint`, and ShellCheck
+- Node 22 or later
+- `cargo-generate` 0.26 or later
+- [Claude Code](https://code.claude.com/docs), which is the client in this tutorial
+- a connection to the internet
 
 ## 1. Make the project
 
@@ -22,8 +61,8 @@ cargo generate --git https://github.com/modeled-information-format/modelcontextp
 cd trails
 ```
 
-`stdio` lets a client start the server on this computer, and `tools` lets the server have tools. The code of
-all other features is left out. The list of files marked `Skipped` is expected.
+You should now see a list of files marked `Skipped`, which is expected, and be in the new folder `trails`. The project has two
+features: `stdio` lets a client start the server on this computer, and `tools` lets the server have tools.
 
 ## 2. Add a tool
 
@@ -31,8 +70,8 @@ all other features is left out. The list of files marked `Skipped` is expected.
 just new tool plan_walk
 ```
 
-You now have a working tool with a test. Its last line of output says that it is called `trails_plan_walk`. The first
-part of the name keeps it apart from the tools of other servers.
+You should now see a last line that starts with `The tool is trails_plan_walk`. You have a working tool with a test. It only gives
+a text back so far.
 
 ## 3. Give it something to do
 
@@ -115,8 +154,11 @@ mod tests {
 }
 ```
 
-There is no schema to write, and the server refuses a missing, misspelled, or mistyped argument by itself. It takes both
-from `Input`. Only the rule about the length, from 1 to 100, is yours to check.
+You should now see `trails_plan_walk` in the first line of the file, and two tests at its end.
+
+You wrote no schema, and no check for a missing or misspelled argument: the server takes both from `Input`.
+[Why the server is built from small crates](../explanation/how-the-server-is-built.md#your-tools-have-a-crate-of-their-own)
+explains how the work is shared. Only the rule about the length, from 1 to 100, is yours to check.
 
 ## 4. Check it
 
@@ -125,8 +167,9 @@ git add -A
 just check
 ```
 
-This formats nothing for you, but it runs the lints, your two tests, and the safety tests that every tool has to
-pass. The first run also builds everything, so it takes a while.
+The first run builds everything, so it takes a while. It runs the lints, your two tests, and the safety tests that every tool has
+to pass. You should now see that it ends without an error, and in its output your tests `a_climb_takes_longer` and
+`a_walk_that_is_too_long_is_refused`, each with `ok`.
 
 ## 5. Use it
 
@@ -138,13 +181,13 @@ claude mcp add trails -- "$PWD/target/release/trails" stdio
 claude mcp list
 ```
 
-The list shows `trails` as connected. Now ask a question that needs your tool:
+You should now see `trails` in the list, as connected. Now ask a question that needs your tool:
 
 ```bash
 claude -p "Use trails: how long do I walk for 14 km with 450 m uphill?" --allowedTools mcp__trails
 ```
 
-The answer is 213 minutes, or 3 hours and 33 minutes: 168 minutes for the way and 45 for the climb. The question
+You should now see the answer 213 minutes, or 3 hours and 33 minutes: 168 minutes for the way and 45 for the climb. The question
 names `trails` because the model knows this rule and could answer without your tool.
 
 ## 6. See a mistake
@@ -155,13 +198,23 @@ Ask for something that the tool refuses:
 claude -p "Use trails to plan one walk of 250 km." --allowedTools mcp__trails
 ```
 
-The model reads your error, "plan one day at a time", and tells you so or splits the walk. That is why an
-error says what to do next.
+You should now see that the model tells you to plan one day at a time, or splits the walk. It read that in your error: "plan one
+day at a time".
 
-To take the server out of Claude Code again, run `claude mcp remove trails`.
+## 7. Clean up
+
+Take the server out of Claude Code again: run `claude mcp remove trails`. If you then run `claude mcp list`, you should no longer
+see `trails`.
+
+## What you have done
+
+You made a server from the template, gave it a tool of your own with tests, and let a model use it. You also saw how the
+model deals with an error that you wrote.
 
 ## Next
 
 - [Add a tool](../how-to/add-a-tool.md) says what else a tool can do, such as change something.
+- [Run the server in a container](../how-to/run-in-a-container.md) has the steps for a minimal image.
+- [Why the server is built from small crates](../explanation/how-the-server-is-built.md) says what the parts of your project are for.
+- [Understanding what keeps the server safe](../explanation/what-keeps-the-server-safe.md) says what the safety tests protect.
 - [Features](../reference/features.md) lists what you can choose when you make a project.
-- [Run the server in a container](../how-to/run-in-a-container.md) when others are to use it.

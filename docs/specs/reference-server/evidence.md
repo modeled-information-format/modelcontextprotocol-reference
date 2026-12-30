@@ -1,7 +1,33 @@
 ---
+id: 690adfaa-95e0-450f-8ff7-97ac6628e2d8
+type: semantic
+created: '2026-12-30T01:25:03Z'
+modified: '2026-12-30T03:33:55Z'
+namespace: specs/mcp-server
 diataxis_type: reference
-title: Evidence
-description: What shows that the template meets each of its requirements.
+title: "Evidence"
+description: "What shows that the template meets each of its requirements."
+tags:
+  - specs
+  - mcp
+  - evidence
+temporal:
+  '@type': TemporalMetadata
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
+relationships:
+  - type: relates-to
+    target: /specs/reference-server/requirements.md
+  - type: relates-to
+    target: /how-to/add-a-tool.md
+  - type: relates-to
+    target: /how-to/mount-content.md
+  - type: relates-to
+    target: /specs/reference-server/specification-rules.md
+  - type: relates-to
+    target: /specs/reference-server/design.md
+  - type: relates-to
+    target: /specs/reference-server/extension-rules.md
 ---
 
 # Evidence

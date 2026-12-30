@@ -1,14 +1,55 @@
 ---
+id: fcf87218-4008-450e-91ff-095676e1a464
+type: procedural
+created: '2026-12-29T13:22:31Z'
+modified: '2026-12-30T03:33:55Z'
+namespace: how-to/mcp-server
 diataxis_type: how-to
+title: "How to add a feature"
+description: "Add a crate that can be turned on and off, such as an extension."
+tags:
+  - how-to
+  - mcp
+  - add-a-feature
+temporal:
+  '@type': TemporalMetadata
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
+relationships:
+  - type: relates-to
+    target: /how-to/add-a-tool.md
+  - type: relates-to
+    target: /explanation/how-the-server-is-built.md
+  - type: relates-to
+    target: /reference/command-line.md
+  - type: relates-to
+    target: /how-to/serve-over-http.md
+ontology:
+  '@type': OntologyReference
+  id: mif-docs
+  version: 1.0.0
+  uri: https://mif-spec.dev/ontologies/mif-docs
+entity:
+  name: "How to add a feature"
+  entity_type: how-to-guide
 ---
 
-# Add a feature
+# How to add a feature
 
-A feature is a crate that you can turn on and off, such as an extension with methods of its own.
+Do this when the server needs something that you can turn on and off, such as an extension with methods of its own.
+Each feature is a crate.
 
 <!-- only: tools -->
 For a tool, see [Add a tool](add-a-tool.md) instead.
 <!-- end: tools -->
+
+## Prerequisites
+
+- The tools that [CONTRIBUTING.md](../../CONTRIBUTING.md) lists
+- A terminal in the root folder of the project
+- For an extension, a domain that you control, for the prefix of its name
+
+## Steps
 
 1. Create the feature:
 
@@ -20,10 +61,12 @@ For a tool, see [Add a tool](add-a-tool.md) instead.
    Cargo feature `odd-jobs`, which is off by default, and joins it to the program in
    `crates/mcpref-server/src/features.rs`.
 2. Edit `crates/mcpref-odd-jobs/src/lib.rs`. Do not change `mcpref-core` or another feature's crate.
+   [Why the server is built from small crates](../explanation/how-the-server-is-built.md#a-core-that-nobody-has-to-edit) says why.
    The name of an extension needs a prefix that you control, such as `com.example/odd-jobs`. Each part of the
    prefix starts with a letter. Otherwise the server does not start.
 3. If the feature has options for the command line, add them in
    `crates/mcpref-server/src/features/odd_jobs.rs`, with the `options` function of the `Feature` trait.
+   [Command line](../reference/command-line.md) lists the options that exist already.
 4. If it needs another feature, name that one in its line under `[features]` in
    `crates/mcpref-server/Cargo.toml`.
 5. Check it with every other feature, and then by itself:
@@ -32,6 +75,9 @@ For a tool, see [Add a tool](add-a-tool.md) instead.
    just check
    just features
    ```
+
+When both commands end without an error, the feature works by itself and with the others. It stays off until you name
+it in a build.
 
 To run the program with it:
 

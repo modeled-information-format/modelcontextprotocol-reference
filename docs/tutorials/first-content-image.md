@@ -1,21 +1,116 @@
 ---
+id: 3dd2a223-dad4-4118-b1e4-e4062c77f018
+type: procedural
+created: '2026-12-30T03:13:16Z'
+modified: '2026-12-30T03:33:55Z'
+namespace: tutorials/mcp-server
 diataxis_type: tutorial
-title: Ship skills and resources in an image
-description: Write a skill and a resource, build them into an OCI image, publish it, mount it into a server, and change it safely.
+title: "Ship skills and resources in an image"
+description: "Write a skill and a resource, build them into an OCI image, publish it, mount it into a server, and change it safely."
+tags:
+  - tutorials
+  - mcp
+  - first-content-image
+temporal:
+  '@type': TemporalMetadata
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
+relationships:
+  - type: relates-to
+    target: /explanation/what-keeps-the-server-safe.md
+  - type: relates-to
+    target: /explanation/content-in-an-image.md
+  - type: relates-to
+    target: /how-to/mount-content.md
+  - type: relates-to
+    target: /reference/command-line.md
+citations:
+  - '@type': Citation
+    citationType: website
+    citationRole: source
+    title: "Rust"
+    url: https://rustup.rs
+  - '@type': Citation
+    citationType: website
+    citationRole: source
+    title: "Claude Code"
+    url: https://code.claude.com/docs
+  - '@type': Citation
+    citationType: specification
+    citationRole: source
+    title: "Agent Skills"
+    url: https://agentskills.io/specification
+  - '@type': Citation
+    citationType: website
+    citationRole: source
+    title: "Skills in MCP"
+    url: https://modelcontextprotocol.io/extensions/skills/overview
+  - '@type': Citation
+    citationType: specification
+    citationRole: source
+    title: "Resources in MCP"
+    url: https://modelcontextprotocol.io/specification/2026-07-28/server/resources
+  - '@type': Citation
+    citationType: specification
+    citationRole: source
+    title: "OCI image specification"
+    url: https://github.com/opencontainers/image-spec/blob/main/spec.md
+  - '@type': Citation
+    citationType: specification
+    citationRole: source
+    title: "OCI distribution specification"
+    url: https://github.com/opencontainers/distribution-spec/blob/main/spec.md
+  - '@type': Citation
+    citationType: website
+    citationRole: source
+    title: "Images for several platforms"
+    url: https://docs.docker.com/build/building/multi-platform/
+  - '@type': Citation
+    citationType: website
+    citationRole: source
+    title: "Image mounts in Docker"
+    url: https://docs.docker.com/engine/storage/image-mounts/
+  - '@type': Citation
+    citationType: website
+    citationRole: source
+    title: "The containerd image store"
+    url: https://docs.docker.com/engine/storage/containerd/
+  - '@type': Citation
+    citationType: website
+    citationRole: source
+    title: "Image volumes in Kubernetes"
+    url: https://kubernetes.io/docs/tasks/configure-pod-container/image-volumes/
+  - '@type': Citation
+    citationType: website
+    citationRole: source
+    title: "The registry image"
+    url: https://distribution.github.io/distribution/
+ontology:
+  '@type': OntologyReference
+  id: mif-docs
+  version: 1.0.0
+  uri: https://mif-spec.dev/ontologies/mif-docs
+entity:
+  name: "Ship skills and resources in an image"
+  entity_type: tutorial
 ---
 
 # Ship skills and resources in an image
 
-In this tutorial you make the content for a bakery's server: a page with its opening hours, and a skill that plans an
-order. You put both into an image in the format of the Open Container Initiative (OCI), which Docker and Kubernetes use, publish it to a registry on your own computer, and mount it into the server. At
-the end you publish a new version, and go back to the old one, without building the server again.
+In this tutorial you write a skill and a resource for a bakery's server, ship them in an image of their own, and replace that image
+and go back to the old one without building the server again.
 
-You need:
+The image has the format of the Open Container Initiative (OCI), which Docker and Kubernetes use. You publish it to a registry on
+your own computer.
+
+## Prerequisites
+
+Have these ready before you start:
 
 - [Rust](https://rustup.rs), Node 22 or later, and `cargo-generate` 0.26 or later;
 - Docker Engine 29 or later, with the containerd image store, the part of Docker that can mount images. `docker info` then
   shows `io.containerd.snapshotter.v1` below `Storage Driver`;
-- for the last look, [Claude Code](https://code.claude.com/docs).
+- [Claude Code](https://code.claude.com/docs), which you use in step 13.
 
 Every command runs in the folder of the project, unless a step says otherwise. The digests and sizes that you see will
 differ from the ones here.
@@ -31,8 +126,10 @@ docker build --tag bakery .
 docker image ls bakery
 ```
 
-The list of files marked `Skipped` is expected. The build takes a while the first time. The last command shows `bakery` in a list: you now have an image with the program and nothing else.
-It knows nothing about bread, and that stays so: all of the bread goes into a second image.
+The list of files marked `Skipped` is expected. The build takes a while the first time.
+
+You should now see `bakery` in the list that the last command shows. This image holds the program and nothing else. It knows
+nothing about bread, and that stays so: all of the bread goes into a second image.
 
 The project comes with samples. Take them away, to make room for your own content:
 
@@ -60,6 +157,8 @@ Replace everything in `content/resources/resources.toml` with this:
 title = "Opening hours"
 description = "When the bakery is open"
 ```
+
+You should now have two files in `content/resources`: `resources.toml`, and `opening-hours.md` in the folder `shop`.
 
 ## 3. Write a skill
 
@@ -95,7 +194,7 @@ The skill refers to a list, so that the steps stay short. Create `content/skills
 | Rye bread | 16 |
 ```
 
-Your folder now looks like this:
+You should now see these files in your folder:
 
 ```text
 content
@@ -145,7 +244,7 @@ cargo build
 node ask.mjs skills/list - target/debug/bakery stdio --content content
 ```
 
-You see your skill, with each of its files:
+You should now see your skill, with each of its files:
 
 ```text
 {
@@ -175,7 +274,7 @@ Now read the opening hours:
 node ask.mjs resources/read content:///shop/opening-hours.md target/debug/bakery stdio --content content
 ```
 
-You see the text of your file.
+You should now see the text of your file.
 
 ## 5. Make a mistake on purpose
 
@@ -186,13 +285,14 @@ mv content/skills/plan-order content/skills/plan-orders
 node ask.mjs skills/list - target/debug/bakery stdio --content content
 ```
 
-The server does not start. Somewhere in its answer it says why:
+The server does not start. Somewhere in its answer you should now see why:
 
 ```text
 skills/plan-orders/SKILL.md: its name is 'plan-order', and has to be that of its folder
 ```
 
-It would say the same in a container, but there it takes longer to find out. Put the name back:
+[Understanding what keeps the server safe](../explanation/what-keeps-the-server-safe.md) says why it stops for one bad file. Put the
+name back:
 
 ```bash
 mv content/skills/plan-orders content/skills/plan-order
@@ -207,7 +307,7 @@ reach it:
 docker run --detach --name bakery-registry --publish 127.0.0.1:5001:5000 registry:3
 ```
 
-Docker shows a long number, the ID of the container. Its name is `bakery-registry`.
+You should now see a long number, the ID of the container. Its name is `bakery-registry`.
 
 ## 7. Build the content image
 
@@ -235,7 +335,7 @@ Publish it:
 docker push localhost:5001/bakery-content:1.0.0
 ```
 
-The last line starts with `1.0.0: digest: sha256:`. That long number is the digest, and you need it soon.
+You should now see a last line that starts with `1.0.0: digest: sha256:`. That long number is the digest, and you need it soon.
 
 ## 8. Look inside
 
@@ -245,7 +345,7 @@ See what you published:
 docker buildx imagetools inspect localhost:5001/bakery-content:1.0.0
 ```
 
-The first lines are about the whole image:
+You should now see first lines about the whole image:
 
 ```text
 Name:      localhost:5001/bakery-content:1.0.0
@@ -254,7 +354,7 @@ Digest:    sha256:30f9cdc4a8db7d7ad81d344d1b2b28e1e86d1cc2e662d766c65b04cd501490
 ```
 
 Below them is one entry for `linux/amd64` and one for `linux/arm64`. The entries for `unknown/unknown` say how the image was
-built. [Content in an image](../explanation/content-in-an-image.md) explains all of these parts.
+built. [Why content travels in an image of its own](../explanation/content-in-an-image.md) explains all of these parts.
 
 Now look at the files, as a container sees them. The small image `busybox` has a program that lists files:
 
@@ -263,7 +363,7 @@ docker run --rm --mount type=image,source=localhost:5001/bakery-content:1.0.0,de
   busybox:1.37 find /content -type f
 ```
 
-You see your four files, and no other:
+You should now see your four files, and no other:
 
 ```text
 /content/skills/plan-order/SKILL.md
@@ -284,7 +384,7 @@ cat approved.txt
 docker pull "$(cat approved.txt)"
 ```
 
-You see the address with `@sha256:` in place of the tag. Docker needs the `pull`, because it does not fetch an image only to
+You should now see the address with `@sha256:` in place of the tag. Docker needs the `pull`, because it does not fetch an image only to
 mount it.
 
 ## 10. Mount it into the server
@@ -308,7 +408,7 @@ for the opening hours:
 node ask.mjs resources/read content:///shop/opening-hours.md bash serve.sh
 ```
 
-You see the same text as in step 4. This time it came from the image.
+You should now see the same text as in step 4. This time it came from the image.
 
 ## 11. Publish a new version
 
@@ -327,7 +427,7 @@ Ask the server once more:
 node ask.mjs resources/read content:///shop/opening-hours.md bash serve.sh
 ```
 
-It still says 13:00. Nothing changes for your users until somebody approves the new digest. Do that now, and keep the old
+You should still see 13:00. Nothing changes for your users until somebody approves the new digest. Do that now, and keep the old
 one:
 
 ```bash
@@ -338,7 +438,7 @@ docker pull "$(cat approved.txt)"
 node ask.mjs resources/read content:///shop/opening-hours.md bash serve.sh
 ```
 
-Now it says 15:00. You did not build the server again.
+You should now see 15:00. You did not build the server again.
 
 ## 12. Go back
 
@@ -350,7 +450,7 @@ cp before.txt approved.txt
 node ask.mjs resources/read content:///shop/opening-hours.md bash serve.sh
 ```
 
-It says 13:00, at once, and exactly as it was. Then return to the new version:
+You should now see 13:00 again, at once, and the text exactly as it was. Then return to the new version:
 
 ```bash
 cp new.txt approved.txt
@@ -370,7 +470,7 @@ claude -p "Read the opening hours from the server bakery. When does it close on 
   --strict-mcp-config --mcp-config mcp.json --allowedTools ListMcpResourcesTool ReadMcpResourceTool
 ```
 
-The answer is 15:00. Now ask something that needs the skill:
+You should now see the answer 15:00. Now ask something that needs the skill:
 
 ```bash
 claude -p "Read the skill plan-order and its list of times from the server bakery, and follow it: I collect rye bread on Saturday at 10:00. When do I start?" \
@@ -378,7 +478,7 @@ claude -p "Read the skill plan-order and its list of times from the server baker
 cd ../bakery
 ```
 
-The answer is Friday at 17:30: 16 hours for the bread, and 30 minutes for cooling. The model could not know either number. Both
+You should now see the answer Friday at 17:30: 16 hours for the bread, and 30 minutes for cooling. The model could not know either number. Both
 came from your image.
 
 ## 14. Clean up
@@ -388,18 +488,18 @@ docker rm --force --volumes bakery-registry
 docker image rm localhost:5001/bakery-content:1.0.0 localhost:5001/bakery-content:1.1.0 bakery
 ```
 
-You can delete the folders `bakery` and `bakery-visitor` too. The images `registry:3` and `busybox:1.37` stay, in case you use them
-elsewhere.
+You should now see the names of what Docker removed. Then delete the folders `bakery` and `bakery-visitor`. The images `registry:3`
+and `busybox:1.37` stay, in case you use them elsewhere.
 
 ## What you have done
 
 You wrote a resource and a skill, and shipped them apart from the program. You approved a version by its digest, replaced it,
-and went back. With a real registry, only the address changes: put its name in place of `localhost:5001`, and run
-`docker login` first.
+and went back. All of this works the same with a registry that others can reach. Only the address changes, and `docker login` comes
+first.
 
 ## Next
 
-- [Content in an image](../explanation/content-in-an-image.md) says why it works this way, and what else you could do.
+- [Why content travels in an image of its own](../explanation/content-in-an-image.md) says why it works this way, and what else was possible.
 - [Mount content](../how-to/mount-content.md) has the steps for Kubernetes, and says which files are refused.
 - [Command line](../reference/command-line.md) lists the options for content.
 

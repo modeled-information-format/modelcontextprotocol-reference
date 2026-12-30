@@ -1,8 +1,29 @@
+---
+id: 0bc90ab5-94c6-4958-97f2-f8bc341d3092
+type: procedural
+created: '2026-12-29T13:22:30Z'
+modified: '2026-12-30T03:33:55Z'
+namespace: specs/mcp-server
+title: "Tasks: MCP reference server template"
+description: "Six phases, each with a gate."
+tags:
+  - specs
+  - mcp
+  - tasks
+temporal:
+  '@type': TemporalMetadata
+  validFrom: '2026-12-30T03:33:55Z'
+  recordedAt: '2026-12-30T03:33:55Z'
+relationships:
+  - type: relates-to
+    target: /specs/reference-server/design.md
+---
+
 # Tasks: MCP reference server template
 
 Each phase is one stack of pull requests. Each numbered item is one pull request, lowest first,
 and holds its own tests and documentation. It also settles the parts that "Settled when built" in
-`design.md` gives it. A task is ticked when its work is on `main`.
+[`design.md`](design.md) gives it. A task is ticked when its work is on `main`.
 
 Every phase ends with the same gate:
 
