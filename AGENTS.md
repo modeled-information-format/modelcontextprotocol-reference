@@ -46,3 +46,7 @@ repository is private, so nothing else will catch a mistake.
 
 Diátaxis under `docs/`. Decisions are Structured MADR records under `docs/adr/`. When behavior
 changes, its page changes in the same commit.
+
+Write each page with the [mif-docs](https://mif-spec.dev/mif-docs-plugin/) skill for its kind, such as
+`diataxis-how-to`. Its header follows MIF, the Modeled Information Format: give a new page an `id` of its own, and name in
+`relationships` the pages that it links to. `just docs-lint` checks both. Generated projects get the pages without these headers.

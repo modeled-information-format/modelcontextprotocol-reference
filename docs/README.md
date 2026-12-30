@@ -1,7 +1,20 @@
 ---
+id: 9505dbe0-8fd3-4729-82fe-ad5112b62519
+type: semantic
+created: '2026-12-29T13:22:30Z'
+modified: '2026-12-30T03:29:01Z'
+namespace: index/mcp-server
 diataxis_type: reference
-title: Documentation index
-description: Where to find each page about the MCP server template.
+title: "Documentation"
+description: "Where to find each page about the MCP server template."
+tags:
+  - index
+  - mcp
+  - readme
+temporal:
+  '@type': TemporalMetadata
+  validFrom: '2026-12-30T03:29:01Z'
+  recordedAt: '2026-12-30T03:29:01Z'
 ---
 
 # Documentation
@@ -50,9 +63,9 @@ description: Where to find each page about the MCP server template.
 
 | Page | Helps you to understand |
 |---|---|
-| [How the server is built](explanation/how-the-server-is-built.md) | Why there are many crates, and what happens to a request |
-| [What keeps the server safe](explanation/what-keeps-the-server-safe.md) | Why the server refuses what it refuses, and what is left to you |
-| [Content in an image](explanation/content-in-an-image.md) | What an OCI image is, and why content has one of its own |
+| [Why the server is built from small crates](explanation/how-the-server-is-built.md) | Why there are many crates, and what happens to a request |
+| [Understanding what keeps the server safe](explanation/what-keeps-the-server-safe.md) | Why the server refuses what it refuses, and what is left to you |
+| [Why content travels in an image of its own](explanation/content-in-an-image.md) | What an OCI image is, and why content has one of its own |
 
 ## Reference
 

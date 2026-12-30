@@ -76,6 +76,7 @@ check() {
     git add -A
     if git grep -nIi mcpref; then fail "$name still has the name of the template"; fi
     if git grep -nI 'modelcontextprotocol-reference' -- ':!README.md'; then fail "$name still points to the template"; fi
+    if git grep -nIE '^(id|relationships):' -- docs; then fail "$name repeats an id of the template's documents"; fi
     if git grep -nIE "(only|end): (template|content|https|${known// /|})"; then fail "$name still has a mark"; fi
     for gone in "$@"; do
         if git grep -nIE "$gone" -- ':!scripts/features.mjs' ':!scripts/new.mjs'; then fail "$name still refers to $gone"; fi

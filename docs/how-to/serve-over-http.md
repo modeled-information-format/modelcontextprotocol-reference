@@ -1,11 +1,54 @@
 ---
+id: 40568b81-eb31-447e-90e3-2349fab1a245
+type: procedural
+created: '2026-12-29T17:28:44Z'
+modified: '2026-12-30T03:29:01Z'
+namespace: how-to/mcp-server
 diataxis_type: how-to
+title: "How to serve clients over HTTP"
+description: "Let many clients use one server, safely."
+tags:
+  - how-to
+  - mcp
+  - serve-over-http
+temporal:
+  '@type': TemporalMetadata
+  validFrom: '2026-12-30T03:29:01Z'
+  recordedAt: '2026-12-30T03:29:01Z'
+relationships:
+  - type: relates-to
+    target: /how-to/publish-a-card.md
+  - type: relates-to
+    target: /explanation/what-keeps-the-server-safe.md
+  - type: relates-to
+    target: /how-to/check-callers.md
+  - type: relates-to
+    target: /reference/errors.md
+  - type: relates-to
+    target: /reference/command-line.md
+ontology:
+  '@type': OntologyReference
+  id: mif-docs
+  version: 1.0.0
+  uri: https://mif-spec.dev/ontologies/mif-docs
+entity:
+  name: "How to serve clients over HTTP"
+  entity_type: how-to-guide
 ---
 
-# Serve clients over HTTP
+# How to serve clients over HTTP
 
-This needs the feature `http`. One server then answers many clients at `/mcp`, with revision 2026-07-28 of
-Streamable HTTP.
+Do this when many clients are to use one server. It answers them at `/mcp`, with revision 2026-07-28 of Streamable HTTP.
+
+## Prerequisites
+
+- This project with the feature `http`, and a terminal in its root folder
+- Rust, as [CONTRIBUTING.md](../../CONTRIBUTING.md) lists it, and `curl`
+<!-- only: input -->
+- `openssl`, to make a key for the feature `input`
+<!-- end: input -->
+- To let other computers use the server, a proxy with HTTPS
+- To run the server in a container, Docker
 
 ## Try it on this computer
 
@@ -16,8 +59,8 @@ starts the server. Every copy of the server needs the same key:
 ```bash
 (umask 077 && openssl rand -hex 32 > state.key)
 ```
-<!-- end: input -->
 
+<!-- end: input -->
 <!-- only: server-card -->
 The feature `server-card` needs the address that clients use. Add `--public-url http://localhost:8080/mcp`, and see
 [Tell clients about the server](publish-a-card.md).
@@ -29,13 +72,13 @@ The feature `server-card` needs the address that clients use. Add `--public-url 
    cargo run --features http -- http
    ```
 
-2. Check that it answers:
+2. Check that it answers. This prints `ready`:
 
    ```bash
    curl --fail http://127.0.0.1:8080/readyz && echo ready
    ```
 
-3. Give your client the address `http://127.0.0.1:8080/mcp`.
+3. Give your client the address `http://127.0.0.1:8080/mcp`. The client now connects.
 
 Only programs on this computer can reach it. Requests from web pages are refused.
 
@@ -44,45 +87,50 @@ find it at `target/release/mcpref`.
 
 ## Let other computers use it
 
-The server refuses to start in a way that opens it to others until you have made two decisions.
+The server refuses to start in a way that opens it to others until you have decided about encryption and authorization.
+[What keeps the server safe](../explanation/what-keeps-the-server-safe.md#it-does-not-open-by-accident) says why.
 
-1. **Encryption.** The server has no HTTPS of its own. Put a proxy in front of it, and give the address that
-   clients use:
+1. Put a proxy with HTTPS in front of the server, which has no HTTPS of its own. Set the proxy up to:
+   - pass on the `Host` that the client sent, or a name that you allow with `--allow-host`
+   - pass on `text/event-stream` answers as they come, and allow a pause of more than 15 seconds in them
+   - limit how many connections one client may open, because the server does not
+2. Decide who may use the server. `--allow-no-authorization` accepts that anyone who reaches the server can use
+   everything it offers. Use it only on a network that you trust.
+   <!-- only: auth -->
+   Otherwise, let the server [check who calls](check-callers.md).
+   <!-- end: auth -->
+3. Start the server with the address that clients use. In place of `…`, write the options for your decision:
 
    ```bash
    mcpref http --listen 0.0.0.0:8080 --public-url https://mcp.example.com/mcp …
    ```
 
-   An `https` address says that the proxy encrypts the requests. Only `--allow-plain-http` accepts a network
-   without encryption. There is then no public address, so also name each host that clients use, such as
-   `--allow-host 192.0.2.10:8080`. Requests for any other host get the status 403.
-2. **Authorization.** `--allow-no-authorization` accepts that anyone who reaches the server can use everything
-   it offers. Use it only on a network that you trust.
-   <!-- only: auth -->
-   Otherwise, let the server [check who calls](check-callers.md).
-   <!-- end: auth -->
+   An `https` address says that the proxy encrypts the requests. The server cannot check that, so make sure of it.
+4. Connect a client from another computer to the public address. The server now answers it.
 
-This also applies to a server at a local address that you give a public address or another host with
-`--allow-host`, because a proxy on the same computer can open it too.
+If a decision is missing, the server stops with the problem
+[`authorization-missing`](../reference/errors.md#authorization-missing) or
+[`https-missing`](../reference/errors.md#https-missing). Both decisions are also needed for a server at a local address
+that you give a public address, or another host with `--allow-host`.
 
-The proxy has to:
-
-- pass on the `Host` that the client sent, or a name that you allow with `--allow-host`
-- pass on `text/event-stream` answers as they come, and allow a pause of more than 15 seconds in them
-- limit how many connections one client may open, because the server does not
+To accept a network without encryption, use `--allow-plain-http` in place of `--public-url`. Also name each host that
+clients use, such as `--allow-host 192.0.2.10:8080`. Requests for any other host get the status 403.
+[Command line](../reference/command-line.md) describes each option.
 
 ## Let a web page use it
 
-Name each page's origin. Every other origin is refused, except the local address of the server itself:
+1. Start the server with the origin of each page:
 
-```bash
-mcpref http --allow-origin https://app.example.com
-```
+   ```bash
+   mcpref http --allow-origin https://app.example.com
+   ```
+
+2. Open the page. The server now answers its requests. It refuses every other origin, except its own local address.
 
 ## Run it in a container
 
 A container has a network of its own, so the server has to listen on all of its addresses. Here Docker opens
-the port only to this computer:
+the port only to this computer.
 
 <!-- only: template -->
 In this repository, `http` is off by default. Add a list to the first command, such as
@@ -90,41 +138,53 @@ In this repository, `http` is off by default. Add a list to the first command, s
 use, such as `auth` for `--issuer`, or `skills` for the sample content.
 <!-- end: template -->
 
-```bash
-docker build --tag mcpref .
-docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
-  --publish 127.0.0.1:8080:8080 --stop-timeout 30 \
-  mcpref http --listen 0.0.0.0:8080 --allow-no-authorization --allow-plain-http
-```
-
 <!-- only: input -->
-With the feature `input`, the container also needs the key from the first step:
+With the feature `input`, the container also needs the key from [Try it on this computer](#try-it-on-this-computer).
+Prepare it before you run the commands below:
 
-1. Make a copy for the container: `cp state.key container.key`. On Linux, also let the user of the image read
-   it: `sudo chown 65532 container.key`.
-2. Before the name of the image, add `--volume "$PWD/container.key:/state.key:ro"`.
-3. At the end of the command, add `--state-key-file /state.key`.
+1. Make a copy for the container: `cp state.key container.key`.
+2. On Linux, also let the user of the image read it: `sudo chown 65532 container.key`.
+3. Before the name of the image in `docker run`, add `--volume "$PWD/container.key:/state.key:ro"`.
+4. At the end of that command, add `--state-key-file /state.key`.
 <!-- end: input -->
 
 <!-- only: server-card -->
 With the feature `server-card`, also add `--public-url http://localhost:8080/mcp` at the end.
 <!-- end: server-card -->
 
-When it is told to stop, the server gives running requests 20 seconds. Docker allows only 10 unless you give
-`--stop-timeout`. Kubernetes allows 30.
+Then build the image and run it:
+
+1. Run both commands:
+
+   ```bash
+   docker build --tag mcpref .
+   docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
+     --publish 127.0.0.1:8080:8080 --stop-timeout 30 \
+     mcpref http --listen 0.0.0.0:8080 --allow-no-authorization --allow-plain-http
+   ```
+
+2. Check that it answers, as in [Try it on this computer](#try-it-on-this-computer). The same `curl` command prints
+   `ready`.
+
+Keep `--stop-timeout 30`. The server gives running requests 20 seconds when it is told to stop, and Docker allows only 10
+without this option. Kubernetes allows 30.
 
 ## Health checks
 
-| Path | Answer |
-|---|---|
-| `/livez` | 200 while the program runs |
-| `/readyz` | 200 while it takes requests. Once it is told to stop, it takes no new connections, and answers 503 on those that are open |
+1. Let your platform ask these two paths. Both answer any `Host`, need no token, and give no reasons:
 
-Both answer any `Host`, need no token, and give no reasons. For Kubernetes:
+   | Path | Answer |
+   |---|---|
+   | `/livez` | 200 while the program runs |
+   | `/readyz` | 200 while it takes requests. Once it is told to stop, it takes no new connections, and answers 503 on those that are open |
 
-```yaml
-livenessProbe:
-  httpGet: { path: /livez, port: 8080 }
-readinessProbe:
-  httpGet: { path: /readyz, port: 8080 }
-```
+2. For Kubernetes, add this to the container:
+
+   ```yaml
+   livenessProbe:
+     httpGet: { path: /livez, port: 8080 }
+   readinessProbe:
+     httpGet: { path: /readyz, port: 8080 }
+   ```
+
+   Kubernetes then shows the container as ready.

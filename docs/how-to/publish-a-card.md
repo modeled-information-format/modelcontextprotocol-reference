@@ -1,50 +1,97 @@
 ---
+id: 879cb557-f388-4d5a-b32e-126011e786f3
+type: procedural
+created: '2026-12-29T22:38:56Z'
+modified: '2026-12-30T03:29:01Z'
+namespace: how-to/mcp-server
 diataxis_type: how-to
+title: "How to tell clients about the server before they connect"
+description: "Let clients find the server before they connect."
+tags:
+  - how-to
+  - mcp
+  - publish-a-card
+temporal:
+  '@type': TemporalMetadata
+  validFrom: '2026-12-30T03:29:01Z'
+  recordedAt: '2026-12-30T03:29:01Z'
+relationships:
+  - type: relates-to
+    target: /how-to/serve-over-http.md
+  - type: relates-to
+    target: /reference/errors.md
+  - type: relates-to
+    target: /reference/command-line.md
+  - type: relates-to
+    target: /explanation/what-keeps-the-server-safe.md
+ontology:
+  '@type': OntologyReference
+  id: mif-docs
+  version: 1.0.0
+  uri: https://mif-spec.dev/ontologies/mif-docs
+entity:
+  name: "How to tell clients about the server before they connect"
+  entity_type: how-to-guide
 ---
 
-# Tell clients about the server before they connect
+# How to tell clients about the server before they connect
 
-A server card says who the server is, where to connect, and which version of the protocol it speaks. An AI
-Catalog says where the card is, so that a client can find the server from the name of its host. This needs the
-feature `server-card`.
+Do this when clients are to find the server from the name of its host. A server card says who the server is, where to
+connect, and which version of the protocol it speaks. An AI Catalog says where the card is.
 
-1. Start the server with the address that clients use:
+## Prerequisites
+
+- This project with the feature `server-card`, and a terminal in its root folder
+- Rust, as [CONTRIBUTING.md](../../CONTRIBUTING.md) lists it, and `curl`
+- The address that clients use
+<!-- only: input -->
+- With the feature `input`, a key. [Serve clients over HTTP](serve-over-http.md#try-it-on-this-computer) says how to make
+  and use one
+<!-- end: input -->
+
+## Publish the card
+
+1. In `crates/mcpref-server/src/about.rs`, change the name and the description. Put nothing private there, because
+   everyone can read the card.
+2. In the main `Cargo.toml`, change the version. The card has the same values that the server gives to every client that
+   connects, so you write nothing else for it.
+3. Start the server with the address that clients use:
 
    ```bash
    cargo run --features server-card -- http --public-url http://localhost:8080/mcp
    ```
 
-   Without the address the server does not start, because it cannot find it out by itself.
-   <!-- only: input -->
-   With the feature `input` it also needs a key. See [Serve clients over HTTP](serve-over-http.md).
-   <!-- end: input -->
-2. Read both:
+   Without the address, the server stops with the problem
+   [`public-url-missing`](../reference/errors.md#public-url-missing).
+4. Read the catalog and the card:
 
    ```bash
    curl --fail http://localhost:8080/.well-known/ai-catalog.json
    curl --fail http://localhost:8080/mcp/server-card
    ```
 
-You write nothing for the card. It has the name, version, and description that the server gives to every client
-that connects. Change the name and the description in `crates/mcpref-server/src/about.rs`, and the version in the main
-`Cargo.toml`.
+   Both commands print JSON. The card shows your description and the address from `--public-url`.
+
+[Command line](../reference/command-line.md) describes the options.
 
 ## Behind a proxy
 
-Let the proxy pass on two paths:
+1. Let the proxy pass on two paths:
 
-| Public address | Path of the server |
-|---|---|
-| The address in `--public-url`, with `/server-card` after it | `/mcp/server-card` |
-| `/.well-known/ai-catalog.json` on the same host | The same |
+   | Public address | Path of the server |
+   |---|---|
+   | The address in `--public-url`, with `/server-card` after it | `/mcp/server-card` |
+   | `/.well-known/ai-catalog.json` on the same host | The same |
 
-If the host has several servers, publish one catalog that names all of their cards, and do not pass on the
-second path. The server lists only itself.
+2. If the host has several servers, publish one catalog that names all of their cards, and do not pass on the
+   second path. The server lists only itself.
+3. If it matters to you how often the two are read, limit it in the proxy. The server does not.
+4. Read both at their public addresses. Clients can now find the server.
 
 ## Who can read them
 
-Everyone, from any web page and without a token, even if the rest of the server needs one. That is their
-purpose, so put nothing private in the description.
+Everyone can read both, from any web page and without a token, even if the rest of the server needs one.
+[What keeps the server safe](../explanation/what-keeps-the-server-safe.md#it-does-not-open-by-accident) says what else is
+open.
 
-A reader may keep each one for an hour, and then ask whether it changed. The server does not limit how often it
-is asked. If that matters to you, limit it in the proxy.
+After a change, allow an hour: a reader may keep each one that long before it asks again.

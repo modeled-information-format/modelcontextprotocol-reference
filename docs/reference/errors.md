@@ -1,12 +1,41 @@
 ---
+id: 7c70c7ef-2aab-4d54-a5dd-6c072fbe185c
+type: semantic
+created: '2026-12-29T13:22:31Z'
+modified: '2026-12-30T03:29:01Z'
+namespace: reference/mcp-server
 diataxis_type: reference
+title: "Errors"
+description: "Each problem that stops the program, and what to do."
+tags:
+  - reference
+  - mcp
+  - errors
+temporal:
+  '@type': TemporalMetadata
+  validFrom: '2026-12-30T03:29:01Z'
+  recordedAt: '2026-12-30T03:29:01Z'
+relationships:
+  - type: relates-to
+    target: /explanation/what-keeps-the-server-safe.md
+  - type: relates-to
+    target: /explanation/how-the-server-is-built.md
+ontology:
+  '@type': OntologyReference
+  id: mif-docs
+  version: 1.0.0
+  uri: https://mif-spec.dev/ontologies/mif-docs
+entity:
+  name: "Errors"
+  entity_type: reference-document
 ---
 
 # Errors
 
-When the program stops because of a problem, it writes one problem to standard error. On a terminal
-that is a sentence and a fix. Anywhere else it is one line of JSON, as RFC 9457 describes, with the
-address of a section on this page as its `type`:
+This page describes each problem that stops the program.
+
+The program writes one problem to standard error. On a terminal that is a sentence and a fix. Anywhere else it is one
+line of JSON, as RFC 9457 describes, with the address of a section on this page as its `type`:
 
 | Field | Holds |
 |---|---|
@@ -14,8 +43,12 @@ address of a section on this page as its `type`:
 | `title`, `status`, `exit_code` | The same for each problem of a type |
 | `detail` | What happened this time |
 | `suggested_fix` | `description` says what to do, and `applicability` how sure that is |
-| `retry_after` | Always `null`, because waiting does not help |
+| `retry_after` | Always `null` |
 | `code_actions` | Always empty |
+
+Two pages hold the reasons: [Understanding what keeps the server safe](../explanation/what-keeps-the-server-safe.md) for each refusal,
+and [Why the server is built from small crates](../explanation/how-the-server-is-built.md#a-problem-has-one-form) for this
+form.
 
 ## usage-invalid
 
@@ -27,8 +60,8 @@ address of a section on this page as its `type`:
 
 ## files-shared
 
-**Two logs share a file.** The log and the audit log lead to the same file, pipe, or device, which would mix
-them. Without `--log-file`, the log goes to standard error.
+**Two logs share a file.** The log and the audit log lead to the same file, pipe, or device.
+Without `--log-file`, the log goes to standard error.
 
 | Status | Exit code | What to do |
 |---|---|---|
@@ -36,9 +69,9 @@ them. Without `--log-file`, the log goes to standard error.
 
 ## output-shared
 
-**A log would go to standard output.** Over standard input and output, the messages to the client go there, and a
-log between them would break the connection. Without `--log-file`, the log goes to standard error, so this also
-happens when that leads to the same place, as after `2>&1`. In a terminal, both may go to the screen.
+**A log would go to standard output.** Over standard input and output, the messages to the client go there. Without
+`--log-file`, the log goes to standard error, so this also happens when that leads to the same place, as after `2>&1`. In a
+terminal, both may go to the screen.
 
 | Status | Exit code | What to do |
 |---|---|---|
@@ -89,8 +122,8 @@ the reason. If the reason is about the folder itself, `--skip-bad-content` does 
 
 ## state-key-missing
 
-**No key for the state of a question.** What a client keeps while the user answers is signed. Any copy of a
-server on the network can get the answer, so all of them need the same key.
+**No key for the state of a question.** The server can ask the user questions and serves clients over the
+network, and no file with a key was given.
 
 | Status | Exit code | What to do |
 |---|---|---|
@@ -116,8 +149,7 @@ front of it uses HTTPS.
 
 ## public-url-missing
 
-**The server card has no address.** The card tells clients where to connect, and the server cannot find that out
-by itself.
+**The server card has no address.** The card tells clients where to connect, and no public address was given.
 
 | Status | Exit code | What to do |
 |---|---|---|
@@ -125,8 +157,8 @@ by itself.
 
 ## traces-invalid
 
-**Traces cannot be sent with these settings.** The variables for OpenTelemetry hold headers, which can be a
-password, and the address of the collector is not `https`. Or one of the variables is not valid.
+**Traces cannot be sent with these settings.** The variables for OpenTelemetry hold headers, and the
+address of the collector is neither `https` nor on this computer. Or one of the variables is not valid.
 
 | Status | Exit code | What to do |
 |---|---|---|
@@ -134,8 +166,7 @@ password, and the address of the collector is not `https`. Or one of the variabl
 
 ## metrics-open
 
-**The metrics would be open to others.** `--metrics` names an address that other computers can reach. The
-metrics hold nothing private, but they show how the server is used.
+**The metrics would be open to others.** `--metrics` names an address that other computers can reach.
 
 | Status | Exit code | What to do |
 |---|---|---|

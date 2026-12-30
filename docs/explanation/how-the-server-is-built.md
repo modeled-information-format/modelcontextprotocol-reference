@@ -1,15 +1,53 @@
 ---
+id: e0eff7de-7a30-46cb-b122-aacdf2096fa7
+type: semantic
+created: '2026-12-30T03:13:16Z'
+modified: '2026-12-30T03:29:01Z'
+namespace: explanation/mcp-server
 diataxis_type: explanation
-title: How the server is built
-description: Why the server is many small crates around a closed core, what happens to a request, and what this costs.
+title: "Why the server is built from small crates"
+description: "Why the server is many small crates around a closed core, what happens to a request, and what this costs."
+tags:
+  - explanation
+  - mcp
+  - how-the-server-is-built
+temporal:
+  '@type': TemporalMetadata
+  validFrom: '2026-12-30T03:29:01Z'
+  recordedAt: '2026-12-30T03:29:01Z'
+relationships:
+  - type: relates-to
+    target: /explanation/what-keeps-the-server-safe.md
+  - type: relates-to
+    target: /how-to/add-a-feature.md
+  - type: relates-to
+    target: /how-to/add-a-tool.md
+  - type: relates-to
+    target: /reference/errors.md
+  - type: relates-to
+    target: /tutorials/first-server.md
+  - type: relates-to
+    target: /reference/features.md
+  - type: relates-to
+    target: /specs/reference-server/design.md
+ontology:
+  '@type': OntologyReference
+  id: mif-docs
+  version: 1.0.0
+  uri: https://mif-spec.dev/ontologies/mif-docs
+entity:
+  name: "Why the server is built from small crates"
+  entity_type: explanation
 ---
 
-# How the server is built
+# Why the server is built from small crates
 
-This server speaks the Model Context Protocol (MCP), with which a model reaches tools and data. The program is small, and still it is made of many crates. This page says why. It helps you to judge where new code
-belongs, and what you can change without a risk to the rest.
+This server speaks the Model Context Protocol (MCP), with which a model reaches tools and data. The program is small, and
+still it is made of many crates. Why take that trouble? The answer helps you to judge where new code belongs, and what you
+can change without a risk to the rest.
 
-One aim explains most of it: adding something should be quick, and should not be able to weaken what is already there.
+One aim explains most of it: adding something should be quick, and should not be able to weaken what is already there. These
+two pull in different directions, and each part below is a way to have both.
 
 ## A core that nobody has to edit
 
@@ -26,7 +64,8 @@ it is then easy for one feature to use the inside of another, and after a year t
 Between crates, that border is harder to cross: each one names the others that it uses.
 
 The closed core has a price too. It can offer only the hooks, the places where other code can join in, that somebody thought of. If your feature needs one that is
-missing, the core has to change after all. Add a general hook then, which does not name your feature, so that the next one can use it.
+missing, the core has to change after all. A general hook, which does not name your feature, is then the better change, because
+the next feature can use it too.
 
 ## Features are chosen when you build
 
@@ -45,33 +84,46 @@ Some features need others, and Cargo then adds them. Skills, for example, reach 
 turns on `resources`.
 <!-- end: skills -->
 
-A project that was made from the template goes one step further: the code of the features that nobody chose is not in it at all. To get one
-later, make a new project with it, and move your own crates there.
+A project that was made from the template goes one step further: the code of the features that nobody chose is not in it at all. The
+price is that a feature cannot be added later by a command. To get one, you make a new project with it, and move your own crates
+there.
+
+<!-- only: template -->
+The tool that makes a project, `cargo-generate`, has a price as well: it cannot bring later fixes of the template into a
+project. Copier can do that, but it needs Python, and the owner preferred a tool that Rust developers know. GitHub's template
+button needs no tool at all, but it asks nothing and removes nothing.
+<!-- end: template -->
 
 ## What happens to a request
 
-A request passes several gates, and the cheap and general ones come first:
+A request passes several gates, and the cheap and general ones come first. The transport receives it.
+<!-- only: http -->
+Over HTTP, the transport first checks which web page and which host the request names.
+<!-- end: http -->
+<!-- only: auth -->
+With authorization on, it then checks the token, before anything reads the body.
+<!-- end: auth -->
 
-1. **The transport** receives it.
-   <!-- only: http -->
-   Over HTTP, it first checks which web page and which host the request names.
-   <!-- end: http -->
-   <!-- only: auth -->
-   With authorization on, it then checks the token, before anything reads the body.
-   <!-- end: auth -->
-2. **`rmcp`**, the official Rust SDK, reads the message, and refuses one that breaks the protocol.
-3. **The core** gives it a number for the log, notes who asks, and passes it to the provider.
-4. **The provider** answers it.
+Then `rmcp`, the official Rust SDK, reads the message, and refuses one that breaks the protocol. The core gives the request a
+number for the log, notes who asks, and passes it to the provider, which answers it.
 <!-- only: tools -->
 
-For a tool, the last step holds most of the work. `mcpref-tools` checks the arguments, sees that there is room for one more
+For a tool, this last part holds most of the work. `mcpref-tools` checks the arguments, sees that there is room for one more
 call, and gives the call a thread and a time limit of its own. Only then does the code of the tool run. Its author writes the
 input, the work, and the result, and cannot forget a limit, because it is not theirs to add.
 <!-- end: tools -->
 
+## The protocol belongs to the SDK
+
 `rmcp` does the protocol because others test and maintain it, and because the protocol changes. The project repeats
 something from it only where a rule here is stricter. The cost is that the project depends on `rmcp`: what it cannot do
 yet, this server often cannot do either.
+
+<!-- only: template -->
+Go has an official SDK too, builds faster, and also gives a program that needs no other files. Rust won because `rmcp` came
+with support for skills in folders and for tasks, and because Cargo features leave out crates that are not used. The skills
+are now read by a crate of this project after all, because its rules for files are stricter.
+<!-- end: template -->
 <!-- only: tools -->
 
 ## Your tools have a crate of their own
@@ -81,28 +133,50 @@ input and its context give it, and what you add to that crate. It cannot reach i
 
 It also shows a reviewer where to look. A change in `mcpref-custom` can break one tool. A change in `mcpref-tools` can affect
 all of them, and deserves more care.
+
+The input of a tool is one Rust type, and the schema that a client sees comes from it, as do the checks of each argument. A
+schema written by hand could say something else than the code does.
 <!-- end: tools -->
 
 ## Little is remembered
 
 Each request stands alone. The server keeps no session between two of them, so several copies can share the work,
 unless a feature has to remember something.
+
+This is possible because the server speaks only the version 2026-07-28 of the protocol. Older versions begin with a
+handshake. To accept them as well would let more clients in, but it would bring sessions back, and a second way to connect that
+has to be tested. The price is real: a client that knows only an older version cannot use this server.
 <!-- only: input -->
 
-A question to the user needs no memory: its state travels with the client, signed with a key. All copies need the same key for that.
+A question to the user needs no memory: its state travels with the client, signed with a key. Any copy of the server can get
+the answer, so all copies need the same key. That is why a server on the network does not start without one.
+
+This decides how such a tool runs. It starts from the top each time, and stops at the first question that has no answer yet. The
+answers are signed but not encrypted, so the user can read them. An answer that was changed is refused, but the same call can be
+sent twice with the same answers. An answer counts only for the question that the user saw: if the message or the fields are
+different when the tool runs again, the user is asked again.
 <!-- end: input -->
+<!-- only: subscriptions -->
+
+A subscription to changes remembers only which changes the client has not heard of yet. A change that happens many times is told
+once, and a report never waits for a client. So a slow client cannot fill the memory.
+<!-- end: subscriptions -->
 <!-- only: tasks -->
 
-Tasks are an exception, because work that goes on has to be somewhere. They are in memory, and a restart loses them.
+Tasks are an exception, because work that goes on has to be somewhere. They are in memory, and a restart loses them. A task also ends
+on time when nobody asks for it: after its longest time it fails, and the client is told so. Work that blocks its thread goes on
+until it is done, and keeps its place among the running tasks.
 <!-- end: tasks -->
 <!-- only: events -->
 
-Events are kept in memory, the latest ones of each type. After a restart, a client is told that it missed something. Each copy of the server
+Events are kept in memory, the latest ones of each type. Publishing never waits for a client. One that falls too far behind, or that
+comes back after a restart, is told that it missed something, and then gets what is still there. Each copy of the server
 would have events of its own, so run only one.
 <!-- end: events -->
 <!-- only: events-webhook -->
 
-The subscriptions of webhooks are in memory as well, and last an hour at most. Another copy does not know them.
+The subscriptions of webhooks are in memory as well, and last an hour at most. Another copy does not know them. Each event is sent by
+itself, so events can arrive in another order.
 <!-- end: events-webhook -->
 <!-- only: tasks -->
 
@@ -110,20 +184,39 @@ A database would keep the tasks, but every project would then have to run one, a
 server while you use tasks. The store of tasks is behind a trait, so a project that needs more can write its own.
 <!-- end: tasks -->
 
+## A problem has one form
+
+A person may start the server, or a program may. Both need to know why it stopped. So each problem has one form, with a type, a
+cause, and a fix, that is shown as a sentence on a terminal and as JSON anywhere else. The type is the address of a section on
+the page about errors, so that a program can tell two problems apart without reading the words.
+
+The form has a field for how long to wait before another try. It is always empty here, because waiting does not help:
+somebody has to change something first.
+
 ## What this costs
 
 There are more files than a server of this size needs, and a new feature touches several of them before it does anything. That is
 why the command `just new` writes them for you. For one tool on one computer, for a week, a single file with `rmcp` is the
 better choice. This structure pays off when a server lives longer, has several authors, or is open to others.
 
+## The idea behind it all
+
+The crates are borders. The core stays closed, so that a new feature cannot weaken the others. What you do not choose is not
+there, so that it cannot be attacked. And what every feature needs is written once, away from the code that changes most. If you
+wonder where new code belongs, ask who should be able to break it.
+
 ## Read next
 
-- [What keeps the server safe](what-keeps-the-server-safe.md): the reasons behind the refusals and limits
+- [Understanding what keeps the server safe](what-keeps-the-server-safe.md): the reasons behind the refusals and limits
 - [Add a feature](../how-to/add-a-feature.md): do it
 <!-- only: tools -->
 - [Add a tool](../how-to/add-a-tool.md): do it
 <!-- end: tools -->
+- [Errors](../reference/errors.md): each problem that stops the program
 <!-- only: template -->
+- [Build your first server](../tutorials/first-server.md): learn it step by step
+- [Features](../reference/features.md): what each one adds, and what it needs
 - [Design](../specs/reference-server/design.md): each part in detail, and every decision with its source
-- [ADR-001](../adr/ADR-001-rust-on-rmcp.md): why Rust, and why `rmcp`
+- [ADR-001](../adr/ADR-001-rust-on-rmcp.md), [ADR-003](../adr/ADR-003-no-deprecated-features.md), and
+  [ADR-004](../adr/ADR-004-cargo-generate.md): why Rust and `rmcp`, why no older versions, and why `cargo-generate`
 <!-- end: template -->

@@ -1,7 +1,29 @@
 ---
+id: bee2747c-4c71-4090-83bc-e8950a405e89
+type: semantic
+created: '2026-12-30T01:25:03Z'
+modified: '2026-12-30T03:29:01Z'
+namespace: specs/mcp-server
 diataxis_type: reference
-title: Rules of the specification
-description: Each rule that the MCP specification states for a server with the word MUST, and the test that shows it.
+title: "Rules of the specification"
+description: "Each rule that the MCP specification states for a server with the word MUST, and the test that shows it."
+tags:
+  - specs
+  - mcp
+  - specification-rules
+temporal:
+  '@type': TemporalMetadata
+  validFrom: '2026-12-30T03:29:01Z'
+  recordedAt: '2026-12-30T03:29:01Z'
+relationships:
+  - type: relates-to
+    target: /specs/reference-server/extension-rules.md
+  - type: relates-to
+    target: /specs/reference-server/evidence.md
+  - type: relates-to
+    target: /specs/reference-server/design.md
+  - type: relates-to
+    target: /how-to/ask-the-user.md
 ---
 
 # Rules of the specification

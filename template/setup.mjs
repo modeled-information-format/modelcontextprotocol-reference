@@ -112,6 +112,14 @@ function dropFeature(source, feature) {
   return lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/\n+$/, '\n');
 }
 
+// The documents of the template are MIF documents, each with an id of its own. A project must not repeat those ids.
+function dropIdentity(source) {
+  return source.replace(/^---\n[\s\S]*?\n---\n/, (head) => {
+    const kept = head.split('\n').filter((line) => /^(diataxis_type|title|description): /.test(line));
+    return ['---', ...kept, '---', ''].join('\n');
+  });
+}
+
 // Lines between `only: NAME` and `end: NAME`, in a comment of any kind, stay only with that feature.
 function dropMarked(source, on) {
   let skip = null;
@@ -218,6 +226,7 @@ function setUp() {
   if (!on.has('content')) ['content', 'content.Dockerfile', 'docs/how-to/mount-content.md', 'docs/explanation/content-in-an-image.md'].forEach(remove);
   KINDS.filter((kind) => !on.has(kind)).forEach((kind) => remove(`content/${kind}`));
 
+  for (const file of files('docs')) edit(file, dropIdentity);
   const snake = answers.name.replaceAll('-', '_');
   const rename = (text) => text.replace(new RegExp(`${PREFIX}(_?)`, 'g'), (_, under) => (under ? `${snake}_` : answers.name));
   for (const file of files()) edit(file, (text) => rename(dropMarked(text, on)));

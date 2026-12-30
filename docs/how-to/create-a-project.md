@@ -1,11 +1,51 @@
 ---
+id: 20579d8f-5b9f-4f11-8105-5b5993dd659c
+type: procedural
+created: '2026-12-29T13:22:32Z'
+modified: '2026-12-30T03:29:01Z'
+namespace: how-to/mcp-server
 diataxis_type: how-to
+title: "How to create a project from the template"
+description: "Make your own server from this template."
+tags:
+  - how-to
+  - mcp
+  - create-a-project
+temporal:
+  '@type': TemporalMetadata
+  validFrom: '2026-12-30T03:29:01Z'
+  recordedAt: '2026-12-30T03:29:01Z'
+relationships:
+  - type: relates-to
+    target: /reference/features.md
+  - type: relates-to
+    target: /explanation/how-the-server-is-built.md
+  - type: relates-to
+    target: /how-to/add-a-tool.md
+  - type: relates-to
+    target: /how-to/run-in-a-container.md
+ontology:
+  '@type': OntologyReference
+  id: mif-docs
+  version: 1.0.0
+  uri: https://mif-spec.dev/ontologies/mif-docs
+entity:
+  name: "How to create a project from the template"
+  entity_type: how-to-guide
 ---
 
-# Create a project from the template
+# How to create a project from the template
 
-You need `cargo-generate` 0.26 or later, Node 22 or later, and the tools that
-[CONTRIBUTING.md](../../CONTRIBUTING.md) lists.
+Do this when you start a new MCP server. You get a project of your own that holds only the features you choose.
+
+## Prerequisites
+
+- `cargo-generate` 0.26 or later
+- Node 22 or later
+- The other tools that [CONTRIBUTING.md](../../CONTRIBUTING.md) lists
+- A terminal in the folder that will hold the new project
+
+## Steps
 
 1. Generate the project:
 
@@ -19,15 +59,19 @@ You need `cargo-generate` 0.26 or later, Node 22 or later, and the tools that
    |---|---|
    | Project name | At most 40 lower-case letters, digits, and single hyphens, with a letter first. It becomes the name of the program and the start of each crate's name. `build`, `deps`, `examples`, `incremental`, and names that clash with a library are refused |
    | Description | 1 to 100 characters |
-   | Namespace | A domain that you control, in reverse, such as `com.example`, with at most 100 characters. Start each part with a letter, because the names of extensions need that |
+   | Namespace | A domain that you control, in reverse, such as `com.example`, with at most 100 characters. Start each part with a letter |
    | Features | What the server can do. [Features](../reference/features.md) explains each one |
 
    Choose every feature that you may need. The code of the others is left out, and no command adds it later. A feature
    that you have can be left out of each build.
+   [How the server is built](../explanation/how-the-server-is-built.md#features-are-chosen-when-you-build) says why.
 
 3. Agree to the command `node template/setup.mjs`. It renames the crates and removes what you did not
    choose. Read it first if you like: it is in the template's `template` folder.
-   `cargo-generate` then lists every file as `Skipped`. That is expected: the script has already changed them.
+   `cargo-generate` then lists every file as `Skipped`. That is expected.
+
+   If an answer cannot be used, the script says why. Delete the empty folder that `cargo-generate` leaves
+   behind before you try again.
 4. Check the project:
 
    ```bash
@@ -35,8 +79,7 @@ You need `cargo-generate` 0.26 or later, Node 22 or later, and the tools that
    just check
    ```
 
-If an answer cannot be used, the script says why. Delete the empty folder that `cargo-generate` leaves
-behind before you try again.
+When `just check` ends without an error, the project is ready for your own code.
 
 ## Without questions
 

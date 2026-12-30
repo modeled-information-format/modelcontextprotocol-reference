@@ -1,6 +1,27 @@
+---
+id: b3654e9c-4d15-4155-be04-48ae93cb9649
+type: semantic
+created: '2026-12-29T13:22:30Z'
+modified: '2026-12-30T03:29:01Z'
+namespace: specs/mcp-server
+title: "Design: MCP reference server template"
+description: "How it is built, and every decision with its source."
+tags:
+  - specs
+  - mcp
+  - design
+temporal:
+  '@type': TemporalMetadata
+  validFrom: '2026-12-30T03:29:01Z'
+  recordedAt: '2026-12-30T03:29:01Z'
+relationships:
+  - type: relates-to
+    target: /specs/reference-server/requirements.md
+---
+
 # Design: MCP reference server template
 
-The requirements are in `requirements.md`. Numbers in parentheses refer to them.
+The requirements are in [`requirements.md`](requirements.md). Numbers in parentheses refer to them.
 
 ## Approach
 

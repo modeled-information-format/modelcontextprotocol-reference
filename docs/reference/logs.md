@@ -1,25 +1,54 @@
 ---
+id: 9893bb28-e058-4d9b-aecc-123a6bf246b6
+type: semantic
+created: '2026-12-29T13:22:31Z'
+modified: '2026-12-30T03:29:01Z'
+namespace: reference/mcp-server
 diataxis_type: reference
+title: "Logs"
+description: "The fields of the log and the audit log."
+tags:
+  - reference
+  - mcp
+  - logs
+temporal:
+  '@type': TemporalMetadata
+  validFrom: '2026-12-30T03:29:01Z'
+  recordedAt: '2026-12-30T03:29:01Z'
+relationships:
+  - type: relates-to
+    target: /explanation/what-keeps-the-server-safe.md
+  - type: relates-to
+    target: /reference/errors.md
+ontology:
+  '@type': OntologyReference
+  id: mif-docs
+  version: 1.0.0
+  uri: https://mif-spec.dev/ontologies/mif-docs
+entity:
+  name: "Logs"
+  entity_type: reference-document
 ---
 
 # Logs
 
-The log holds no arguments, results, or credentials.
-<!-- only: tools -->
-The [audit log](#the-audit-log) holds more: the names of callers, which can be personal data, and what each call changes,
-which the author of the tool words from its arguments. Protect that file.
-<!-- end: tools -->
+The server records what happens as JSON, with one object on each line.
+
+[Understanding what keeps the server safe](../explanation/what-keeps-the-server-safe.md#logs-do-not-leak) holds the reasons for what is
+recorded and what is left out.
 
 ## The log
 
-One JSON object on each line, on standard error or in the file that `--log-file` names. Events from
-libraries are left out, because some hold whole requests.
+The log goes to standard error, or to the file that `--log-file` names. It holds no arguments, results, or
+credentials, and no events from libraries.
 
 The file can hold empty lines: one after a write that failed, and one for each start if the program may
-write to the file but not read it. Leave them out when you read the file.
+write to the file but not read it. An empty line stands for no event.
 
 If the reader is slow, such as a client that does not read standard error, up to 1,000 lines wait for it. The
 ones after that are lost, and the server goes on.
+
+### Fields of the log
 
 | Field | Meaning |
 |---|---|
@@ -35,6 +64,8 @@ ones after that are lost, and the server goes on.
 | `status` | The HTTP status |
 | `port` | The port that the server listens on |
 | `file`, `line` | Where the code failed |
+
+### Events of the log
 
 An event appears only if the feature that it belongs to is built in. No event has the level `debug` at present.
 
@@ -84,13 +115,18 @@ With traces or metrics on, there are also these:
 <!-- only: tools -->
 ## The audit log
 
-Every change that a tool may make has two records in the file that `--audit-file` names. The first is on disk before
+The audit log goes to the file that `--audit-file` names. It holds the names of callers, which can be personal data, and
+what each call changes, which the author of the tool words from its arguments.
+
+Every change that a tool may make has two records. The first is on disk before
 the change is made. If it cannot be written, the call is refused, and an `ended` record with the outcome `refused` is
 written before the next record. Calls that are refused while that record waits have none, and neither do calls that are
 refused earlier, for wrong arguments or because the server is busy: the log shows them as `refused`.
 
-The path can also lead to a pipe or a device, for a platform that collects the records. The server then cannot
-make sure that they are kept. Start the program that reads a pipe first, because the server waits for it.
+The path can also lead to a pipe or a device. The server then does not make sure that the records are kept. If it is a
+pipe, the server waits at the start until a program reads it.
+
+### Fields of the audit log
 
 | Field | In | Meaning |
 |---|---|---|
@@ -103,14 +139,16 @@ make sure that they are kept. Start the program that reads a pipe first, because
 | `target` | `started` | What the call changes, as the tool's author worded it |
 | `outcome` | `ended` | As in the log, with the exception below |
 
+### Special cases
+
 If the first record takes longer than the time limit of the tool, nothing is changed: the log says `timed_out`, and
 the audit log says `refused`.
 
 An `ended` record comes when the work really ends. A tool that cannot be stopped can answer
 `timed_out` first and get its record later. If the program is killed, the disk fails, or a
 tool still blocks a second after the time to finish is over, a `started` record can have no `ended`
-record: treat the outcome as unknown. After a disk failure, a record
-can also appear twice, or a line can hold half a record. Ignore the copy and the half line.
+record, and the outcome is unknown. After a disk failure, a record
+can also appear twice, or a line can hold half a record.
 
 This file can hold empty lines for the same reasons as the log.
 <!-- end: tools -->

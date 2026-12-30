@@ -1,17 +1,57 @@
 ---
+id: a349e0f9-d1a1-4179-979d-3f01d6f8b405
+type: procedural
+created: '2026-12-29T17:28:46Z'
+modified: '2026-12-30T03:29:01Z'
+namespace: how-to/mcp-server
 diataxis_type: how-to
+title: "How to let a program in without a user"
+description: "Accept a job that runs with no user."
+tags:
+  - how-to
+  - mcp
+  - let-programs-in
+temporal:
+  '@type': TemporalMetadata
+  validFrom: '2026-12-30T03:29:01Z'
+  recordedAt: '2026-12-30T03:29:01Z'
+relationships:
+  - type: relates-to
+    target: /how-to/check-callers.md
+  - type: relates-to
+    target: /reference/command-line.md
+  - type: relates-to
+    target: /reference/logs.md
+  - type: relates-to
+    target: /explanation/what-keeps-the-server-safe.md
+ontology:
+  '@type': OntologyReference
+  id: mif-docs
+  version: 1.0.0
+  uri: https://mif-spec.dev/ontologies/mif-docs
+entity:
+  name: "How to let a program in without a user"
+  entity_type: how-to-guide
 ---
 
-# Let a program in without a user
+# How to let a program in without a user
 
-A job that runs at night has nobody who can sign in. With
+Do this for a program that has nobody who can sign in, such as a job that runs at night. With
 [OAuth Client Credentials](https://modelcontextprotocol.io/extensions/auth/oauth-client-credentials), it gets a
-token for itself. First set the server up to [check who calls](check-callers.md).
+token for itself.
+
+## Prerequisites
+
+- A server that already [checks who calls](check-callers.md)
+- The right to register clients at your authorization server, which has to support the grant `client_credentials`
+- A program with an MCP library that supports OAuth Client Credentials
+
+## Let the program in
 
 1. At the authorization server, register the program as a client that may use the grant `client_credentials`.
-   Let it prove who it is with a key of its own (`private_key_jwt`), or with a secret if that is not possible.
-2. Allow it only the scopes that it needs. Leave out the scope for writing if it only reads.
-3. Add `--client-credentials` to the options of the server. This lists the extension in `server/discover`, so
+2. Let it prove who it is with a key of its own (`private_key_jwt`), or with a secret if that is not possible.
+3. Allow it only the scopes that it needs. Leave out the scope for writing if it only reads.
+4. Add `--client-credentials` to the options of the server. This lists the extension in `server/discover`, so
    that clients know:
 
    ```bash
@@ -19,17 +59,16 @@ token for itself. First set the server up to [check who calls](check-callers.md)
      --issuer https://login.example.com --client-credentials
    ```
 
-4. Give the program the public address of the server and its credentials. Its MCP library asks for the token.
+5. Give the program the public address of the server and its credentials. Its MCP library asks for the token.
+6. Run the program. The server now answers it. If it does not,
+   [find out why the token is refused](check-callers.md#if-a-token-is-refused).
 
-The option changes only what clients are told. The server checks these tokens like any other, with or without
-it: the authorization server decides which ones to make.
+Leaving out `--client-credentials` keeps no program out: it changes only what clients are told. To keep a program out,
+let the authorization server give it no token. [Command line](../reference/command-line.md) describes the option.
 
 ## Who is the caller?
 
-A token without a user counts for the program. The server takes its name from `client_id`, or from `azp`, when
-`sub` is missing or holds the same name. A token that names neither a user nor a client is refused.
-
-A name starts with the issuer, so two issuers cannot mix up their callers:
+The server names the program as the caller, and not a person. Use this table to recognize it:
 
 | Token of | Caller, as the audit log shows it |
 |---|---|
@@ -37,4 +76,10 @@ A name starts with the issuer, so two issuers cannot mix up their callers:
 | The program `nightly-report` | `https://login.example.com client nightly-report` |
 
 If your authorization server gives a program a `sub` that is not its `client_id`, the program looks like a user
-with that name. It still cannot be taken for another caller of that issuer, because `sub` is unique there.
+with that name.
+
+<!-- only: tools -->
+The name is in the field `client` of the [audit log](../reference/logs.md#the-audit-log).
+<!-- end: tools -->
+[What keeps the server safe](../explanation/what-keeps-the-server-safe.md#a-token-proves-who-calls) says how the server
+knows its callers.

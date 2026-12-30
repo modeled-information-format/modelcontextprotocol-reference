@@ -1,10 +1,31 @@
+---
+id: 64067961-9c23-408a-aa1b-532cf1e77e2a
+type: semantic
+created: '2026-12-29T13:22:30Z'
+modified: '2026-12-30T03:29:01Z'
+namespace: specs/mcp-server
+title: "Requirements: MCP reference server template"
+description: "What the template must do."
+tags:
+  - specs
+  - mcp
+  - requirements
+temporal:
+  '@type': TemporalMetadata
+  validFrom: '2026-12-30T03:29:01Z'
+  recordedAt: '2026-12-30T03:29:01Z'
+relationships:
+  - type: relates-to
+    target: /specs/reference-server/design.md
+---
+
 # Requirements: MCP reference server template
 
 A Rust template for Model Context Protocol (MCP) servers. It covers the server role of the
 2026-07-28 specification and every official extension at the Stable or Beta stage. Each
 feature is a crate that can be left out.
 
-"The specification" below means revision 2026-07-28.
+"The specification" below means revision 2026-07-28. The [design](design.md) says how each requirement is met.
 
 ## 1. Template
 
