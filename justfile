@@ -45,6 +45,10 @@ check-new:
 conformance:
     node scripts/conformance.mjs
 
+# Ask a model ten questions through Claude Code. Needs an account: `just evaluate --model haiku`
+evaluate *OPTIONS:
+    node scripts/evaluate.mjs {{OPTIONS}}
+
 # Generate five projects, and run each one's own checks
 template:
     scripts/check-template.sh

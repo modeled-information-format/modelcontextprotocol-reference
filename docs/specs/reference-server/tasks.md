@@ -68,7 +68,7 @@ stated reason why it does not apply, or a known gap that the owner accepted.
 
 - [x] 6.1 Traceability page (8.6)
 - [x] 6.2 Tutorial, how-to guides, and reference pages
-- [ ] 6.3 Ten evaluation questions, from the `mcp-builder` guide, run through a real client
+- [x] 6.3 Ten evaluation questions, from the `mcp-builder` guide, run through a real client
 
 **Gate:** from a fresh clone, one command shows the evidence for every requirement. Making the
 repository public and turning Actions on are two separate decisions for the owner.
