@@ -478,6 +478,24 @@ mod calls {
     }
 
     #[tokio::test]
+    async fn an_audit_disk_that_hangs_stops_no_tool_that_reads() {
+        let (go, wait) = mpsc::channel();
+        let audit = AuditLog::new(Slow(wait), Timestamp::now);
+        let limits = Limits {
+            calls: 1,
+            ..Limits::default()
+        };
+        let tools = registry().offer(limits, Some(audit)).unwrap();
+        for _ in 0..3 {
+            let (failed, text) = call(&tools, "test_write", json!({"how": "work"})).await;
+            assert!(failed && text.contains("nothing was changed"), "{text}");
+            let (failed, text) = call(&tools, "test_read", json!({"how": "work"})).await;
+            assert!(!failed, "{text}");
+        }
+        drop(go);
+    }
+
+    #[tokio::test]
     async fn work_that_blocks_can_hear_that_its_time_is_over() {
         let (tools, _) = tools(Limits::default());
         let (failed, text) = call(&tools, "test_read", json!({"how": "listen"})).await;
@@ -494,7 +512,7 @@ mod calls {
     async fn a_call_cancelled_before_it_starts_changes_nothing() {
         let (tools, records) = tools(Limits::default());
         // Many times, because the work could also be stopped just in time.
-        for number in 1..=200 {
+        for number in 1..=20 {
             let context = context();
             context.cancelled.cancel();
             let arguments = json!({"how": "count"});

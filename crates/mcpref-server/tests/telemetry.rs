@@ -14,8 +14,8 @@ mod telemetry {
     const TRACE: &str = "0af7651916cd43dd8448eb211c80319c";
     const STEP: &str = "b7ad6b7169203331";
 
-    /// Reads one request to the end of its body, and answers it.
-    fn take(mut stream: TcpStream) -> Vec<u8> {
+    /// Reads one request to the end of its body, keeps it, and then answers.
+    fn take(mut stream: TcpStream, keep: impl FnOnce(Vec<u8>)) {
         let mut reader = BufReader::new(stream.try_clone().unwrap());
         let mut head = String::new();
         while !head.ends_with("\r\n\r\n") {
@@ -26,9 +26,9 @@ mod telemetry {
         let length = length.lines().next().unwrap().parse().unwrap();
         let mut body = vec![0; length];
         reader.read_exact(&mut body).unwrap();
+        keep(body);
         let answer = "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
         stream.write_all(answer.as_bytes()).unwrap();
-        body
     }
 
     /// A collector that keeps what it gets, and its address.
@@ -39,8 +39,7 @@ mod telemetry {
         let all = Arc::clone(&kept);
         std::thread::spawn(move || {
             for stream in listener.incoming() {
-                let body = take(stream.unwrap());
-                all.lock().unwrap().extend(body);
+                take(stream.unwrap(), |body| all.lock().unwrap().extend(body));
             }
         });
         (format!("http://127.0.0.1:{port}/v1/traces"), kept)

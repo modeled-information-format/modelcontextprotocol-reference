@@ -91,6 +91,7 @@ mod guard {
             if *caller != Caller::verified("ana") {
                 return unknown();
             }
+            assert_ne!(id, "breaks", "a fault in the provider");
             Box::pin(async move { Ok(id == "changes") })
         }
 
@@ -180,6 +181,18 @@ mod guard {
     }
 
     #[tokio::test]
+    async fn a_name_in_base64_is_the_same_tool() {
+        let port = start().await;
+        for (name, tool, want) in [
+            ("=?base64?cmVhZHM=?=", "reads", 200),
+            ("=?base64?d3JpdGVz?=", "writes", 403),
+        ] {
+            let (status, answer) = call(port, "reads", &named(name), tool).await;
+            assert_eq!(status, want, "{tool}: {answer}");
+        }
+    }
+
+    #[tokio::test]
     async fn headers_cannot_hide_a_tool_that_writes() {
         let port = start().await;
         let list = "Mcp-Method: tools/list\r\n".to_owned();
@@ -210,6 +223,8 @@ mod guard {
             ("reads", "changes", "", 403),
             ("reads", "changes", "é", 403),
             ("writes", "changes", "changes", 200),
+            // The provider panics, and the client still gets an answer.
+            ("reads", "breaks", "breaks", 500),
         ] {
             let mut headers = format!("Mcp-Method: tasks/update\r\nMcp-Name: {name}\r\n");
             headers = headers.replace("Mcp-Name: \r\n", "");

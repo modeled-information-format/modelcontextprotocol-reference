@@ -12,7 +12,7 @@ use rmcp::model::{
 };
 use rmcp::task_manager::{TaskContext, TaskExit, TaskManager, TaskOptions};
 use serde_json::Value;
-use tokio::sync::{Semaphore, oneshot};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, oneshot};
 
 /// How many tasks are kept, running or not. Their results are in memory.
 const MOST_KEPT: usize = 1000;
@@ -52,6 +52,8 @@ pub struct MemoryTasks {
     places: Arc<Semaphore>,
     /// How many tasks of one verified caller may run at once: half of all, so that others can start one too.
     most_each: usize,
+    /// How many places each verified caller has.
+    running: Arc<Mutex<Running>>,
     kept: Arc<Mutex<BTreeMap<String, Kept>>>,
 }
 
@@ -86,6 +88,7 @@ impl MemoryTasks {
             limits,
             places: Arc::new(Semaphore::new(places)),
             most_each: places.div_ceil(2),
+            running: Arc::default(),
             kept: Arc::default(),
         }
     }
@@ -111,16 +114,22 @@ impl MemoryTasks {
             return false;
         }
         let own = kept.values().filter(|task| task.owner == *caller);
-        let running = own.clone().filter(|task| task.ended.is_none()).count();
-        running >= self.most_each || own.count() >= MOST_KEPT_EACH
+        // Not the tasks that run, because work that blocks keeps its place after its task has ended.
+        let busy = running(&self.running).get(caller.name()).copied();
+        busy.unwrap_or_default() >= self.most_each || own.count() >= MOST_KEPT_EACH
+    }
+
+    fn place(&self, owner: &Caller) -> Option<Place> {
+        let permit = Arc::clone(&self.places).try_acquire_owned().ok()?;
+        Some(Place::new(permit, &self.running, owner))
     }
 
     fn begin(&self, job: Job) -> Option<Task> {
-        let place = Arc::clone(&self.places).try_acquire_owned().ok()?;
         let mut kept = lock(&self.kept);
         if kept.len() >= MOST_KEPT || self.has_its_share(&job.owner, &kept) {
             return None;
         }
+        let place = self.place(&job.owner)?;
         let lifetime = job.lifetime.min(self.limits.lifetime);
         let manager = TaskManager::new();
         let (running, ended) = oneshot::channel::<()>();
@@ -160,6 +169,50 @@ impl MemoryTasks {
             self.limits.kept,
         ));
         Some(task)
+    }
+}
+
+/// How many places each verified caller has, by its name.
+type Running = BTreeMap<String, usize>;
+
+fn running(all: &Mutex<Running>) -> MutexGuard<'_, Running> {
+    all.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// A place among the running tasks, which counts for its caller until the work has really ended.
+struct Place {
+    _permit: OwnedSemaphorePermit,
+    running: Arc<Mutex<Running>>,
+    /// `None` without a verified name.
+    owner: Option<String>,
+}
+
+impl Place {
+    fn new(permit: OwnedSemaphorePermit, all: &Arc<Mutex<Running>>, owner: &Caller) -> Self {
+        let owner = owner.is_verified().then(|| owner.name().to_owned());
+        if let Some(owner) = &owner {
+            *running(all).entry(owner.clone()).or_default() += 1;
+        }
+        Self {
+            _permit: permit,
+            running: Arc::clone(all),
+            owner,
+        }
+    }
+}
+
+impl Drop for Place {
+    fn drop(&mut self) {
+        let Some(owner) = self.owner.take() else {
+            return;
+        };
+        let mut all = running(&self.running);
+        let left = all.get(&owner).map_or(0, |count| count.saturating_sub(1));
+        if left == 0 {
+            all.remove(&owner);
+        } else {
+            all.insert(owner, left);
+        }
     }
 }
 
@@ -299,6 +352,15 @@ mod tests {
         Job { owner, ..job(run) }
     }
 
+    /// The task is cancelled at once, and work that blocks keeps its place for a while.
+    fn leave(given: JobContext) -> Waiting<'static, JobEnd> {
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(500));
+            drop(given);
+        });
+        Box::pin(std::future::ready(JobEnd::Cancelled))
+    }
+
     async fn all_end(tasks: &MemoryTasks) {
         while lock(&tasks.kept).values().any(|task| task.ended.is_none()) {
             tokio::task::yield_now().await;
@@ -320,9 +382,23 @@ mod tests {
 
         let tasks = MemoryTasks::default();
         let long = |owner| job_of(owner, |given| Box::pin(stay(given)));
-        let running = (0..100).filter(|_| tasks.begin(long("ana")).is_some());
-        assert_eq!(running.count(), 16);
+        let started = (0..100).filter(|_| tasks.begin(long("ana")).is_some());
+        assert_eq!(started.count(), 16);
         assert!(tasks.begin(long("ben")).is_some());
+
+        // The tasks have ended, and their work goes on.
+        let tasks = MemoryTasks::default();
+        let blocks = |owner| job_of(owner, leave);
+        for _ in 0..16 {
+            assert!(tasks.begin(blocks("ana")).is_some());
+        }
+        all_end(&tasks).await;
+        assert!(tasks.begin(blocks("ana")).is_none());
+        assert!(tasks.begin(blocks("ben")).is_some());
+        while !running(&tasks.running).is_empty() {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert!(tasks.begin(blocks("ana")).is_some());
     }
 
     #[tokio::test]

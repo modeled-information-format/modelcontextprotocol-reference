@@ -14,7 +14,7 @@ use axum::routing::get;
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use mcpref_core::log::Event;
-use mcpref_core::{Caller, NameHeader, Server};
+use mcpref_core::{Caller, NameHeader, Server, caught};
 use rmcp::ServerHandler;
 use rmcp::transport::streamable_http_server::session::never::NeverSessionManager;
 use rmcp::transport::streamable_http_server::{StreamableHttpServerConfig, StreamableHttpService};
@@ -140,11 +140,19 @@ impl Door {
     /// Whether a request may change something. The headers say what it asks for, and `rmcp` refuses a request
     /// whose body says something else. A tool that is not known to only read counts as one that writes.
     fn writes(&self, headers: &HeaderMap) -> bool {
-        let text = |name| headers.get(name).and_then(|value| value.to_str().ok());
-        let tool = text("mcp-name").and_then(|name| self.server.get_tool(name));
+        let tool = if let NameHeader::Is(name) = name(headers) {
+            self.server.get_tool(&name)
+        } else {
+            // `rmcp` refuses such a request. Until then, its first name counts.
+            let first = headers.get("mcp-name").and_then(|name| name.to_str().ok());
+            first.and_then(|name| self.server.get_tool(name))
+        };
         let hints = tool.and_then(|tool| tool.annotations);
         let only_reads = hints.and_then(|hints| hints.read_only_hint) == Some(true);
-        text("mcp-method") == Some("tools/call") && !only_reads
+        let is_call = headers
+            .get("mcp-method")
+            .is_some_and(|method| method == "tools/call");
+        is_call && !only_reads
     }
 
     /// Whether a request answers a question of a task that may change something. The task keeps this to its
@@ -176,9 +184,11 @@ impl Door {
 /// [`mcpref_core::CallContext`] holds no headers.
 async fn check_caller(State(door): State<Door>, mut request: Request, next: Next) -> Response {
     if let Some(guard) = &door.guard {
-        match door.check(guard.as_ref(), request.headers()).await {
-            Ok(caller) => request.extensions_mut().insert(caller),
-            Err(refusal) => {
+        // This runs code of the features, which can panic.
+        match caught(door.check(guard.as_ref(), request.headers())).await {
+            None => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+            Some(Ok(caller)) => request.extensions_mut().insert(caller),
+            Some(Err(refusal)) => {
                 let challenge = refusal.challenge.map(|value| (WWW_AUTHENTICATE, value));
                 let headers = HeaderMap::from_iter(challenge);
                 return (refusal.status, headers).into_response();

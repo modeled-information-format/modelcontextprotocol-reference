@@ -2,12 +2,8 @@
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
-use std::future::poll_fn;
-use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::pin::pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::task::Poll;
 use std::time::Instant;
 
 use rmcp::ErrorData;
@@ -32,6 +28,7 @@ use rmcp::service::{RequestContext, RoleServer, SubscriptionContext};
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
+use crate::caught;
 use crate::log::{Event, Outcome};
 use crate::{
     Background, BuildError, CallContext, Caller, Changes, CompletionProvider, ExtensionProvider,
@@ -396,16 +393,6 @@ fn claim(methods: &mut Methods, provider: &Arc<dyn ExtensionProvider>) -> Result
         }
     }
     Ok(())
-}
-
-/// Does the work, and gives `None` if it panics. The log then still says how the request ended.
-async fn caught<T>(work: impl Future<Output = T>) -> Option<T> {
-    let mut work = pin!(work);
-    poll_fn(|context| {
-        let step = AssertUnwindSafe(|| work.as_mut().poll(context));
-        catch_unwind(step).map_or(Poll::Ready(None), |step| step.map(Some))
-    })
-    .await
 }
 
 struct Parts {

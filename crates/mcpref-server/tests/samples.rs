@@ -173,6 +173,45 @@ mod samples {
         assert!(kind.ends_with("#files-shared"), "{kind}");
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn the_two_logs_cannot_share_a_place_by_other_names() {
+        let (one, other) = (file("linked-1.jsonl"), file("linked-2.jsonl"));
+        std::fs::write(&one, "").unwrap();
+        std::fs::hard_link(&one, &other).unwrap();
+        let (one, other) = (one.to_str().unwrap(), other.to_str().unwrap());
+        for (audit, more) in [
+            (one, vec!["--log-file", other]),
+            // Without --log-file, the log goes there.
+            ("/dev/stderr", vec![]),
+        ] {
+            let mut options = vec!["stdio", "--allow-writes", "--audit-file", audit];
+            options.extend(more);
+            refused(&options, "#files-shared");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn no_log_goes_between_the_messages_to_the_client() {
+        refused(&["stdio", "--log-file", "/dev/stdout"], "#output-shared");
+        let audit = ["stdio", "--allow-writes", "--audit-file", "/dev/stdout"];
+        refused(&audit, "#output-shared");
+        // Nothing is mixed there.
+        let output = run(&["stdio", "--log-file", "/dev/null"], &[]);
+        assert_eq!(output.status.code(), Some(0));
+    }
+
+    #[cfg(unix)]
+    fn refused(options: &[&str], why: &str) {
+        let output = run(options, &[]);
+        assert_eq!(output.status.code(), Some(2), "{options:?}");
+        assert!(output.stdout.is_empty(), "{options:?}");
+        let problem = lines(&output.stderr).pop().unwrap();
+        let kind = problem["type"].as_str().unwrap();
+        assert!(kind.ends_with(why), "{kind}");
+    }
+
     #[test]
     fn the_log_says_when_the_server_stopped_because_of_a_problem() {
         let log = file("problem.jsonl");

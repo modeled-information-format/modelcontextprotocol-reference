@@ -60,6 +60,8 @@ pub struct Tools {
     entries: BTreeMap<&'static str, Entry>,
     limits: Limits,
     places: Arc<Semaphore>,
+    /// Held while a first record is written. If the disk hangs, one thread waits for it, and not one for each call.
+    recorder: Arc<Semaphore>,
     audit: Option<AuditLog>,
 }
 
@@ -74,6 +76,7 @@ impl Tools {
             places: Arc::new(Semaphore::new(
                 limits.calls.clamp(1, usize::from(Limits::MOST_CALLS)),
             )),
+            recorder: Arc::new(Semaphore::new(1)),
             audit,
         }
     }
@@ -150,14 +153,20 @@ impl Tools {
             (_, None) => None,
             (None, Some(_)) => return Err(refused("this tool is off".to_owned())),
             (Some(audit), Some(target)) => {
-                let (audit, target) = (audit.clone(), target.clone());
-                let (number, caller, name) = (context.number, context.caller.clone(), entry.name);
-                // It waits for the disk, and a slow disk must not hold up the other requests.
-                let begun = spawn_blocking(move || audit.begin(number, &caller, name, &target));
-                let begun = begun
-                    .await
-                    .map_err(|_| refused("the server stops".to_owned()))?;
-                Some(begun.map_err(|error| refused(error.to_string()))?)
+                let begun = self.begin(audit, target, entry, context);
+                let begun = tokio::select! {
+                    biased;
+                    begun = begun => begun,
+                    () = context.cancelled.cancelled() => {
+                        return Err((Outcome::Cancelled, ToolError::new(CANCELLED)));
+                    },
+                    // The same limit as for the work, whose time starts only after this.
+                    () = tokio::time::sleep(entry.time_limit) => {
+                        let why = "the audit log took too long, so nothing was changed";
+                        return Err((Outcome::TimedOut, ToolError::new(why)));
+                    },
+                };
+                Some(begun.map_err(refused)?)
             },
         };
         // The first record can take a while, and nothing was changed yet.
@@ -174,6 +183,36 @@ impl Tools {
             guard,
             stopped,
         })
+    }
+}
+
+impl Tools {
+    /// Writes the first record on a thread of its own, because a slow disk must not hold up the other requests.
+    async fn begin(
+        &self,
+        audit: &AuditLog,
+        target: &str,
+        entry: &Entry,
+        context: &CallContext,
+    ) -> Result<Change, String> {
+        let stops = |_| "the server stops, so nothing was changed".to_owned();
+        let turn = Arc::clone(&self.recorder).acquire_owned().await;
+        let turn = turn.map_err(|error| stops(error.to_string()))?;
+        let (audit, target) = (audit.clone(), target.to_owned());
+        let cancelled = context.cancelled.clone();
+        let (number, caller, name) = (context.number, context.caller.clone(), entry.name);
+        let (give, take) = oneshot::channel();
+        spawn_blocking(move || {
+            let begun = audit.begin(number, &caller, name, &target);
+            drop(turn);
+            // If nobody waits any more, the work does not start.
+            if let Err(Ok(change)) = give.send(begun) {
+                let gave_up = cancelled.is_cancelled().then_some(Outcome::Cancelled);
+                change.finish(gave_up.unwrap_or(Outcome::Refused));
+            }
+        });
+        let begun = take.await.map_err(|error| stops(error.to_string()))?;
+        begun.map_err(|error| error.to_string())
     }
 }
 

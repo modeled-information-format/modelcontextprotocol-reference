@@ -50,6 +50,11 @@ pub trait Transport: Sync {
         false
     }
 
+    /// Whether standard output carries the messages to the client, so that nothing else may go there.
+    fn owns_output(&self) -> bool {
+        false
+    }
+
     /// Serves until the client leaves or `stop` is cancelled.
     fn serve<'a>(
         &'a self,

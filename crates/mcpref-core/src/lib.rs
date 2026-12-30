@@ -11,6 +11,7 @@ mod identity;
 mod input;
 pub mod log;
 mod page;
+mod panic;
 mod provider;
 mod server;
 mod task;
@@ -22,6 +23,7 @@ pub use error::{AuditError, BuildError, IdentityError, LogError};
 pub use identity::Identity;
 pub use input::{AskError, InputProvider, Questions, Round, UserInput};
 pub use page::{Page, page};
+pub use panic::caught;
 pub use provider::{
     Answer, CompletionProvider, ExtensionProvider, PromptProvider, ResourceProvider, SkillProvider,
     ToolProvider,

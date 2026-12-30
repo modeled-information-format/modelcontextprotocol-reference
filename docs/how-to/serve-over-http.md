@@ -96,7 +96,7 @@ With the feature `input`, build with `FEATURES=http,input`. The container also n
 3. At the end of the command, add `--state-key-file /state.key`.
 <!-- end: input -->
 
-When it is told to stop, the server gives running requests 25 seconds. Docker allows only 10 unless you give
+When it is told to stop, the server gives running requests 20 seconds. Docker allows only 10 unless you give
 `--stop-timeout`. Kubernetes allows 30.
 
 ## Health checks

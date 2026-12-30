@@ -16,7 +16,7 @@ if that takes at most ten minutes.
 
 <!-- only: http -->
 `http` serves many clients at `/mcp`, until the program gets an interrupt or terminate signal. It then takes
-no more requests, and gives those that run 25 seconds to finish. A client that takes more than 30 seconds to
+no more requests, and gives those that run 20 seconds to finish. A client that takes more than 30 seconds to
 send the headers of a request, or the next part of its body, is dropped. A request may have at most 4 MiB.
 <!-- end: http -->
 
@@ -142,7 +142,7 @@ These options are for tasks. [Run long work as a task](../how-to/run-long-work.m
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--max-tasks NUMBER` | 32 | How many tasks may run at once, from 1 to 128. A call that would start another one is told to try again |
+| `--max-tasks NUMBER` | 32 | How many tasks may run at once, from 1 to 128. One caller with a token may have half of them, and may keep 100 with those that have ended. A call that would start another one is told to try again |
 | `--max-task-seconds SECONDS` | 3600 | The longest that a task may take, whatever its tool allows, from 1 to 604800, which is a week |
 <!-- end: tasks -->
 

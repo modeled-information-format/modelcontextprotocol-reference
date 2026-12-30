@@ -12,9 +12,10 @@ mod errors {
 
     fn every_problem() -> Vec<Problem> {
         let source = || io::Error::other("no");
-        let errors: [StartError; 20] = [
+        let errors: [StartError; 21] = [
             StartError::usage(&usage_error()),
             StartError::SameFile { path: "x".into() },
+            StartError::OnOutput { path: "x".into() },
             StartError::File {
                 path: "x".into(),
                 source: source(),

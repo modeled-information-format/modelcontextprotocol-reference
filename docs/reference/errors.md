@@ -18,11 +18,21 @@ address of a section on this page as its `type`.
 
 ## files-shared
 
-**Two logs share a file.** The log and the audit log lead to the same file, which would mix them.
+**Two logs share a file.** The log and the audit log lead to the same file, pipe, or device, which would mix
+them. Without `--log-file`, the log goes to standard error.
 
 | Status | Exit code | What to do |
 |---|---|---|
 | 400 | 2 | give --log-file and --audit-file different files |
+
+## output-shared
+
+**A log would go to standard output.** Over standard input and output, the messages to the client go there, and a
+log between them would break the connection.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 400 | 2 | give --log-file or --audit-file a file of its own |
 
 ## file-unusable
 

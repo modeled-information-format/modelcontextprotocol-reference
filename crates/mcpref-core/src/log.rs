@@ -127,9 +127,6 @@ const WAITING: usize = 1000;
 /// How long the end of the program waits for the last lines.
 const LAST_LINES: Duration = Duration::from_secs(1);
 
-/// How long a panic waits for its line.
-const LAST_WORDS: Duration = Duration::from_millis(100);
-
 /// The way to the thread that writes the log.
 static WRITER: OnceLock<SyncSender<Message>> = OnceLock::new();
 
@@ -344,8 +341,6 @@ fn log_panic(info: &PanicHookInfo<'_>) {
     let line = place.map(|place| u64::from(place.line()));
     tracing::event!(target: TARGET, Level::ERROR, event = "panic", file, line);
     Event::new("panic").signal();
-    // The program may end right after this.
-    written(LAST_WORDS);
 }
 
 struct JsonLines<F> {
