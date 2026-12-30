@@ -112,6 +112,9 @@ With the feature `server-card` it also needs `--public-url http://localhost:8080
 
 ## Build the image
 
+You need Docker's containerd image store, which new installations of Docker Engine 29 use. An older installation that was
+upgraded [has to turn it on](https://docs.docker.com/engine/storage/containerd/). Without it, Docker cannot build for several kinds of processor at once.
+
 1. Build it. It holds the files and nothing else. Name each kind of processor that will mount it, because a platform
    refuses an image that is marked only for another one:
 
@@ -136,8 +139,7 @@ A tag can be moved to other content. A digest cannot, so use the digest wherever
 
 ## Mount it in Docker
 
-You need Docker's containerd image store, which new installations of Docker Engine 29 use. Docker does not
-download an image to mount it, so pull it first:
+This needs the containerd image store too. Docker does not download an image to mount it, so pull it first:
 
 ```bash
 IMAGE=registry.example.com/team/content@sha256:<digest>

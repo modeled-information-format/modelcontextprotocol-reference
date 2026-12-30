@@ -46,6 +46,9 @@ it needs no password at the issuer, and goes on for a while when the issuer is a
 <!-- only: events -->
 A stream of events that is already open can go on for up to an hour after that, because a token is checked only when a request arrives.
 <!-- end: events -->
+<!-- only: subscriptions -->
+A subscription to changes that is already open can go on for up to an hour too, and then has to be opened again with a valid token.
+<!-- end: subscriptions -->
 
 Tools never see the token. If they did, one careless tool could pass it on to another system, which could then act as the
 user.

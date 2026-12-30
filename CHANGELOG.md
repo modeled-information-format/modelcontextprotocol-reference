@@ -30,7 +30,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - Questions to the user: a tool, prompt, or resource can ask with a form or send the user to a page. The answers travel
   in signed state, which is refused if it was changed, is older than ten minutes, or is for another request or caller.
 - Subscriptions: a provider written in code can report that a list or resource changed, and each client that
-  subscribed is told. A subscription ends with a notification and a result when the server stops.
+  subscribed is told. A subscription ends with a notification and a result when the server stops, and after an hour if the
+  caller has a token.
 - Streamable HTTP, off by default. The server listens only on this computer, checks the `Host` and `Origin` of each
   request for the protocol, answers `/livez` and `/readyz`, and finishes running requests before it stops. It refuses to
   start where others could reach it without authorization or HTTPS, unless an option accepts that by name.

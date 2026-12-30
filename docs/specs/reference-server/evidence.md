@@ -44,7 +44,7 @@ if a requirement has no row, or if a test or file does not exist.
 | 4.3 | `server: only_this_computer_is_served_unless_an_option_says_otherwise` |
 | 4.4 | `http: only_allowed_hosts_and_origins_are_answered`, `http: health_checks_skip_the_host_and_not_the_origin`, `http: any_web_page_can_read_a_document` |
 | 4.5 | `http: a_server_that_others_can_reach_needs_a_decision`, `server: a_start_that_is_not_safe_or_not_possible_says_what_to_do` |
-| 4.6 | `auth: the_metadata_names_the_server_and_its_issuers`, `auth: a_claim_that_does_not_fit_is_refused`, `auth: a_signature_that_only_looks_right_is_refused`, `http: only_the_protocol_needs_a_token` |
+| 4.6 | `auth: the_metadata_names_the_server_and_its_issuers`, `auth: a_claim_that_does_not_fit_is_refused`, `auth: a_signature_that_only_looks_right_is_refused`, `http: only_the_protocol_needs_a_token`, `subscriptions: a_subscription_with_a_token_ends_after_an_hour` |
 | 4.7 | `auth: a_missing_scope_is_named`, `http: a_tool_that_is_not_known_to_only_read_counts_as_one_that_writes` |
 | 4.8 | `auth: a_token_without_a_user_names_its_client`, `auth: only_access_tokens_count` |
 | 4.9 | `http: a_server_that_others_can_reach_needs_a_decision`, `server: a_start_that_is_not_safe_or_not_possible_says_what_to_do` |

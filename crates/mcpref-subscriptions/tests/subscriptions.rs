@@ -6,8 +6,8 @@ mod subscriptions {
     use std::time::{Duration, Instant};
 
     use mcpref_core::{
-        Answer, CallContext, Change, Changes, Identity, PromptProvider, ResourceProvider, Server,
-        ServerBuilder, ToolProvider,
+        Answer, CallContext, Caller, Change, Changes, Identity, PromptProvider, ResourceProvider,
+        Server, ServerBuilder, ToolProvider,
     };
     use mcpref_subscriptions::Subscriptions;
     use rmcp::ErrorData;
@@ -326,6 +326,29 @@ mod subscriptions {
         server.closing().cancel();
         stays.hears("notifications/cancelled", 1).await;
         assert_eq!(stays.next().await["result"]["resultType"], "complete");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_subscription_with_a_token_ends_after_an_hour() {
+        let live = Live::default();
+        let server = builder(&live).subscriptions(Arc::new(Subscriptions::default()));
+        let server = server.build().unwrap();
+        let known = |_: &_| Some(Caller::verified("ana"));
+        let mut with_token = Client::new(&server.clone().with_callers(known), 1 << 16);
+        let mut without = Client::new(&server, 1 << 16);
+        for client in [&mut with_token, &mut without] {
+            client.listen(1, json!({"toolsListChanged": true})).await;
+            client.hears(OPEN, 1).await;
+        }
+        tokio::time::sleep(Duration::from_secs(3590)).await;
+        live.0.report(&Change::Tools);
+        with_token.hears(TOOLS, 1).await;
+        without.hears(TOOLS, 1).await;
+        tokio::time::sleep(Duration::from_secs(20)).await;
+        live.0.report(&Change::Tools);
+        with_token.hears("notifications/cancelled", 1).await;
+        assert_eq!(with_token.next().await["result"]["resultType"], "complete");
+        without.hears(TOOLS, 1).await;
     }
 
     #[tokio::test]

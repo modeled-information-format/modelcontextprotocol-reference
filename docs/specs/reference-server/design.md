@@ -165,6 +165,8 @@ webhooks are on. (3.4, 6.3)
   body says something else. A tool that is not marked as only reading counts as one that writes. So does a reply to a
   question of such a tool's task, because the answer can let a change happen. (4.7, D26)
 - Nobody can make the server flood an issuer: it asks for keys at most once in 10 seconds. (D28)
+- A subscription of a caller with a token ends after an hour, as a stream of events does, because a token is checked only
+  when a request arrives. (4.6, D42)
 - `rmcp`'s `TaskManager` finds a task by its ID alone, so `mcpref-tasks` keeps the caller with each task
   and checks it on every task method. Another caller gets the same answer as for an unknown ID. A name that no
   token proves is not checked, because anyone can claim it: there, only the ID protects the task. (6.3)
@@ -426,3 +428,4 @@ result. The status says that it came from a local run.
 | D39 | `mcpref-events` gives webhooks to a trait, `Delivery`, and the subscriptions are in memory behind it | Derived from 3.4, 6.3, and 6.4 while building 5.3: the feature can be left out, and a project that needs subscriptions that outlast a restart can write its own |
 | D40 | The template itself may add general hooks to `mcpref-core` and `mcpref-http` while it is built. Rule 10.8 holds for a feature that a developer adds | Derived from 10.8 while building phase 5: a stream needs notifications for its request, a sign that the server stops, and the check of `Mcp-Name`, and a card needs a path of its own. None of these hooks names a feature, so the next extension uses them as they are |
 | D41 | When the server ends a subscription, it sends `notifications/cancelled` and then the result | Derived from 8.6 while building 6.1: the page on cancellation says that a server must send the first, and the page on subscriptions says that it should send the second. Both together break neither rule. The Rust client then reports the end as cancelled, and not as graceful |
+| D42 | A subscription of a caller with a token ends after an hour | Derived from 4.6 on 2026-12-29, when the page about safety was reviewed: a withdrawn token went on hearing of changes for as long as the connection lasted. Streams of events had this limit already |
