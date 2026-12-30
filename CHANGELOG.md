@@ -7,6 +7,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ### Added
 
+- Three pages that explain how the server is built, what keeps it safe, and why content travels in an image, and a
+  tutorial that ships skills and resources in one.
 - The workspace, its checks, and the first decision records.
 - `mcpref-core`, with the server's identity and the limits that the Server Cards schema sets for it.
 - `mcpref-core` answers `server/discover`, refuses older protocol versions, and passes requests to the
