@@ -17,9 +17,9 @@ You need `cargo-generate` 0.26 or later, Node 22 or later, and the tools that
 
    | Question | Give |
    |---|---|
-   | Project name | At most 40 lower-case letters, digits, and single hyphens, with a letter first. It becomes the name of the program and the start of each crate's name |
+   | Project name | At most 40 lower-case letters, digits, and single hyphens, with a letter first. It becomes the name of the program and the start of each crate's name. `build`, `deps`, `examples`, `incremental`, and names that clash with a library are refused |
    | Description | 1 to 100 characters |
-   | Namespace | A domain that you control, in reverse, such as `com.example`, with at most 100 characters |
+   | Namespace | A domain that you control, in reverse, such as `com.example`, with at most 100 characters. Start each part with a letter, because the names of extensions need that |
    | Features | What the server can do. [Features](../reference/features.md) explains each one |
 
    Choose every feature that you may need. The code of the others is left out, and no command adds it later. A feature

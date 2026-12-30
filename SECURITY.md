@@ -14,10 +14,15 @@ standard output, standard error, and the files that `--log-file` and `--audit-fi
 of the keys in their metadata. With `events-webhook`, it sends requests over HTTPS to addresses that callers with a
 token choose, but only on the public internet, and never through a proxy. With `telemetry`, it sends traces to the collector that `--trace-export` names,
 and opens the port that `--metrics` names.
-The issuer and the collector may be at a plain `http` address only on this computer. Requests to them on other computers
-use the proxy that the environment names, if there is one.
+The issuer may be at a plain `http` address only on this computer. Traces may cross the network without encryption if
+`--trace-export` names an `http` address, except when the environment holds headers for the collector, such as a
+password. Requests to issuers and collectors on other computers use the proxy that the environment names, if there is one.
 
 Your own tools can do more: each one runs with all the rights of the program.
+
+The server itself checks the host and origin of each request over HTTP, tokens and their scopes, the arguments of every
+tool, and the files that it serves. It refuses to start where others could reach it without authorization or encryption,
+unless an option accepts that.
 
 This is left to you: HTTPS and a limit on connections ([Serve clients over HTTP](docs/how-to/serve-over-http.md)), who
 gets a token ([Check who calls](docs/how-to/check-callers.md)), who can read the metrics, and who can read the audit log.

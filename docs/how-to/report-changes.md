@@ -60,7 +60,11 @@ provides.
            request: ReadResourceRequestParams,
            _: CallContext,
        ) -> Answer<'_, ReadResourceResponse> {
-           let text = self.oslo.lock().unwrap_or_else(PoisonError::into_inner).clone();
+           let text = self
+               .oslo
+               .lock()
+               .unwrap_or_else(PoisonError::into_inner)
+               .clone();
            let content = ResourceContents::text(text, request.uri);
            Box::pin(async move { Ok(ReadResourceResult::new(vec![content]).into()) })
        }
@@ -84,11 +88,23 @@ provides.
    Whatever learns of news, such as a thread that you start here, needs a clone of this `Arc` to call `set`.
 4. Replace the sample test in `crates/mcpref-forecasts/tests/forecasts.rs` with one for your provider. In the
    crate's `Cargo.toml`, delete the dependencies that you no longer use.
-5. Run the checks:
+5. Format the code, and run the checks:
 
    ```bash
+   just fmt
    just check
    ```
+
+6. Start the server with the new feature, which is off by default:
+
+   <!-- only: stdio -->
+   ```bash
+   cargo run --features forecasts -- stdio
+   ```
+   <!-- end: stdio -->
+   <!-- only: http -->
+   Over HTTP, use `cargo run --features forecasts,http -- http`, with the options that you use there.
+   <!-- end: http -->
 
 The server then says in `server/discover` that the list can change. A report never waits for a client, and a
 change that happens many times before the client hears of it is told once. When the server stops, each client gets

@@ -12,8 +12,8 @@ The image is built `FROM scratch`: it holds the program and nothing else. You ne
    docker build --tag mcpref .
    ```
 
-   To choose the features, add `--build-arg FEATURES=` and a list, such as `stdio,tools`. The list
-   replaces the default features, and needs at least one transport.
+   To choose the features, add `--build-arg FEATURES=` and a list with commas. The list replaces
+   the default features, and needs at least one transport.
    <!-- only: stdio -->
 2. Run it with nothing that it does not need:
 

@@ -15,7 +15,7 @@ name and version of the server, and the number of the client's own trace.
 
 1. Run a collector that takes OpenTelemetry traces over HTTP. Most use port 4318.
 2. Start the server with the whole address, path included. Here and below, `TRANSPORT` is `stdio` or `http`, with
-   the options that you use:
+   the options that you use. `cargo build --release` puts the program at `target/release/mcpref`:
 
    ```bash
    mcpref TRANSPORT --trace-export http://127.0.0.1:4318/v1/traces

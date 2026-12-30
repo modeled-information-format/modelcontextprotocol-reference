@@ -40,7 +40,7 @@ An event appears only if the feature that it belongs to is built in. No event ha
 
 | Event | Level | When |
 |---|---|---|
-| `server_started`, `server_stopped` | `info`, or `error` after a problem | The program has read its options and starts its transport, and stops. A server on the network takes connections only from `http_listening` on. If a problem stopped it, even before it served, the `outcome` is `error`. The [problem](errors.md) itself is on standard error, and only there if it is a mistake in the options or in the log file itself |
+| `server_started`, `server_stopped` | `info`, or `error` after a problem | The program has read its options and starts its transport, and stops. A server on the network takes connections only from `http_listening` on. If a problem stopped it, even before it served, the `outcome` is `error`. The [problem](errors.md) itself is on standard error, and only there if the command line cannot be read (`usage-invalid`) or the log file cannot be used |
 | `http_listening` | `info` | The server takes connections on `port` |
 | `http_refused` | `info` | A request over HTTP got an error `status`, such as 403 for a `Host` or `Origin` that is not allowed, or 404 for a method or path that does not exist. If it reached the server, it also has a `request_finished` |
 | `content_skipped` | `warn` | The server started without some of the content. `count` says how many problems it passed over |

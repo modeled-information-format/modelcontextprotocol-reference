@@ -22,7 +22,7 @@ if a requirement has no row, or if a test or file does not exist.
 | 1.2 | `scripts/check-template.sh` |
 | 1.3 | `scripts/check-template.sh` |
 | 1.4 | `justfile` holds the recipe, which needs no generation |
-| 1.5 | `scripts/check-template.sh` makes a project without the sample tools. [Add a tool](../../how-to/add-a-tool.md#delete-the-samples) lists the lines to delete, and [Mount content](../../how-to/mount-content.md) covers the sample files. Both were followed by hand on 2026-12-29 |
+| 1.5 | `scripts/check-template.sh` makes a project without the sample tools. [Add a tool](../../how-to/add-a-tool.md#delete-the-samples) lists the lines to delete, and [Mount content](../../how-to/mount-content.md) covers the sample files. The steps for the tools were followed by hand on 2026-12-29, and no script repeats them |
 | 2.1 | `scripts/features.mjs` |
 | 2.2 | `scripts/features.mjs`, `core: a_method_with_no_provider_is_not_found_and_not_advertised` |
 | 2.3 | `scripts/features.mjs` |

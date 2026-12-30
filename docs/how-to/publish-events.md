@@ -66,8 +66,12 @@ The server can also [send events to a webhook](send-events-to-webhooks.md).
    cargo run --features events,http -- http
    ```
 
-   Some features need one more option there. [Serve clients over HTTP](serve-over-http.md#try-it-on-this-computer)
-   lists them.
+   <!-- only: input -->
+   With the feature `input` it also needs a key. See [Serve clients over HTTP](serve-over-http.md#try-it-on-this-computer).
+   <!-- end: input -->
+   <!-- only: server-card -->
+   With the feature `server-card` it also needs `--public-url http://localhost:8080/mcp`.
+   <!-- end: server-card -->
    <!-- end: http -->
 
 <!-- only: tools -->

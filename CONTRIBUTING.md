@@ -3,10 +3,10 @@
 ## Set up
 
 You need [`rustup`](https://rustup.rs) with stable Rust and Rust 1.95, [`just`](https://just.systems), `cargo-llvm-cov`
-with the Rust component `llvm-tools`, `cargo-deny`, `actionlint`, ShellCheck, and Node 22 or later. The first
-`just check` also needs the internet.
+with the Rust component `llvm-tools`, `cargo-deny`, `actionlint`, ShellCheck, and Node 22 or later. `just check`
+also needs the internet.
 
-`just gate` also needs `openssl`, and a Docker that can run programs for both x86-64 and ARM64.
+`just gate` also needs `openssl` if you have the feature `auth` or `input`, and a Docker that can run programs for both x86-64 and ARM64.
 
 <!-- only: template -->
 In this template, `just gate` needs `cargo-generate` 0.26 or later as well.

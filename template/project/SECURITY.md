@@ -26,10 +26,20 @@ It sends traces to the collector that `--trace-export` names, and opens the port
 <!-- only: https -->
 Requests to an issuer or a collector on another computer use the proxy that the environment names, if there is one.
 <!-- end: https -->
+<!-- only: telemetry -->
+Traces cross the network without encryption if `--trace-export` names an `http` address on another computer. Who can read
+the metrics is left to you.
+<!-- end: telemetry -->
+<!-- only: tools -->
+Who can read the audit log is left to you. It holds the names of callers.
+<!-- end: tools -->
 
 <!-- only: http -->
 HTTPS and a limit on connections are left to you.
 [Serve clients over HTTP](docs/how-to/serve-over-http.md) says what the proxy in front of the server has to do.
 <!-- end: http -->
+<!-- only: auth -->
+Who gets a token is decided by your authorization server.
+<!-- end: auth -->
 
 Your own code can do more: it runs with all the rights of the program. Keep this section up to date.
