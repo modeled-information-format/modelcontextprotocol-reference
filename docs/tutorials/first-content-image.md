@@ -7,14 +7,14 @@ description: Write a skill and a resource, build them into an OCI image, publish
 # Ship skills and resources in an image
 
 In this tutorial you make the content for a bakery's server: a page with its opening hours, and a skill that plans an
-order. You put both into an image, publish it to a registry on your own computer, and mount it into the server. At
+order. You put both into an image in the format of the Open Container Initiative (OCI), which Docker and Kubernetes use, publish it to a registry on your own computer, and mount it into the server. At
 the end you publish a new version, and go back to the old one, without building the server again.
 
 You need:
 
-- the tools that [CONTRIBUTING.md](../../CONTRIBUTING.md) lists, and `cargo-generate` 0.26 or later;
-- Docker Engine 29 or later, with the containerd image store. `docker info` then shows `io.containerd.snapshotter.v1`
-  below `Storage Driver`;
+- [Rust](https://rustup.rs), Node 22 or later, and `cargo-generate` 0.26 or later;
+- Docker Engine 29 or later, with the containerd image store, the part of Docker that can mount images. `docker info` then
+  shows `io.containerd.snapshotter.v1` below `Storage Driver`;
 - for the last look, [Claude Code](https://code.claude.com/docs).
 
 Every command runs in the folder of the project, unless a step says otherwise. The digests and sizes that you see will
@@ -28,9 +28,10 @@ cargo generate --git https://github.com/modeled-information-format/modelcontextp
   -d description="Helps a bakery" -d namespace=com.example -d features=stdio,resources,skills
 cd bakery
 docker build --tag bakery .
+docker image ls bakery
 ```
 
-The list of files marked `Skipped` is expected. The build takes a while the first time. You now have an image with the program and nothing else.
+The list of files marked `Skipped` is expected. The build takes a while the first time. The last command shows `bakery` in a list: you now have an image with the program and nothing else.
 It knows nothing about bread, and that stays so: all of the bread goes into a second image.
 
 The project comes with samples. Take them away, to make room for your own content:
@@ -206,7 +207,7 @@ reach it:
 docker run --detach --name bakery-registry --publish 127.0.0.1:5001:5000 registry:3
 ```
 
-Docker shows a long number, which is the name of the container.
+Docker shows a long number, the ID of the container. Its name is `bakery-registry`.
 
 ## 7. Build the content image
 
@@ -387,7 +388,8 @@ docker rm --force --volumes bakery-registry
 docker image rm localhost:5001/bakery-content:1.0.0 localhost:5001/bakery-content:1.1.0 bakery
 ```
 
-You can delete the folders `bakery` and `bakery-visitor` too.
+You can delete the folders `bakery` and `bakery-visitor` too. The images `registry:3` and `busybox:1.37` stay, in case you use them
+elsewhere.
 
 ## What you have done
 

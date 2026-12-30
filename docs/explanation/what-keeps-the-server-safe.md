@@ -10,8 +10,8 @@ A model decides what to ask this server for, and a model can be misled by a text
 assume that a request is what a person wanted. It also runs code by several authors, and is set up by people who are in a
 hurry. This page says how the server deals with that, and where its protection ends.
 
-One idea returns in every part: **when something is unclear, the server refuses and says why.** A refusal costs somebody a few
-minutes. The opposite mistake may never be noticed.
+One idea returns in every part: **when something is unclear, the server refuses.** It says why, except where the reason would
+help an attacker; then only the log has it. A refusal costs somebody a few minutes. The opposite mistake may never be noticed.
 <!-- only: http -->
 
 ## It does not open by accident
@@ -30,15 +30,22 @@ certificate and no private key to look after. The price is that the server canno
 believes what you say.
 
 On this computer, there is a limit to know: without authorization, any program that runs here can use the server. Web
-pages cannot, because the server refuses hosts and origins that it does not know.
+pages cannot, because the server refuses hosts and origins that it does not know. Only a page that comes from the
+server's own local address may.
 <!-- end: http -->
+<!-- only: server-card -->
+The server card is public on purpose: any page may read it.
+<!-- end: server-card -->
 <!-- only: auth -->
 
 ## A token proves who calls
 
-With authorization on, the server checks who issued a token, that it is meant for this server, that it is still valid, and what it
+With authorization on, each caller brings a token from an authorization server that you trust, the issuer. This server checks who issued it, that it is meant for this server, that it is still valid, and what it
 allows. It checks the signature with the keys that the issuer publishes, and does not ask the issuer about each token. So
 it needs no password at the issuer, and goes on for a while when the issuer is away. In exchange, a token that was withdrawn counts here until it expires.
+<!-- only: events -->
+A stream of events that is already open can go on for up to an hour after that, because a token is checked only when a request arrives.
+<!-- end: events -->
 
 Tools never see the token. If they did, one careless tool could pass it on to another system, which could then act as the
 user.
@@ -53,24 +60,30 @@ operator turns them on. A model then cannot call them, however it was misled, be
 The server believes the author here. It cannot see that a tool marked as reading changes something. That is a point
 for the review of each new tool.
 
-When writing is on, each change has a record on disk **before** it is made. If the record cannot be written, the change is refused.
+When writing is on, each change has a record in the audit log **before** it is made. In a file, that record is then on disk. If you send
+the records to a pipe or a device, the server cannot know whether they are kept. If the record cannot be written, the change is refused.
 So a full disk stops every tool that writes. The other choice was to go on and log a warning. We decided against it, because an
 audit log with gaps cannot answer the one question that it is there for.
 
 For the same reason, the server never says that a change failed when it only took too long. It says that the change may have been
 made. A model that believes in a failure tries again, and then the change is made twice.
 
-## One faulty tool does not stop the others
+## A faulty tool does little harm to the others
 
-Each call has a thread, a time limit, and a place among a limited number of calls. If the code of a tool fails, only that call
-ends with an error. A result that is too long is refused if the tool only reads, and never cut, because a model does not see that
+Each call has a thread, a time limit, and a place among a limited number of calls. If a tool reports an error or panics, only
+that call ends. A result that is too long is refused if the tool only reads, and never cut, because a model does not see that
 the end is missing.
 
-This protects against mistakes, and not against malice. A tool runs inside the program, with all of its rights: it can read
+This has limits. A tool that waits for another system is stopped when its time is over. One that blocks its thread is not: the caller
+gets an answer, but the work goes on and keeps its place. If enough of them hang, the server answers that it is busy.
+All callers share these places, so one caller with many calls can also take them all. And a tool that uses up the memory
+or ends the program ends it for everyone.
+
+It also protects against mistakes, and not against malice. A tool runs inside the program, with all of its rights: it can read
 each file that the program can read. Running every tool as a program of its own would be stronger, but slower, and much harder
 to write tools for. So treat the code of a tool as you treat the rest of your code, and give the program few rights.
 
-An argument that a tool does not know is refused as well. It looks petty, but a misspelled filter that is ignored returns
+An argument that a tool does not know is refused as well, apart from a few forms of input where the server cannot tell. It looks petty, but a misspelled filter that is ignored returns
 everything instead of a little.
 <!-- end: tools -->
 <!-- only: content -->
@@ -81,8 +94,8 @@ Prompts, resources, and skills can come from an image that the platform mounts a
 If it did, it would need a password for the registry and code that unpacks files from outside, and both are worth attacking. The
 platform already does this work, and can check that the image is the one you approved.
 
-The server reads the folder once, at the start, and refuses links that could lead out of it. If anything in it cannot be served, the
-server does not start, and lists every mistake. Leaving out the bad file would be friendlier at first, but a missing prompt
+The server reads the folder once, at the start, and refuses every symbolic link, because one could lead out of it. If anything in it cannot be served, the
+server does not start, and lists every mistake. You can accept the gaps with an option, `--skip-bad-content`. Leaving out the bad file would be friendlier at first, but a missing prompt
 looks the same as one that never existed.
 
 The server checks the form of content, and not what it says. A prompt or a skill gives instructions to a model. Whoever may change that image
@@ -128,6 +141,9 @@ No server can decide these:
 <!-- end: tools -->
 <!-- only: http -->
 - **HTTPS, and a limit on connections,** in the proxy in front of the server.
+<!-- only: tools -->
+- **A fair share for each caller.** The limit on tool calls is one for all callers. A proxy can limit how many requests each one sends.
+<!-- end: tools -->
 <!-- end: http -->
 <!-- only: auth -->
 - **Who gets a token.** Your authorization server decides that.
@@ -153,9 +169,7 @@ No server can decide these:
 <!-- only: auth -->
 - [Check who calls](../how-to/check-callers.md): do it
 <!-- end: auth -->
-<!-- only: tools -->
-- [Logs](../reference/logs.md): what the log and the audit log hold
-<!-- end: tools -->
+- [Logs](../reference/logs.md): what the server writes down
 <!-- only: template -->
 - [ADR-006](../adr/ADR-006-no-change-without-audit-record.md), [ADR-007](../adr/ADR-007-unwind-on-panic.md),
   [ADR-009](../adr/ADR-009-platform-mounts-content.md), and [ADR-010](../adr/ADR-010-stop-on-bad-content.md): the decisions behind this page

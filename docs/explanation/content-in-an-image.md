@@ -6,8 +6,9 @@ description: What an OCI image is made of, why content travels in one of its own
 
 # Content in an image
 
-Container images are known for programs. This server uses them for text as well: resources, prompts, and skills
-travel in an image that holds no program at all. This page says what such an image is, and why it is worth the trouble.
+Container images are known for programs. This server uses them for its content as well, which is mostly text. It
+travels in an image that holds no program at all. A **registry** stores images. A **platform**, such as Docker or Kubernetes, fetches one,
+and **mounts** it: it shows the files to the server as a folder. This page says what such an image is, and why it is worth the trouble.
 
 ## What an image is
 
@@ -44,7 +45,7 @@ platforms pass over them.
 The simplest way would be to copy the content into the image of the server. That is a good choice if the same people change both, at the
 same time. But then a corrected sentence needs a new build of the server, and whoever approves it has to ask what else changed.
 
-With two images, each has its own pace and its own owner. People who write skills need no Rust. The server stays as it was
+With two images, each has its own pace and its own owner. People who write content need no Rust. The server stays as it was
 tested. If new content is bad, you go back to the old digest, and the program does not change.
 
 Other ways were possible:
@@ -63,8 +64,8 @@ somebody moved a tag, or changed the registry.
 
 A digest does not say who made the content, or whether it is good. For the first, you can sign the image, for example with
 [Cosign](https://docs.sigstore.dev/cosign/signing/signing_with_containers/), and have the platform check the signature before it starts a container.
-This server does not check signatures: it sees a folder, and not the image. For the second, somebody has to read the content. A skill
-tells a model what to do, so read it as you read code.
+This server does not check signatures: it sees a folder, and not the image. For the second, somebody has to read the content. It can
+tell a model what to do, so read it as you read code.
 
 Two builds of the same files can have different digests, because the image also holds times and notes about the build. So approve
 the image that you tested, and do not build it again for production.
@@ -79,8 +80,8 @@ the server. The digests in the list let the client see that each file it reads i
 ## What this costs
 
 You need a registry, a platform that can mount images, and one more build. New content needs a new container, because the server reads it once,
-at the start. For content that changes every few minutes, this is the wrong tool. Write a provider or a tool that asks the
-system where the content lives.
+at the start. For content that changes every few minutes, this is the wrong way. Write code that asks the system
+where the content lives.
 
 ## Read next
 
