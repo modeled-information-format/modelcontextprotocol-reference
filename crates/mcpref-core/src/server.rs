@@ -2,9 +2,10 @@
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
+use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use rmcp::ErrorData;
 use rmcp::handler::server::ServerHandler;
@@ -424,7 +425,7 @@ struct Find {
 
 impl Server {
     /// The transport cancels this when no more requests can come, so that subscriptions end with a result.
-    /// They have no end of their own.
+    /// Without a token, they have no end of their own.
     pub const fn closing(&self) -> &CancellationToken {
         &self.1
     }
@@ -580,6 +581,26 @@ fn requested<T>(
 ) -> Result<Page<T>, ErrorData> {
     let cursor = request.and_then(|request| request.cursor);
     page(items, cursor.as_deref(), PAGE_SIZE, name)
+}
+
+/// How long a subscription lasts if the caller has a token. Its token may have expired or been withdrawn meanwhile, so
+/// the client has to come back with a valid one.
+const LONGEST_SUBSCRIPTION: Duration = Duration::from_secs(3600);
+
+/// Ends a subscription as the server does when it stops, once the caller's token was checked too long ago.
+async fn until_the_token_is_old(
+    caller: &Caller,
+    mut listening: Pin<Box<dyn Future<Output = ()> + Send + '_>>,
+    closing: CancellationToken,
+) {
+    if caller.is_verified() {
+        let ended = tokio::time::timeout(LONGEST_SUBSCRIPTION, &mut listening).await;
+        if ended.is_ok() {
+            return;
+        }
+        closing.cancel();
+    }
+    listening.await;
 }
 
 impl ServerHandler for Server {
@@ -741,14 +762,13 @@ impl ServerHandler for Server {
                 .missing::<SubscriptionsListenRequestMethod, _>(context)
                 .await;
         };
-        let closing = self.1.clone();
+        let closing = self.1.child_token();
         self.answer(
             SubscriptionsListenRequestMethod::VALUE,
             context,
-            |_| async {
-                provider
-                    .listen(&self.0.sources, subscription, closing)
-                    .await;
+            |call| async move {
+                let listening = provider.listen(&self.0.sources, subscription, closing.clone());
+                until_the_token_is_old(&call.caller, listening, closing).await;
                 Ok(())
             },
         )

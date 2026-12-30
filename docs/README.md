@@ -22,6 +22,7 @@ description: Where to find each page about the MCP server template.
 | Page | Teaches you to |
 |---|---|
 | [Build your first server](tutorials/first-server.md) | Make a server with a tool of your own, and use it |
+| [Ship skills and resources in an image](tutorials/first-content-image.md) | Build content into an OCI image, publish it, mount it, and go back to an older version |
 
 ## How to
 
@@ -44,6 +45,14 @@ description: Where to find each page about the MCP server template.
 | [Tell clients about events](how-to/publish-events.md) | Let clients hear what happens in another system |
 | [Send events to webhooks](how-to/send-events-to-webhooks.md) | Let the server call an address that the client names |
 | [Add a feature](how-to/add-a-feature.md) | Add a crate that can be turned on and off, such as an extension |
+
+## Explanation
+
+| Page | Helps you to understand |
+|---|---|
+| [How the server is built](explanation/how-the-server-is-built.md) | Why there are many crates, and what happens to a request |
+| [What keeps the server safe](explanation/what-keeps-the-server-safe.md) | Why the server refuses what it refuses, and what is left to you |
+| [Content in an image](explanation/content-in-an-image.md) | What an OCI image is, and why content has one of its own |
 
 ## Reference
 

@@ -49,6 +49,14 @@ description: Where to find each page about this server.
 - [Send events to webhooks](how-to/send-events-to-webhooks.md): let the server call an address that the client names
 <!-- end: events-webhook -->
 
+## Explanation
+
+- [How the server is built](explanation/how-the-server-is-built.md): why there are many crates, and what happens to a request
+- [What keeps the server safe](explanation/what-keeps-the-server-safe.md): why it refuses what it refuses, and what is left to you
+<!-- only: content -->
+- [Content in an image](explanation/content-in-an-image.md): what an OCI image is, and why content has one of its own
+<!-- end: content -->
+
 ## Reference
 
 - [Command line](reference/command-line.md): options, defaults, and exit codes

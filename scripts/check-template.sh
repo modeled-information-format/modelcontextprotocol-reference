@@ -134,4 +134,20 @@ check everything-server
 cd "$work/everything-server"
 shown="$(cargo run --quiet -- --help | head -1)"
 [ "$shown" = "$words" ] || fail "the description became: $shown"
+# The files of the tutorial about content have to be served as it says, by the client that it shows.
+mkdir "$work/tutorial"
+node - "$work/template/docs/tutorials/first-content-image.md" "$work/tutorial" <<'END'
+const { mkdirSync, readFileSync, writeFileSync } = require('node:fs');
+const { dirname, join } = require('node:path');
+const [page, folder] = process.argv.slice(2);
+for (const [, path, text] of readFileSync(page, 'utf8').matchAll(/(?:Create|Replace\s+everything\s+in)\s+`([^`]+)`[^`]*:\n\n```\w+\n(.*?)^```$/gms)) {
+  mkdirSync(dirname(join(folder, path)), { recursive: true });
+  writeFileSync(join(folder, path), text);
+}
+END
+ask() {
+    (cd "$work/tutorial" && node ask.mjs "$@" cargo run --quiet --manifest-path "$work/everything-server/Cargo.toml" -- stdio --content content)
+}
+case "$(ask resources/read content:///shop/opening-hours.md)" in *"Saturday: 7:00 to 13:00"*) ;; *) fail "the resource of the tutorial is not served" ;; esac
+case "$(ask skills/list -)" in *skill://plan-order/references/times.md*) ;; *) fail "the skill of the tutorial is not served" ;; esac
 echo "ok: five projects were generated and passed their own checks"

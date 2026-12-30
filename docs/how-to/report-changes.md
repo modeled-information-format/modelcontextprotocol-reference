@@ -110,3 +110,8 @@ provides.
 The server then says in `server/discover` that the list can change. A report never waits for a client, and a
 change that happens many times before the client hears of it is told once. When the server stops, each client gets
 `notifications/cancelled` and then the result of its subscription, so it knows that it hears no more.
+<!-- only: auth -->
+
+With authorization on, a subscription ends in the same way after an hour, because the token may have expired. The client
+subscribes again with a valid one, and reads again what it needs, because it may have missed a change in between.
+<!-- end: auth -->
