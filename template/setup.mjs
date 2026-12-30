@@ -219,7 +219,7 @@ function setUp() {
   if (!on.has('input')) remove('docs/how-to/ask-the-user.md');
   if (!on.has('tasks')) remove('docs/how-to/run-long-work.md');
   if (!on.has('apps')) remove('docs/how-to/show-a-page.md');
-  if (!on.has('server-card')) remove('docs/how-to/publish-a-card.md');
+  if (!on.has('server-card')) ['how-to/publish-a-card.md', 'reference/server-card.md'].forEach((page) => remove(`docs/${page}`));
   if (!on.has('subscriptions')) remove('docs/how-to/report-changes.md');
   if (!on.has('events')) remove('docs/how-to/publish-events.md');
   if (!on.has('events-webhook')) remove('docs/how-to/send-events-to-webhooks.md');
@@ -237,6 +237,11 @@ function setUp() {
   edit(`crates/${answers.name}-server/src/about.rs`, (source) => source
     .replace(/(NAMESPACE: &str = )"[^"]*"/, (_, start) => `${start}"${answers.namespace}"`)
     .replace(/(DESCRIPTION: &str = )"[^"]*"/, (_, start) => `${start}"${rust(answers.description)}"`));
+  // The page shows the card of the project, and not that of the template.
+  if (on.has('server-card')) edit('docs/reference/server-card.md', (text) => text
+    .replace(/("name": ")com\.example\//, (_, start) => `${start}${answers.namespace}/`)
+    .replace(/("description": )"[^"\n]*"/, (_, start) => start + JSON.stringify(answers.description))
+    .replace('urn:air:example.com:', () => `urn:air:${answers.namespace.split('.').reverse().join('.')}:`));
   edit('README.md', (text) => text.replace('DESCRIPTION', () => answers.description.replace(/[\\`*_<>[\]#|~&!]/g, '\\$&')));
   // The address of a project that does not exist yet is not known.
   edit('Cargo.toml', (text) => text.replace(/^repository = "[^"]*"/m, 'repository = ""'));

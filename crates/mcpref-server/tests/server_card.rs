@@ -31,6 +31,37 @@ mod server_card {
         command
     }
 
+    /// The catalog, and the card at the address that the catalog names.
+    fn documents(address: &str) -> (Value, Value) {
+        let options = ["--public-url", address, "--allow-no-authorization"];
+        let mut child = program(&options).spawn().unwrap();
+        let mut log = BufReader::new(child.stderr.take().unwrap()).lines();
+        let port = log.find_map(|line| {
+            let event: Value = serde_json::from_str(&line.unwrap()).unwrap();
+            event["port"].as_u64()
+        });
+        let port = u16::try_from(port.unwrap()).unwrap();
+        let read = |path: &str| {
+            let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+            let end = "Host: localhost\r\nOrigin: https://any.example\r\nConnection: close\r\n\r\n";
+            write!(stream, "GET {path} HTTP/1.1\r\n{end}").unwrap();
+            let mut answer = String::new();
+            stream.read_to_string(&mut answer).unwrap();
+            assert!(answer.starts_with("HTTP/1.1 200 "), "{answer}");
+            let body = answer.split_once("\r\n\r\n").unwrap().1;
+            serde_json::from_str::<Value>(body).unwrap()
+        };
+        let catalog = read("/.well-known/ai-catalog.json");
+        let card = catalog["entries"][0]["url"].as_str().unwrap();
+        let card = read(
+            card.strip_prefix(address.strip_suffix("/mcp").unwrap())
+                .unwrap(),
+        );
+        child.kill().unwrap();
+        child.wait().unwrap();
+        (catalog, card)
+    }
+
     #[test]
     fn a_server_that_does_not_know_its_address_does_not_start() {
         let output = program(&[]).output().unwrap();
@@ -52,28 +83,25 @@ mod server_card {
     #[test]
     fn a_client_finds_the_server_from_its_host_alone() {
         let address = "http://localhost:8080/mcp";
-        let mut child = program(&["--public-url", address]).spawn().unwrap();
-        let mut log = BufReader::new(child.stderr.take().unwrap()).lines();
-        let port = log.find_map(|line| {
-            let event: Value = serde_json::from_str(&line.unwrap()).unwrap();
-            event["port"].as_u64()
-        });
-        let port = u16::try_from(port.unwrap()).unwrap();
-        let read = |path: &str| {
-            let mut stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
-            let end = "Host: localhost\r\nOrigin: https://any.example\r\nConnection: close\r\n\r\n";
-            write!(stream, "GET {path} HTTP/1.1\r\n{end}").unwrap();
-            let mut answer = String::new();
-            stream.read_to_string(&mut answer).unwrap();
-            assert!(answer.starts_with("HTTP/1.1 200 "), "{answer}");
-            let body = answer.split_once("\r\n\r\n").unwrap().1;
-            serde_json::from_str::<Value>(body).unwrap()
-        };
-        let catalog = read("/.well-known/ai-catalog.json");
-        let card = catalog["entries"][0]["url"].as_str().unwrap();
-        let card = read(card.strip_prefix("http://localhost:8080").unwrap());
+        let (catalog, card) = documents(address);
+        assert_eq!(
+            catalog["entries"][0]["url"],
+            format!("{address}/server-card")
+        );
         assert_eq!(card["remotes"][0]["url"], address);
-        child.kill().unwrap();
-        child.wait().unwrap();
     }
+
+    // only: template
+    /// The page shows the card and the catalog as the program serves them.
+    #[test]
+    fn the_page_shows_the_card_of_this_server() {
+        let page = include_str!("../../../docs/reference/server-card.md");
+        let shown = page.split("```json\n").skip(1).map(|rest| {
+            let text = rest.split("```").next().unwrap();
+            serde_json::from_str::<Value>(text).unwrap()
+        });
+        let (catalog, card) = documents("https://mcp.example.com/mcp");
+        assert_eq!(shown.collect::<Vec<_>>(), [card, catalog]);
+    }
+    // end: template
 }

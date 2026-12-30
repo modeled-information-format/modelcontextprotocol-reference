@@ -2,7 +2,7 @@
 id: 59b73ab6-6bbf-45fa-942d-5f0e8afadc43
 type: semantic
 created: '2026-12-30T01:25:03Z'
-modified: '2026-12-30T03:33:55Z'
+modified: '2026-12-30T04:09:07Z'
 namespace: reference/mcp-server
 diataxis_type: reference
 title: "Features"
@@ -46,6 +46,8 @@ relationships:
     target: /how-to/create-a-project.md
   - type: relates-to
     target: /explanation/how-the-server-is-built.md
+  - type: relates-to
+    target: /reference/server-card.md
 ontology:
   '@type': OntologyReference
   id: mif-docs
@@ -86,7 +88,7 @@ themselves, and come with the features that need them.
 | `subscriptions` | Clients hear that a list or a resource changed | `resources` | No | [Tell clients what changed](../how-to/report-changes.md) |
 | `events` | Clients hear what happens in another system | None | No | [Tell clients about events](../how-to/publish-events.md) |
 | `events-webhook` | The server sends events to an address | `events`, `auth` | No | [Send events to webhooks](../how-to/send-events-to-webhooks.md) |
-| `server-card` | Clients learn about the server before they connect | `http` | No | [Tell clients about the server](../how-to/publish-a-card.md) |
+| `server-card` | Clients learn about the server before they connect | `http` | No | [Tell clients about the server](../how-to/publish-a-card.md), [Server card](server-card.md) |
 | `telemetry` | Traces and metrics, each off unless an option turns it on | None | No | [Watch the server](../how-to/watch-the-server.md) |
 | `example` | Two sample tools | `tools` | Yes | [Delete the samples](../how-to/add-a-tool.md#delete-the-samples) |
 

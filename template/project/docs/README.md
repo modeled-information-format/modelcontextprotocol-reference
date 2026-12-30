@@ -62,3 +62,6 @@ description: Where to find each page about this server.
 - [Command line](reference/command-line.md): options, defaults, and exit codes
 - [Errors](reference/errors.md): each problem that stops the program, and what to do
 - [Logs](reference/logs.md): the fields of each log
+<!-- only: server-card -->
+- [Server card](reference/server-card.md): what a client can read before it connects, with the card of this server
+<!-- end: server-card -->
