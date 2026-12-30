@@ -91,7 +91,6 @@ mod server_card {
         assert_eq!(card["remotes"][0]["url"], address);
     }
 
-    // only: template
     /// The page shows the card and the catalog as the program serves them.
     #[test]
     fn the_page_shows_the_card_of_this_server() {
@@ -101,7 +100,8 @@ mod server_card {
             serde_json::from_str::<Value>(text).unwrap()
         });
         let (catalog, card) = documents("https://mcp.example.com/mcp");
-        assert_eq!(shown.collect::<Vec<_>>(), [card, catalog]);
+        let served = [card, catalog];
+        let old = "docs/reference/server-card.md shows an old card or catalog: copy the new one";
+        assert_eq!(shown.collect::<Vec<_>>(), served, "{old}");
     }
-    // end: template
 }

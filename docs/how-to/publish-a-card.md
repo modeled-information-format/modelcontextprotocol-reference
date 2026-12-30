@@ -2,7 +2,7 @@
 id: 879cb557-f388-4d5a-b32e-126011e786f3
 type: procedural
 created: '2026-12-29T22:38:56Z'
-modified: '2026-12-30T04:09:07Z'
+modified: '2026-12-30T04:12:14Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to tell clients about the server before they connect"
@@ -73,8 +73,9 @@ connect, and which version of the protocol it speaks. An AI Catalog says where t
    ```
 
    Both commands print JSON. The card shows your description and the address from `--public-url`.
+5. In [Server card](../reference/server-card.md), change the values that the page shows to your new name, description, and
+   version. `just check` fails while the page and the server differ.
 
-[Server card](../reference/server-card.md) shows both documents, and describes each field.
 [Command line](../reference/command-line.md) describes the options.
 
 ## Behind a proxy

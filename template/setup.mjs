@@ -240,8 +240,8 @@ function setUp() {
   // The page shows the card of the project, and not that of the template.
   if (on.has('server-card')) edit('docs/reference/server-card.md', (text) => text
     .replace(/("name": ")com\.example\//, (_, start) => `${start}${answers.namespace}/`)
-    .replace(/("description": )"[^"\n]*"/, (_, start) => start + JSON.stringify(answers.description))
-    .replace('urn:air:example.com:', () => `urn:air:${answers.namespace.split('.').reverse().join('.')}:`));
+    .replace('urn:air:example.com:', () => `urn:air:${answers.namespace.split('.').reverse().join('.')}:`)
+    .replace(/("description": )"[^"\n]*"/, (_, start) => start + JSON.stringify(answers.description)));
   edit('README.md', (text) => text.replace('DESCRIPTION', () => answers.description.replace(/[\\`*_<>[\]#|~&!]/g, '\\$&')));
   // The address of a project that does not exist yet is not known.
   edit('Cargo.toml', (text) => text.replace(/^repository = "[^"]*"/m, 'repository = ""'));

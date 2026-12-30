@@ -124,10 +124,6 @@ check web-only 'web[-_]only[-_]stdio' '(web-only|--) stdio' 'FEATURES=[a-z,]*(st
 
 # The first feature turns a transport on, so no other is needed.
 generate by-auth "A server" org.example.tools-team auth,apps,server-card,events || fail "$(cat "$work/log")"
-# The page of the server card shows the card of the project.
-for shown in '"name": "org.example.tools-team/by-auth"' '"description": "A server"' '"urn:air:tools-team.example.org:by-auth:mcp"'; do
-    grep -qF "$shown" "$work/by-auth/docs/reference/server-card.md" || fail "the page of the server card does not show $shown"
-done
 check by-auth 'events[-_]webhook' 'send-events'
 
 # None of this may run, and all of it has to come back as it was.

@@ -2,7 +2,7 @@
 id: 97325ed4-2753-4d0b-a975-af87a3ccef81
 type: semantic
 created: '2026-12-30T04:09:07Z'
-modified: '2026-12-30T04:09:07Z'
+modified: '2026-12-30T04:12:14Z'
 namespace: reference/mcp-server
 diataxis_type: reference
 title: "Server card"
@@ -38,6 +38,8 @@ entity:
 
 The server card is a public JSON document that says who the server is and where to connect. A second document, the AI Catalog,
 says where the card is. The server serves both over HTTP with the feature `server-card`, and needs `--public-url` for them.
+
+The card lists no tools, resources, or prompts, because the specification of server cards leaves them out.
 
 | Document | Path on this server | Public address, with `--public-url https://mcp.example.com/mcp` |
 |---|---|---|
@@ -124,6 +126,7 @@ Both documents are read with `GET` or `HEAD`, and need no token.
 |---|---|
 | 200 | The document follows |
 | 304 | The request has `if-none-match` with the current `etag` |
+| 400 | The request names no host |
 | 403 | The request names a host that the server does not know |
 | 405 | The method is neither `GET` nor `HEAD`, nor the `OPTIONS` of a web page |
 
