@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::{Duration, Instant};
 
 use mcpref_core::{Change, Changes, Listener, SubscriptionProvider};
-use rmcp::model::SubscriptionFilter;
+use rmcp::model::{CancelledNotificationParam, NotificationMetaObject, SubscriptionFilter};
 use rmcp::service::{SubscriptionContext, SubscriptionSendError, SubscriptionSink};
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
@@ -95,6 +95,19 @@ async fn send(sink: &SubscriptionSink, change: Change) -> Result<(), Subscriptio
     }
 }
 
+/// Says that the server ends the subscription. The specification asks for this and for the result, which `rmcp`
+/// sends next.
+async fn say_goodbye(subscription: &SubscriptionContext) {
+    let id = subscription.request_context().id.clone();
+    let mut meta = NotificationMetaObject::new();
+    meta.set_subscription_id(id.clone());
+    let mut end = CancelledNotificationParam::new(Some(id), None);
+    end.meta = Some(meta);
+    // A client that is gone needs no goodbye.
+    let sent = subscription.request_context().peer.notify_cancelled(end);
+    let _ = sent.await;
+}
+
 impl Subscriptions {
     fn prepared(&self) -> MutexGuard<'_, Vec<(Instant, Arc<Ear>)>> {
         self.prepared.lock().unwrap_or_else(PoisonError::into_inner)
@@ -130,9 +143,11 @@ impl SubscriptionProvider for Subscriptions {
                 .take(accepted)
                 .unwrap_or_else(|| Ear::new(accepted, sources));
             tokio::select! {
-                _ = ear.tell(subscription.sink()) => {},
+                // First, because the end of the server also cancels its requests.
+                biased;
+                () = closing.cancelled() => say_goodbye(&subscription).await,
                 () = subscription.cancelled() => {},
-                () = closing.cancelled() => {},
+                _ = ear.tell(subscription.sink()) => {},
             }
         })
     }

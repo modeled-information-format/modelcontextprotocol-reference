@@ -1,5 +1,7 @@
 //! Turns the arguments of a call into the tool's own input type.
 
+use std::collections::BTreeSet;
+
 use rmcp::model::JsonObject;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -56,6 +58,13 @@ pub fn close(schema: &mut JsonObject) -> Result<(), String> {
     if let Some(name) = find_unclear(schema) {
         return Err(format!("{name}, or a type that it holds, {RULES}"));
     }
+    let mut headers = BTreeSet::new();
+    let are_good = schema
+        .iter()
+        .all(|part| are_sound(part, true, &mut headers));
+    if schema.contains_key(HEADER) || !are_good {
+        return Err(HEADERS.to_owned());
+    }
     schema
         .entry("properties")
         .or_insert_with(|| Value::Object(JsonObject::new()));
@@ -63,6 +72,51 @@ pub fn close(schema: &mut JsonObject) -> Result<(), String> {
         .entry("additionalProperties")
         .or_insert(Value::Bool(false));
     Ok(())
+}
+
+const HEADER: &str = "x-mcp-header";
+
+/// What to say about a header that clients would not send.
+const HEADERS: &str = "\
+clients leave out a tool with such an `x-mcp-header`. It needs a name that no other header of the tool has, of \
+    letters, digits, and hyphens. It belongs on a field of the input itself that is a text, a whole number, or \
+    a yes or no, and that is always there";
+
+/// Whether each header in this part of a schema is one that clients accept. `is_field` says that the part belongs
+/// to the input itself, or to one of its fields.
+fn are_sound(
+    (key, value): (&String, &Value),
+    is_field: bool,
+    headers: &mut BTreeSet<String>,
+) -> bool {
+    let mut each = |schema: &Value, is_field| {
+        let Value::Object(schema) = schema else {
+            return true;
+        };
+        let is_plain = matches!(
+            schema.get("type").and_then(Value::as_str),
+            Some("string" | "integer" | "boolean")
+        );
+        let is_good = schema.get(HEADER).is_none_or(|header| {
+            let name = header.as_str().filter(|name| is_token(name));
+            is_field && is_plain && name.is_some_and(|name| headers.insert(name.to_lowercase()))
+        });
+        is_good && schema.iter().all(|part| are_sound(part, is_field, headers))
+    };
+    match (key.as_str(), value) {
+        ("properties", Value::Object(fields)) => fields.values().all(|one| each(one, is_field)),
+        ("$defs", Value::Object(types)) => types.values().all(|one| each(one, false)),
+        // These hold values, and not schemas.
+        ("default" | "const" | "enum" | "examples", _) => true,
+        (_, Value::Array(all)) => all.iter().all(|one| each(one, false)),
+        _ => each(value, false),
+    }
+}
+
+/// Whether this can be the name of an HTTP header.
+fn is_token(text: &str) -> bool {
+    let is_part = |one: char| one.is_ascii_alphanumeric() || "!#$%&'*+-.^_`|~".contains(one);
+    !text.is_empty() && text.chars().all(is_part)
 }
 
 /// What to say about any type that the server cannot check. It lists the rules and does not guess which

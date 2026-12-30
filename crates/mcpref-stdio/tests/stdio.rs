@@ -120,6 +120,12 @@ mod stdio {
         Ok(JsonObject::new())
     }
 
+    /// Hears that nobody wants its answer, and gives it all the same.
+    async fn until_cancelled(context: CallContext) -> Result<JsonObject, ErrorData> {
+        context.cancelled.cancelled().await;
+        Ok(JsonObject::new())
+    }
+
     /// Answers after eight seconds, or in effect never.
     struct Slow;
 
@@ -129,15 +135,24 @@ mod stdio {
         }
 
         fn methods(&self) -> &'static [&'static str] {
-            &["slow/eight", "slow/never"]
+            &["slow/eight", "slow/never", "slow/careful", "echo/say"]
         }
 
         fn handle(
             &self,
             method: &'static str,
-            _: Option<Value>,
-            _: CallContext,
+            params: Option<Value>,
+            context: CallContext,
         ) -> Answer<'_, JsonObject> {
+            if method == "echo/say" {
+                let can = context.capabilities.elicitation.is_some();
+                let said = params.unwrap_or_default()["text"].take();
+                let result = serde_json::from_value(json!({"said": said, "can ask": can}));
+                return Box::pin(std::future::ready(Ok(result.unwrap())));
+            }
+            if method == "slow/careful" {
+                return Box::pin(until_cancelled(context));
+            }
             Box::pin(work(method == "slow/never"))
         }
     }
@@ -157,6 +172,43 @@ mod stdio {
         let lines = [request(1, "slow/never", "2026-07-28"), cancel];
         let talking = tokio::time::timeout(Duration::from_secs(60), talk(&lines));
         assert!(talking.await.unwrap().1.is_ok());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_cancelled_request_gets_no_answer_and_a_late_cancel_does_no_harm() {
+        let cancel = |id: u32| {
+            json!({"jsonrpc": "2.0", "method": "notifications/cancelled",
+                "params": {"requestId": id}})
+        };
+        let ask = |id| request(id, "server/discover", "2026-07-28");
+        let careful = request(2, "slow/careful", "2026-07-28");
+        let lines = [ask(1), cancel(1), careful, cancel(2), cancel(9), ask(3)];
+        let (answers, ended) = talk(&lines).await;
+        assert!(ended.is_ok());
+        let ids: Vec<_> = answers.iter().map(|one| &one["id"]).collect();
+        assert!(!ids.contains(&&json!(2)), "{answers:?}");
+        assert!(ids.contains(&&json!(3)), "{answers:?}");
+    }
+
+    #[tokio::test]
+    async fn a_line_break_and_any_letter_stay_in_one_message() {
+        let text = "one\ntwo\r\nZürich 東京 \u{2028} 🦀";
+        let mut say = request(1, "echo/say", "2026-07-28");
+        say["params"]["text"] = text.into();
+        let (answers, _) = talk(&[say]).await;
+        assert_eq!(answers.len(), 1);
+        assert_eq!(answers[0]["result"]["said"], text);
+    }
+
+    #[tokio::test]
+    async fn what_a_client_can_do_is_forgotten_after_each_request() {
+        let mut able = request(1, "echo/say", "2026-07-28");
+        able["params"]["_meta"]["io.modelcontextprotocol/clientCapabilities"] =
+            json!({"elicitation": {"form": {}}});
+        let (mut answers, _) = talk(&[able, request(2, "echo/say", "2026-07-28")]).await;
+        answers.sort_by_key(|answer| answer["id"].as_u64());
+        assert_eq!(answers[0]["result"]["can ask"], true);
+        assert_eq!(answers[1]["result"]["can ask"], false);
     }
 
     #[tokio::test(start_paused = true)]

@@ -193,6 +193,68 @@ mod http {
     }
 
     #[tokio::test]
+    async fn a_notification_is_taken_without_an_answer_and_a_batch_is_refused() {
+        let server = start(local(), Duration::ZERO).await;
+        let one = json!({"jsonrpc": "2.0", "id": 1, "method": "server/discover", "params": meta("2026-07-28")});
+        let notice = json!({"jsonrpc": "2.0", "method": "notifications/cancelled",
+            "params": {"requestId": 1, "_meta": meta("2026-07-28")["_meta"]}});
+        for (method, body, want) in [
+            ("notifications/cancelled", notice.to_string(), 202),
+            ("server/discover", json!([one]).to_string(), 400),
+            ("server/discover", "{".to_owned(), 400),
+            ("server/discover", String::from("[]"), 400),
+        ] {
+            let length = body.len();
+            let answer = server
+                .send(&format!(
+                    "POST /mcp HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\
+                     Accept: application/json, text/event-stream\r\nContent-Type: application/json\r\n\
+                     MCP-Protocol-Version: 2026-07-28\r\nMcp-Method: {method}\r\n\
+                     Content-Length: {length}\r\n\r\n{body}"
+                ))
+                .await;
+            assert_eq!(status(&answer), want, "{body}: {answer}");
+            let is_empty = answer.ends_with("\r\n\r\n");
+            assert!(want != 202 || is_empty, "{answer}");
+        }
+    }
+
+    /// What only an ordinary header can hold is sent as Base64, and compared as what it stands for.
+    #[tokio::test]
+    async fn a_header_in_base64_counts_as_what_it_stands_for() {
+        let server = start(local(), Duration::ZERO).await;
+        let mut params = meta("2026-07-28");
+        params["name"] = json!("where");
+        params["arguments"] = json!({"region": "Zürich"});
+        for (region, want) in [
+            ("=?base64?WsO8cmljaA==?=", 200),
+            ("=?base64?WnVyaWNo?=", 400),
+            ("=?base64?not base64?=", 400),
+            ("Zürich", 400),
+            // The argument is there, and its header is not.
+            ("", 400),
+        ] {
+            let headers = [VERSION, ("Mcp-Name", "where"), ("mcp-param-REGION", region)];
+            let answer = server.call("tools/call", &headers, params.clone()).await;
+            assert_eq!(status(&answer), want, "{region}: {answer}");
+            assert_eq!(want == 400, body(&answer)["error"]["code"] == -32020);
+        }
+        // The header is there, and the argument is null or missing.
+        let null = json!({"region": null});
+        for (arguments, region, want) in [
+            (&null, "north", 400),
+            (&null, "", 200),
+            (&json!({}), "north", 400),
+            (&json!({}), "", 200),
+        ] {
+            params["arguments"] = arguments.clone();
+            let headers = [VERSION, ("Mcp-Name", "where"), ("Mcp-Param-Region", region)];
+            let answer = server.call("tools/call", &headers, params.clone()).await;
+            assert_eq!(status(&answer), want, "{region}: {answer}");
+        }
+    }
+
+    #[tokio::test]
     async fn a_request_without_this_version_is_refused_with_the_code_of_the_specification() {
         let server = start(local(), Duration::ZERO).await;
         let now = "2026-07-28";

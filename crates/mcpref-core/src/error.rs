@@ -71,6 +71,14 @@ pub enum BuildError {
         /// The identifier.
         identifier: &'static str,
     },
+    /// The identifier of an extension does not have the form that the specification asks for.
+    #[error(
+        "'{identifier}' cannot name an extension; use a prefix and a name, such as com.example/orders"
+    )]
+    Identifier {
+        /// The identifier.
+        identifier: &'static str,
+    },
     /// Two extensions, or an extension and the core protocol, claim the same method.
     #[error("the method '{method}' of the extension '{identifier}' is already taken")]
     MethodTaken {

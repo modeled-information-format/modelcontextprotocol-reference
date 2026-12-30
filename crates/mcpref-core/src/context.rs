@@ -1,5 +1,8 @@
 //! What a provider knows about the request it answers.
 
+use std::pin::Pin;
+use std::sync::Arc;
+
 use rmcp::model::{
     ClientCapabilities, CustomNotification, Extensions, JsonObject, ProgressNotificationParam,
     ProgressToken, RequestId, ServerNotification,
@@ -49,18 +52,57 @@ impl Caller {
 /// Reports how far a call has come, when the client asked for that.
 #[derive(Debug, Clone, Default)]
 pub struct Progress {
-    to: Option<(Peer<RoleServer>, ProgressToken)>,
+    to: Option<Arc<dyn Reports>>,
+}
+
+/// Where the reports of one call go.
+trait Reports: std::fmt::Debug + Send + Sync {
+    /// Sends a report, if it says more than the last one.
+    fn send(&self, done: f64, total: Option<f64>) -> Pin<Box<dyn Future<Output = ()> + Send + '_>>;
+}
+
+/// Sends the reports to the client.
+#[derive(Debug)]
+struct ToClient {
+    peer: Peer<RoleServer>,
+    token: ProgressToken,
+    cancelled: CancellationToken,
+    /// The highest value so far. The end of the call sets it to infinity, and nothing is higher.
+    last: tokio::sync::Mutex<f64>,
 }
 
 impl Progress {
-    /// Sends one report. `done` has to grow with each one. A failed report is dropped, because it
-    /// must not stop the work.
+    /// Sends one report. `done` has to grow with each one: a report that does not is dropped, and so is one
+    /// that comes after the answer. A report that cannot be sent is dropped too, because it must not stop the
+    /// work.
     pub async fn report(&self, done: f64, total: Option<f64>) {
-        if let Some((peer, token)) = &self.to {
-            let mut report = ProgressNotificationParam::new(token.clone(), done);
-            report.total = total;
-            let _ = peer.notify_progress(report).await;
+        if let Some(to) = self.to.as_ref().filter(|_| done.is_finite()) {
+            to.send(done, total).await;
         }
+    }
+
+    /// The call has its answer.
+    pub(crate) async fn end(&self) {
+        if let Some(to) = &self.to {
+            to.send(f64::INFINITY, None).await;
+        }
+    }
+}
+
+impl Reports for ToClient {
+    fn send(&self, done: f64, total: Option<f64>) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(async move {
+            // Held while it sends, so that two reports keep their order and none comes after the answer.
+            let mut last = self.last.lock().await;
+            let is_news = done > *last;
+            *last = last.max(done);
+            if is_news && done.is_finite() && !self.cancelled.is_cancelled() {
+                let mut report = ProgressNotificationParam::new(self.token.clone(), done);
+                report.total = total;
+                let _ = self.peer.notify_progress(report).await;
+            }
+            drop(last);
+        })
     }
 }
 
@@ -158,7 +200,15 @@ impl CallContext {
                     .map_or_else(String::new, |client| client.name),
             )
         });
-        let token = request.meta.get_progress_token();
+        let reports = request.meta.get_progress_token().map(|token| {
+            let reports: Arc<dyn Reports> = Arc::new(ToClient {
+                peer: request.peer.clone(),
+                token,
+                cancelled: request.ct.clone(),
+                last: tokio::sync::Mutex::new(f64::NEG_INFINITY),
+            });
+            reports
+        });
         Self {
             number,
             caller,
@@ -167,12 +217,10 @@ impl CallContext {
             input: UserInput::default(),
             background: Background::default(),
             notices: Notices {
-                to: Some((request.peer.clone(), request.id)),
+                to: Some((request.peer, request.id)),
             },
             closing,
-            progress: Progress {
-                to: token.map(|token| (request.peer, token)),
-            },
+            progress: Progress { to: reports },
         }
     }
 }
