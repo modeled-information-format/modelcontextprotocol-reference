@@ -19,8 +19,14 @@ const used = (crate) => crate.dependencies.filter((d) => own.has(d.name) && !d.o
 const features = Object.keys(program.features).filter((f) => f !== 'default');
 const transports = features.filter((f) => ['stdio', 'http'].includes(f));
 
-// One method that each feature answers, where it has one.
-const methods = { tools: 'tools/list', resources: 'resources/list', prompts: 'prompts/list', skills: 'skills/list', events: 'events/list' };
+// The methods of each feature that has some. The first one needs no arguments.
+const methods = Object.entries({
+  tools: ['tools/list'],
+  resources: ['resources/list'],
+  prompts: ['prompts/list'],
+  skills: ['skills/list'],
+  events: ['events/list', 'events/poll', 'events/stream', 'events/subscribe', 'events/unsubscribe'],
+}).flatMap(([feature, all]) => all.map((method, at) => ({ feature, method, isFirst: at === 0 })));
 
 function needs(names, found = new Set()) {
   for (const name of names) {
@@ -44,7 +50,7 @@ function talk(name) {
     'io.modelcontextprotocol/clientInfo': { name: 'features', version: '1' },
     'io.modelcontextprotocol/clientCapabilities': {},
   };
-  const input = Object.values(methods).map((method, id) => JSON.stringify({ jsonrpc: '2.0', id, method, params: { _meta } }));
+  const input = methods.map(({ method }, id) => JSON.stringify({ jsonrpc: '2.0', id, method, params: { _meta } }));
   const run = spawnSync(join(metadata.target_directory, 'debug', binary), [name], { input: `${input.join('\n')}\n`, encoding: 'utf8', timeout: 20000 });
   return run.stdout.trim().split('\n').filter(Boolean).map((line) => JSON.parse(line));
 }
@@ -70,7 +76,8 @@ for (const chosen of [[], ...features.map((f) => [f]), features]) {
   if (test.status !== 0) continue;
   if (chosen.some((name) => transports.includes(name)) && on.has('stdio')) {
     const answers = talk('stdio');
-    Object.entries(methods).forEach(([feature, method], id) => {
+    methods.forEach(({ feature, method, isFirst }, id) => {
+      if (on.has(feature) && !isFirst) return;
       const answer = answers.find((a) => a.id === id);
       const good = on.has(feature) ? answer?.result : answer?.error?.code === -32601;
       check(good, set, `${method} answered ${JSON.stringify(answer)}`);

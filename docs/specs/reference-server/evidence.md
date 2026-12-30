@@ -18,11 +18,11 @@ if a requirement has no row, or if a test or file does not exist.
 
 | Requirement | Evidence |
 |---|---|
-| 1.1 | `scripts/check-template.sh` |
+| 1.1 | `cargo-generate.toml` holds the questions, and `scripts/check-template.sh` checks what the answers lead to |
 | 1.2 | `scripts/check-template.sh` |
 | 1.3 | `scripts/check-template.sh` |
 | 1.4 | `justfile` holds the recipe, which needs no generation |
-| 1.5 | `scripts/check-template.sh` makes a project without the samples. [Add a tool](../../how-to/add-a-tool.md#delete-the-samples) lists the lines |
+| 1.5 | `scripts/check-template.sh` makes a project without the sample tools. [Add a tool](../../how-to/add-a-tool.md#delete-the-samples) lists the lines to delete, and [Mount content](../../how-to/mount-content.md) covers the sample files. Both were followed by hand on 2026-12-29 |
 | 2.1 | `scripts/features.mjs` |
 | 2.2 | `scripts/features.mjs`, `core: a_method_with_no_provider_is_not_found_and_not_advertised` |
 | 2.3 | `scripts/features.mjs` |
@@ -36,8 +36,8 @@ if a requirement has no row, or if a test or file does not exist.
 | 3.6 | `input: the_user_is_asked_in_rounds_and_the_result_is_whole`, `input: a_client_is_never_asked_for_what_it_cannot_show` |
 | 3.7 | `input: state_is_refused_unless_it_is_whole_fresh_and_for_this_request` |
 | 3.8 | `core: tools_are_listed_in_order_over_pages_with_caching_hints`, `core: each_resource_is_read_by_the_provider_that_owns_it`, `core: each_prompt_comes_from_the_provider_that_lists_it` |
-| 3.9 | `tools: a_name_that_the_type_does_not_have_is_refused_at_any_depth`, `tools: a_type_that_would_ignore_a_name_is_refused_at_the_start` |
-| 3.10 | `tools: a_long_result_is_refused_for_a_tool_that_reads`, `input: the_user_is_asked_in_rounds_and_the_result_is_whole`, `resources: a_text_and_a_picture_come_back_whole` |
+| 3.9 | `tools: a_name_that_the_type_does_not_have_is_refused_at_any_depth`, `tools: a_type_that_would_ignore_a_name_is_refused_at_the_start`. [D23](design.md#decision-log) names three cases that they cannot see |
+| 3.10 | `tools: a_long_result_is_refused_for_a_tool_that_reads`, `input: the_user_is_asked_in_rounds_and_the_result_is_whole`, `resources: a_text_and_a_picture_come_back_whole`, `prompts: a_long_prompt_comes_back_whole`, `skills: every_file_is_read_as_the_bytes_that_its_digest_covers` |
 | 3.11 | `tools: the_pages_of_a_text_join_to_the_whole`, `tools: the_pages_of_a_list_join_to_the_whole`, `tools: a_change_between_two_pages_is_an_error` |
 | 4.1 | `scripts/features.mjs`, `server: a_client_is_served_until_it_leaves`, `server: a_client_is_served_until_the_system_stops_the_program` |
 | 4.2 | `server: a_client_is_served_until_it_leaves`, `server: no_log_goes_between_the_messages_to_the_client`, `server: standard_error_may_not_be_the_place_of_the_messages`, `server: a_terminal_is_no_excuse_to_name_standard_output` |
@@ -69,14 +69,14 @@ if a requirement has no row, or if a test or file does not exist.
 | 6.11 | `tasks: a_task_ends_on_time_and_the_operator_can_allow_less`. An example in `crates/mcpref-tasks/src/task.rs` must not compile |
 | 7.1 | `scripts/container.sh` |
 | 7.2 | `scripts/container.sh` |
-| 7.3 | `auth: an_added_certificate_makes_a_private_issuer_reachable` |
+| 7.3 | `https: the_program_holds_the_authorities_that_mozilla_trusts`, `auth: an_added_certificate_makes_a_private_issuer_reachable` |
 | 8.1 | `justfile`: `coverage` fails below 90%, and `gate` adds the slow checks |
 | 8.2 | `scripts/conformance.mjs` |
-| 8.3 | `scripts/conformance.mjs` |
+| 8.3 | `scripts/conformance.mjs`. [Design](design.md#known-gaps-in-the-conformance-suite) lists the scenarios that do not pass |
 | 8.4 | `scripts/conformance.mjs` |
 | 8.5 | `.github/workflows/ci.yml` and `.github/workflows/release.yml` skip each job while the repository is private |
 | 8.6 | `scripts/check-requirements.mjs` reads both pages of rules |
-| 9.1 | `core: an_event_is_one_json_object_with_only_the_fields_it_was_given`, `core: the_level_decides_what_is_written`, `server: a_log_level_is_one_of_five` |
+| 9.1 | `core: an_event_is_one_json_object_with_only_the_fields_it_was_given`, `core: the_level_decides_what_is_written`, `server: a_log_level_is_one_of_five`, `server: a_client_is_served_until_it_leaves`, `server: a_change_is_audited_and_private_text_is_in_no_log` |
 | 9.2 | `server: no_signal_holds_private_text`, `core: free_text_and_events_from_libraries_are_dropped_at_every_level` |
 | 9.3 | `core: a_change_has_a_record_before_and_after`, `core: a_change_is_refused_when_its_first_record_fails`, `core: a_failed_second_record_stops_changes_until_it_is_written`, `tools: each_change_has_a_second_record_however_it_ends`, `tasks: each_change_gets_its_second_record_and_nobody_has_to_ask` |
 | 9.4 | `server: writes_need_an_audit_file_that_can_be_used`, `server: a_problem_has_its_own_exit_code_and_a_fix` |
@@ -84,12 +84,12 @@ if a requirement has no row, or if a test or file does not exist.
 | 9.6 | `server: nothing_leaves_the_program_until_an_option_says_so` |
 | 9.7 | `server: no_signal_holds_private_text`, `core: a_value_that_is_not_valid_is_ignored` |
 | 9.8 | `server: an_option_opens_the_metrics`, `server: a_setting_that_is_not_safe_or_not_possible_says_what_to_do` |
-| 10.1 | `scripts/check-new.sh` |
+| 10.1 | `scripts/check-new.sh` compares the files that changed. For content: `server: a_mounted_file_is_a_resource`, `server: a_mounted_prompt_is_filled_in_and_not_logged`, `server: a_client_finds_a_skill_and_reads_its_files` |
 | 10.2 | `scripts/check-new.sh` |
 | 10.3 | `tools: a_tool_shows_its_schema_and_all_four_annotations`, `tools: an_argument_that_does_not_fit_is_named` |
 | 10.4 | Examples in `crates/mcpref-tools/src/tool.rs` must not compile |
 | 10.5 | `server: tools_that_write_start_off`, `tools: a_tool_that_writes_is_off_without_an_audit_log` |
 | 10.6 | `tools: a_tool_that_goes_wrong_does_not_stop_the_others`, `tools: a_tool_that_blocks_is_answered_in_time_and_keeps_its_place` |
 | 10.7 | `server: every_tool_is_safe`, `testkit: good_tools_pass_and_no_real_change_is_made` |
-| 10.8 | `scripts/check-new.sh` |
-| 10.9 | `tools: a_call_over_the_limit_is_told_to_try_again`, `tasks: too_many_tasks_are_refused_and_one_that_blocks_keeps_its_place`, `server: a_subscription_does_not_count_towards_the_limit_on_calls` |
+| 10.8 | `scripts/check-new.sh` compares the files that changed |
+| 10.9 | `tools: a_call_over_the_limit_is_told_to_try_again`, `tasks: too_many_tasks_are_refused_and_one_that_blocks_keeps_its_place`, `server: a_subscription_does_not_count_towards_the_limit_on_calls`, `conformance: open_streams_do_not_count_towards_the_limit_on_calls` |

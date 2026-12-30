@@ -53,7 +53,7 @@ special cases.*
   SHALL refuse it. WHERE authorization is on, the same applies when it belongs to another caller.
 - 3.8 THE server SHALL list items in the same order each time.
 - 3.9 IF a tool call has an argument the tool does not define, THEN THE server SHALL refuse the
-  call and name the argument.
+  call and name the argument, except in the three cases that D23 in `design.md` names.
 - 3.10 THE server SHALL limit the size of a read-only tool's result, to 25,000 characters by default.
   IF a result is larger, THEN THE server SHALL answer with an error that says how to ask for less,
   unless the tool asked the user for input during the call, when it SHALL return it whole. It
@@ -148,8 +148,8 @@ that I can sign, approve, and roll back each one.*
   add the slow ones. Together they SHALL cover every check that needs no GitHub service.
 - 8.2 THE server SHALL pass every server scenario that the official conformance suite requires for
   2026-07-28, except the four in the list of known gaps in `design.md`.
-- 8.3 THE conformance check SHALL fail when a scenario outside that list fails, and when one on
-  the list passes. It SHALL also fail when a scenario is skipped, unless the skip is listed.
+- 8.3 THE conformance check SHALL fail when a scenario outside the lists in `design.md` fails, and when
+  one on them passes. It SHALL also fail when a scenario is skipped, unless the skip is listed.
 - 8.4 THE server SHALL pass the suite's Tasks and Skills server scenarios. The suite always skips
   `tasks-status-notifications`, which is a known gap in `design.md`.
 - 8.5 THE repository SHALL contain CI and release workflows. They SHALL NOT run while the

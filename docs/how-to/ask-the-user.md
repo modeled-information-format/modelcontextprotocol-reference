@@ -51,7 +51,8 @@ Over HTTP, a server with this feature starts only with a key.
   always changes in a question.
 - **Never ask for a password or another secret in a form**, because the client reads the answer. Send the user
   to a page of your own with `mcpref_input::page`. An accepted page means that the user agreed to open it, not
-  that they finished there.
+  that they finished there. Put nothing private in its address, and nothing that lets in whoever opens it. On
+  the page, check that the person who opened it is the user who was asked.
 - The user has ten minutes for each round. After that the call has to start again.
 - The answers travel through the client, signed but not encrypted. A changed one is refused, but a call can be
   repeated with the same answers. If something may happen only once, check that in the system you change.

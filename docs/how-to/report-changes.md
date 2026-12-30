@@ -60,8 +60,8 @@ provides.
            request: ReadResourceRequestParams,
            _: CallContext,
        ) -> Answer<'_, ReadResourceResponse> {
-           let text = self.oslo.lock().unwrap_or_else(PoisonError::into_inner);
-           let content = ResourceContents::text(text.clone(), request.uri);
+           let text = self.oslo.lock().unwrap_or_else(PoisonError::into_inner).clone();
+           let content = ResourceContents::text(text, request.uri);
            Box::pin(async move { Ok(ReadResourceResult::new(vec![content]).into()) })
        }
 

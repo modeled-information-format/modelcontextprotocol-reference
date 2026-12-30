@@ -41,16 +41,42 @@ refuse 2 feature logging
 refuse 2 feature default
 refuse 3 feature core
 
-just new tool say_hello
-just new tool second-one
-just new event water_rose
-just new feature value
-just new feature odd-jobs
+# Adds something, and compares the files that changed with those that may.
+add() {
+    local want="$1" got
+    shift
+    just new "$@"
+    got="$(git status --porcelain --untracked-files=all | grep -v '^A ' | cut -c4- | LC_ALL=C sort | xargs)"
+    if [ "$got" != "$want" ]; then
+        echo "check-new: 'new $*' changed '$got', and not '$want'" >&2
+        exit 1
+    fi
+}
+# One new file, and one line in one other.
+add_line() {
+    local list="$1/lib.rs"
+    add "$list $1/$2.rs" "${@:3}"
+    if [ "$(git diff --numstat -- "$list" | cut -f1,2)" != "$(printf '1\t0')" ]; then
+        echo "check-new: 'new ${*:3}' changed more than one line in $list" >&2
+        exit 1
+    fi
+    git add -A
+}
+add_feature() {
+    local server=crates/mcpref-server new="crates/mcpref-$1"
+    add "Cargo.toml $(printf '%s\n' "$new/Cargo.toml" "$new/src/lib.rs" "$new/tests/$2.rs" "$server/Cargo.toml" \
+        "$server/src/features.rs" "$server/src/features/$2.rs" | LC_ALL=C sort | xargs)" feature "$1"
+    git add -A
+}
+add_line crates/mcpref-custom/src say_hello tool say_hello
+add_line crates/mcpref-custom/src second_one tool second-one
+add_line crates/mcpref-custom-events/src water_rose event water_rose
+add_feature value value
+add_feature odd-jobs odd_jobs
 if ! grep -B1 '^];' crates/*-server/src/features.rs | grep -q OddJobsExtension; then
     echo "check-new: the new feature is not the last one in the list" >&2
     exit 1
 fi
-git add -A
 refuse 3 tool say_hello
 refuse 3 event water_rose
 refuse 3 feature odd-jobs

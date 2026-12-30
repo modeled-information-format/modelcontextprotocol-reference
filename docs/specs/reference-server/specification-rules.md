@@ -36,15 +36,15 @@ clients, hosts, pages in a host, or the servers that give out tokens, or if it e
 
 | Rule | Test, or why it does not apply |
 |---|---|
-| Answer each request with its own ID and a `resultType` | `core: every_result_has_its_type_and_says_how_long_it_counts` |
-| Give an error the ID of its request, a number, and a message | `suite: server-stateless`, `core: a_method_with_no_provider_is_not_found_and_not_advertised` |
+| Answer each request with its own ID and a `resultType` | `core: every_result_has_its_type_and_says_how_long_it_counts`, `stdio: older_requests_are_refused_and_the_client_can_go_on` |
+| Give an error the ID of its request, a number, and a message | `suite: server-stateless`, `core: a_method_with_no_provider_is_not_found_and_not_advertised`, `stdio: older_requests_are_refused_and_the_client_can_go_on` |
 | Use only the error codes of this revision, and none that it retired | `core: each_resource_is_read_by_the_provider_that_owns_it`, `core: another_version_is_refused_and_the_supported_one_is_named`, `http: a_request_without_this_version_is_refused_with_the_code_of_the_specification` |
 | Use only a `resultType` of the core or of an extension that is offered | `tasks: a_client_that_takes_no_tasks_gets_none` |
 | Do not answer a notification. Over HTTP, say `202` with no body | `http: a_notification_is_taken_without_an_answer_and_a_batch_is_refused` |
 | Refuse a body that is not one message | `http: a_notification_is_taken_without_an_answer_and_a_batch_is_refused` |
 | Never send a request of the server’s own | `suite: server-stateless`, `input: the_user_is_asked_in_rounds_and_the_result_is_whole` |
 | Remember nothing about a client from one request to the next | `stdio: what_a_client_can_do_is_forgotten_after_each_request` |
-| Publish schemas that are valid under JSON Schema 2020-12 | `tools: every_schema_is_valid_under_the_version_it_names` |
+| Publish schemas that are valid under JSON Schema 2020-12 | `tools: every_schema_is_valid_under_the_version_it_names`. The suite's own scenario [cannot be passed yet](design.md#known-gaps-in-the-conformance-suite) |
 | Refuse an unknown dialect, and do not fetch what a `$ref` points to | Does not apply. The server reads no schema from others. It makes its own from Rust types |
 | Assume nothing about reserved keys in `_meta` | Does not apply. The server reads only the keys that the specification describes, and passes none on |
 | Give a key of your own in `_meta` a valid name | Does not apply. The server adds only keys that the specification names |
@@ -133,7 +133,7 @@ clients, hosts, pages in a host, or the servers that give out tokens, or if it e
 | Accept only a token that was made for this server | `auth: a_claim_that_does_not_fit_is_refused`, `auth: the_operator_can_give_another_audience` |
 | Answer with `401`, `403`, or `400`, as the fault asks for | `auth: a_claim_that_does_not_fit_is_refused`, `auth: a_missing_scope_is_named`, `auth: a_request_without_a_token_learns_where_to_get_one` |
 | Know that a broader scope includes the narrower one | `auth: a_missing_scope_is_named` |
-| Never pass a token on | `http: a_tool_learns_the_caller` |
+| Never pass a token on | `http: a_tool_learns_the_caller`. What a tool gets, in `crates/mcpref-core/src/context.rs`, has no place for one |
 | Keep tokens secret, and take them only over HTTPS | `server: a_start_that_is_not_safe_or_not_possible_says_what_to_do`, `server: no_signal_holds_private_text` |
 | As a proxy, ask the user before passing a sign-in on | Does not apply. The server is no proxy, and signs nobody in |
 | Follow the rules for documents about clients | Does not apply. Those are for clients and for the server that gives out tokens |
@@ -144,7 +144,7 @@ clients, hosts, pages in a host, or the servers that give out tokens, or if it e
 | Rule | Test, or why it does not apply |
 |---|---|
 | Say that there are tools, and list them | `core: discover_gives_the_version_capabilities_and_identity`, `core: tools_are_listed_in_order_over_pages_with_caching_hints` |
-| Let the list not depend on the connection or on other requests | `core: tools_are_listed_in_order_over_pages_with_caching_hints`, `stdio: what_a_client_can_do_is_forgotten_after_each_request` |
+| Let the list not depend on the connection or on other requests | `core: tools_are_listed_in_order_over_pages_with_caching_hints`, `stdio: what_a_client_can_do_is_forgotten_after_each_request`, `core: every_client_gets_the_same_lists` |
 | Return structured data that fits its schema | `tools: structured_data_has_a_schema_and_the_same_json_as_text` |
 | Check all arguments | `tools: an_argument_that_does_not_fit_is_named`, `tools: a_name_that_the_type_does_not_have_is_refused_at_any_depth` |
 | Control who may call a tool | `http: a_tool_that_is_not_known_to_only_read_counts_as_one_that_writes`, `tools: a_tool_that_writes_is_off_without_an_audit_log` |
@@ -155,13 +155,13 @@ clients, hosts, pages in a host, or the servers that give out tokens, or if it e
 
 | Rule | Test, or why it does not apply |
 |---|---|
-| Say that there are resources, and list them, the same for each connection | `core: each_resource_is_read_by_the_provider_that_owns_it` |
+| Say that there are resources, and list them, the same for each connection | `core: each_resource_is_read_by_the_provider_that_owns_it`, `core: every_client_gets_the_same_lists` |
 | Use valid addresses, and check each one that a client sends | `resources: only_the_exact_uri_of_a_file_is_read` |
 | Refuse an unknown resource with `-32602`, and never with an empty list | `core: each_resource_is_read_by_the_provider_that_owns_it`, `suite: sep-2164-resource-not-found` |
 | Encode what is not text | `resources: a_text_and_a_picture_come_back_whole` |
 | Serve no file outside the folder | `content: a_link_is_refused_and_not_followed`, `resources: only_the_exact_uri_of_a_file_is_read` |
-| Say that there are prompts, and list them, the same for each connection | `core: each_prompt_comes_from_the_provider_that_lists_it` |
-| Send pictures, sounds, and resources in a prompt with all their parts | `suite: prompts-get-with-image`, `suite: prompts-get-embedded-resource` |
+| Say that there are prompts, and list them, the same for each connection | `core: each_prompt_comes_from_the_provider_that_lists_it`, `core: every_client_gets_the_same_lists` |
+| Send pictures, sounds, and resources in a prompt with all their parts | `suite: prompts-get-with-image`, `suite: prompts-get-embedded-resource`. No prompt here has a sound |
 | Check what goes into and comes out of a prompt | `prompts: a_value_is_never_read_as_a_template`, `prompts: a_wrong_argument_is_refused_by_name` |
 | Say that there is completion | `core: completion_gets_its_values_from_the_owner` |
 | Check what a client asks completion for | `core: completion_gets_its_values_from_the_owner` |

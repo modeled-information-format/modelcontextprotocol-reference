@@ -1,4 +1,4 @@
-//! What is built in. Only this file asks which Cargo features are on.
+//! What is built in. A few files in `features/` also ask which Cargo features are on, where one joins another.
 //!
 //! A feature is two lines for its module and two lines in one of the lists below. Its own file, in
 //! `features/`, joins its crate to the server.

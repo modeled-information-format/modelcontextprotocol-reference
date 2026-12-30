@@ -4,7 +4,8 @@ The requirements are in `requirements.md`. Numbers in parentheses refer to them.
 
 ## Approach
 
-The template builds on `rmcp`, the official Rust SDK, and never repeats what it does. `rmcp`
+The template builds on `rmcp`, the official Rust SDK, and repeats what it does only where a rule here
+needs more, as for the folders of skills (D33) and the check of `Origin`. `rmcp`
 supplies the protocol types, both transports, and server support for Tasks and Skills. This
 project adds the structure around it, mounted content, authorization, and the extensions for
 which we found no server support in `rmcp`: Events and Server Cards. Apps needs only a small
@@ -66,8 +67,9 @@ Extensions that `rmcp` does not know use an `ExtensionProvider` trait: an identi
 settings, and a handler for its methods. `rmcp` passes unknown methods through
 `on_custom_request`, which is where they arrive.
 
-Only `mcpref-server` uses `#[cfg(feature)]`, in one file. That file is the list of what is on. Each
-feature also has a small file of its own there, which adds its options to the command line.
+Only `mcpref-server` uses `#[cfg(feature)]`. The file `features.rs` is the list of what is on. Each
+feature also has a small file of its own in `features/`, which adds its options to the command line, and which asks for
+another feature where the two work together, such as HTTP and authorization.
 
 ## Adding your own features
 
@@ -83,15 +85,15 @@ The core does the safety work, so that the author of a tool writes only what the
 | The work itself, returning a result or an error | The time limit, size limit, logs, traces, and error format (3.10, 10.6) |
 
 - A project's own tools live in `mcpref-custom`, one file each, with one line each in its list. (10.1)
-- A tool gets only what it declares: its input, the caller, a cancellation signal, and the settings
-  it asks for. It never gets the caller's token.
+- A tool gets its input and a `CallContext`: the caller, the number of the request, a cancellation signal, progress,
+  and ways to ask the user and to go on in the background. It never gets the caller's token.
 - A tool that can return a lot has a `cursor` in its own input type, because MCP has none for tool
-  results. The core supplies a helper for it. (3.11)
+  results. `mcpref-tools` supplies helpers for it. (3.11)
 - The release build uses `panic = "unwind"`, because with `abort` one faulty tool would stop the server
   for everyone. (10.6)
 - `mcpref-testkit` reads the registry itself, so that it also tests tools that are switched off. (10.7)
-- A new feature crate implements a provider trait. It is added to `Cargo.toml` and to the one file in
-  `mcpref-server` that lists the features. (10.8)
+- A new feature crate implements a provider trait. It is added to the main `Cargo.toml`, and in
+  `mcpref-server` to `Cargo.toml`, to `features.rs`, and as a new file in `features/`. (10.8)
 
 ## Older clients
 
@@ -232,7 +234,7 @@ streams read the same feed, so a client can change from one to the other with it
   them, so that it does not keep the others out. (10.9)
 - If the code of an event panics, or takes more than 5 seconds to say who may hear of it, the client gets an error and
   nothing else. A stream ends with that error. (6.9)
-- A stream of a caller with a token ends after an hour. `rmcp` checks a token only when a request arrives, so the
+- A stream of a caller with a token ends after an hour. `mcpref-http` checks a token only when a request arrives, so the
   client has to come back with a valid one.
 - The core gives an extension a way to send notifications for the request that it answers. It also compares the
   header `Mcp-Name` with the request, which `rmcp` does only for its own methods.
@@ -269,8 +271,10 @@ access, and gives the rest to the trait `Delivery`. (6.4, 6.9, D39)
 
 ## Known gaps in the conformance suite
 
-Of the 37 server scenarios required for 2026-07-28, four pass only if the server requests Sampling
-or Roots. The owner left those features out, so these four fail by design:
+The check runs 53 server scenarios: the 50 that the suite names for 2026-07-28, of which 37 are required, and three for
+Skills. 46 pass. The other seven are four that fail by design, one with a warning, and two that are not required.
+
+The four pass only if the server requests Sampling or Roots. The owner left those features out, so these four fail by design:
 
 | Scenario | Needs |
 |---|---|
@@ -289,6 +293,13 @@ Neither uses Sampling or Logging, so D3 still holds.
 One more required scenario passes with a warning: `input-required-result-ignore-extra-params`. The suite sends
 an answer without the signed state that came with the question. This server then asks again, because it cannot
 know which question the user saw. (3.6)
+
+Two scenarios that are not required do not pass either:
+
+| Scenario | Result | Why |
+|---|---|---|
+| `json-schema-2020-12` | Fails | The suite itself says that it cannot be passed yet. A test of our own checks the schemas of the tools |
+| `tasks-status-notifications` | Skipped | The suite always skips it |
 
 The project therefore says "2026-07-28, without the deprecated features", never "fully
 conformant". The suite has no Events or Server Cards scenarios, so this project tests those itself.
@@ -323,8 +334,10 @@ that a small project does not have.
   Node. `scripts/conformance.mjs` lists each scenario that does not pass, with its result and the reason. It
   fails for any other result, also for one that is better than listed. (8.3)
 - `just features` builds and tests no features, each alone, and all.
-- `just check-new` adds a tool and a feature to a copy of the project, and runs the copy's checks.
-- `just template` generates five projects (smallest, small, HTTP alone, authorization alone, everything), each
+- `just check-new` adds tools, an event, and features to a copy of the project, checks that nothing else changed, and
+  runs the copy's checks.
+- `just template` generates five projects (smallest, small, HTTP without standard input and output, authorization with pages, a server card, and events, and
+  everything), each
   with a hyphen in its name, and runs each one's own checks.
 - `just container` builds the `scratch` image and runs it with content mounted, with a read-only
   file system and a non-root user.

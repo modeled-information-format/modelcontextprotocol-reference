@@ -15,7 +15,7 @@ If a gate fails, stop and report. Do not start the next phase.
 ## Phase 1: A small server that works (v0.1.0)
 
 - [x] 1.1 Workspace, root files, `just check`, workflows, and decision records for D1 to D5. Later tasks
-  add records for D15 (1.2), D17 (1.3), and D10 and D11 (2.1); the design's table covers the rest (1.4, 8.1, 8.5)
+  add records for D15 (1.2), D17 (1.3), D22 in task 1.6, and D10 and D11 (2.1); the design's table covers the rest (1.4, 8.1, 8.5)
 - [x] 1.2 `mcpref-core`: traits, builder, dispatch, `server/discover`, refusal of older versions, caching hints, pagination, progress, cancellation, logs, and the audit log (2.2, 3.1 to 3.5, 9.1 to 9.4)
 - [x] 1.3 `mcpref-tools`, `mcpref-stdio`, `mcpref-server`, `mcpref-example`, `mcpref-custom`, and `mcpref-testkit` (3.2, 3.3, 3.5, 3.8 to 3.11, 4.1, 4.2, 9.3, 10.1, 10.3 to 10.7, 10.9)
 - [x] 1.4 Feature switches, `just features`, and `just new` (2.1 to 2.5, 10.2, 10.8)

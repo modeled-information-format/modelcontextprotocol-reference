@@ -81,6 +81,13 @@ Hello {{who}}, {{ how }}{{who}}!
     }
 
     #[tokio::test]
+    async fn a_long_prompt_comes_back_whole() {
+        let long = "word ".repeat(20_000) + "end";
+        let (prompts, _) = load("long.md", &format!("---\n---\n{long}\n"));
+        assert_eq!(get(&prompts, "long", json!({})).await, long);
+    }
+
+    #[tokio::test]
     async fn a_value_is_never_read_as_a_template() {
         let (prompts, _) = load("greet.md", GREET);
         let text = get(

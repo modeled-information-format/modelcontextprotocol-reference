@@ -8,10 +8,11 @@ tags:
   - security
 status: accepted
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-29
 author: project owner
 project: modelcontextprotocol-reference
-related: []
+related:
+  - ADR-004-cargo-generate.md
 ---
 
 # ADR-008: A script sets up a generated project
@@ -104,7 +105,7 @@ Met when `scripts/check-template.sh` passes. It generates three projects, one wi
 
 ## Related Decisions
 
-- None.
+- [ADR-004](ADR-004-cargo-generate.md)
 
 ## Links
 
@@ -130,5 +131,19 @@ Met when `scripts/check-template.sh` passes. It generates three projects, one wi
 | Three projects pass their own checks | `scripts/check-template.sh` | The whole file | compliant |
 
 **Summary:** The hook and the script follow the decision.
+
+**Action Required:** None.
+
+### 2026-12-29
+
+**Status:** Compliant
+
+**Findings:**
+
+| Finding | Files | Anchor | Assessment |
+|---|---|---|---|
+| Five projects pass their own checks | `scripts/check-template.sh` | The whole file | compliant |
+
+**Summary:** The script now generates five projects, two more than when this was decided.
 
 **Action Required:** None.

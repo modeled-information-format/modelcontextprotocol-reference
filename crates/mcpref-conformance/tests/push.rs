@@ -1,14 +1,16 @@
-//! Events over HTTP. Their own crate cannot test this, because a project may have events without HTTP.
+//! Events over HTTP and beside tools. Their own crate cannot test this, because a project may have events without
+//! either.
 
 #[cfg(test)]
 mod push {
-    use std::sync::LazyLock;
+    use std::sync::{Arc, LazyLock};
     use std::time::Duration;
 
     use jiff::Timestamp;
-    use mcpref_core::{Caller, Identity, ServerBuilder};
+    use mcpref_core::{CallContext, Caller, Identity, ServerBuilder};
     use mcpref_events::{Access, Event, Feed, Registry};
     use mcpref_http::{Http, Settings};
+    use mcpref_tools::{Limits, ReadTool, Text, ToolError};
     use schemars::JsonSchema;
     use serde::{Deserialize, Serialize};
     use serde_json::{Value, json};
@@ -44,6 +46,26 @@ mod push {
         }
     }
 
+    struct Tool;
+
+    #[derive(Serialize, Deserialize, JsonSchema)]
+    struct Nothing {}
+
+    impl ReadTool for Tool {
+        const NAME: &'static str = "test_hello";
+        const DESCRIPTION: &'static str = "Says hello.";
+        type Input = Nothing;
+        type Output = Text;
+
+        fn sample() -> Nothing {
+            Nothing {}
+        }
+
+        async fn run(&self, _: Nothing, _: CallContext) -> Result<Text, ToolError> {
+            Ok(Text("hello".to_owned()))
+        }
+    }
+
     fn rain(feed: &Feed<Rain>, id: &str, town: &str) {
         let town = town.to_owned();
         feed.publish(id, Timestamp::UNIX_EPOCH, Fell { town })
@@ -55,7 +77,15 @@ mod push {
         registry.add(feed);
         let events = registry.offer(STREAMS, Timestamp::now).unwrap();
         let identity = Identity::new("com.example", "test", "1.0.0", "Test").unwrap();
-        let server = ServerBuilder::new(identity).extension(std::sync::Arc::new(events));
+        let mut tools = mcpref_tools::Registry::new();
+        tools.read(Tool);
+        let limits = Limits {
+            calls: 1,
+            ..Limits::default()
+        };
+        let server = ServerBuilder::new(identity)
+            .tools(Arc::new(tools.offer(limits, None).unwrap()))
+            .extension(Arc::new(events));
         let settings = Settings::new("127.0.0.1:0".parse().unwrap());
         let http = Http::listen(settings).await.unwrap();
         let port = http.port();
@@ -140,6 +170,38 @@ mod push {
         assert_eq!(last["result"]["resultType"], "complete");
         let mut rest = String::new();
         answer.read_to_string(&mut rest).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn open_streams_do_not_count_towards_the_limit_on_calls() {
+        let feed = Feed::new(Rain, 10);
+        let (port, _stop) = start(&feed).await;
+        let mut streams = Vec::new();
+        for _ in 0..STREAMS {
+            let mut answer = BufReader::new(ask(port, NAMED).await);
+            assert_eq!(
+                next(&mut answer).await["method"],
+                "notifications/events/active"
+            );
+            streams.push(answer);
+        }
+        // The server runs one call at a time.
+        let call = request("tools/call", "Mcp-Name: test_hello\r\n", "oslo")
+            .replace("rain.fell", "test_hello")
+            .replace("{\"town\":\"oslo\"}", "{}");
+        let (head, body) = call.split_once("\r\n\r\n").unwrap();
+        let head: Vec<_> = head
+            .lines()
+            .filter(|line| !line.starts_with("Content-Length"))
+            .collect();
+        let head = head.join("\r\n");
+        let call = format!("{head}\r\nContent-Length: {}\r\n\r\n{body}", body.len());
+        let mut answer = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+        answer.write_all(call.as_bytes()).await.unwrap();
+        let mut text = String::new();
+        answer.read_to_string(&mut text).await.unwrap();
+        assert!(text.contains("\"isError\":false"), "{text}");
+        drop(streams);
     }
 
     #[tokio::test]

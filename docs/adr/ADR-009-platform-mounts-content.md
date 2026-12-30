@@ -11,7 +11,8 @@ created: 2026-12-29
 updated: 2026-12-29
 author: project owner
 project: modelcontextprotocol-reference
-related: []
+related:
+  - ADR-010-stop-on-bad-content.md
 ---
 
 # ADR-009: The platform mounts the content
@@ -105,7 +106,7 @@ Met when the tests in `crates/mcpref-content/tests/read.rs` pass, and no crate t
 
 ## Related Decisions
 
-- None.
+- [ADR-010](ADR-010-stop-on-bad-content.md)
 
 ## Links
 
@@ -130,5 +131,19 @@ Met when the tests in `crates/mcpref-content/tests/read.rs` pass, and no crate t
 | The crate has no dependencies | `crates/mcpref-content/Cargo.toml` | The whole file | compliant |
 
 **Summary:** The code so far follows the decision.
+
+**Action Required:** None.
+
+### 2026-12-29, after the documentation audit
+
+**Status:** Compliant
+
+**Findings:**
+
+| Finding | Files | Anchor | Assessment |
+|---|---|---|---|
+| No crate that reads content depends on an HTTP client | `crates/mcpref-content/Cargo.toml`, `crates/mcpref-resources/Cargo.toml`, `crates/mcpref-prompts/Cargo.toml`, `crates/mcpref-skills/Cargo.toml` | `[dependencies]` | compliant |
+
+**Summary:** The crates for resources, prompts, and skills came later, and follow the decision too.
 
 **Action Required:** None.

@@ -32,7 +32,7 @@ clients do not support that revision yet, and they cannot use a server built fro
 | Resources and prompts from a mounted content image, and completion | Built |
 | Questions to the user, and subscriptions to changes | Built |
 | Streamable HTTP, with health checks | Built |
-| The official conformance suite | 33 of the 37 required scenarios pass. The other four need Sampling or Roots, which are left out |
+| The official conformance suite | 33 of the 37 required scenarios pass, one of them with a warning. The other four need Sampling or Roots, which are left out. The [design](docs/specs/reference-server/design.md#known-gaps-in-the-conformance-suite) lists them |
 | Authorization: metadata, tokens, scopes, and its two official extensions | Built |
 | Telemetry: traces and metrics | Built |
 | Skills from a mounted content image | Built |
