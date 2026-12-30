@@ -2,7 +2,7 @@
 id: f980a232-9abb-432f-8638-21309c7cbe38
 type: semantic
 created: '2026-12-29T13:22:31Z'
-modified: '2026-12-30T03:33:55Z'
+modified: '2026-12-30T04:09:07Z'
 namespace: reference/mcp-server
 diataxis_type: reference
 title: "Command line"
@@ -44,6 +44,8 @@ relationships:
     target: /how-to/run-long-work.md
   - type: relates-to
     target: /reference/errors.md
+  - type: relates-to
+    target: /reference/server-card.md
 ontology:
   '@type': OntologyReference
   id: mif-docs
@@ -115,7 +117,7 @@ local, or accepts a host that is not.
 
 <!-- only: server-card -->
 With the feature `server-card`, `http` needs `--public-url`. It then also serves the card at `/mcp/server-card`
-and the AI Catalog at `/.well-known/ai-catalog.json`. Guide:
+and the AI Catalog at `/.well-known/ai-catalog.json`. [Server card](server-card.md) shows both. Guide:
 [Tell clients about the server](../how-to/publish-a-card.md).
 <!-- end: server-card -->
 

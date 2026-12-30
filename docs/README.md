@@ -75,6 +75,7 @@ temporal:
 | [Command line](reference/command-line.md) | Options, defaults, and exit codes |
 | [Errors](reference/errors.md) | Each problem that stops the program, and what to do |
 | [Logs](reference/logs.md) | The fields of the log and the audit log |
+| [Server card](reference/server-card.md) | What a client can read before it connects, with the card of this server |
 
 ## Decisions
 

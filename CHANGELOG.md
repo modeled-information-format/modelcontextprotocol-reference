@@ -7,6 +7,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 ### Added
 
+- A reference page for the server card and the catalog. It shows the card of this server, or in a generated project the card of
+  that project.
 - Every page under `docs` is a MIF document, and has the form of its kind: prerequisites and a result in each guide, one
   shape for each entry in the reference, and the reasons on the pages that explain. Generated projects get the pages without
   the ids.

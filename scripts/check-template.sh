@@ -123,7 +123,7 @@ check web-only 'web[-_]only[-_]stdio' '(web-only|--) stdio' 'FEATURES=[a-z,]*(st
 (cd "$work/web-only" && just container)
 
 # The first feature turns a transport on, so no other is needed.
-generate by-auth "A server" com.example auth,apps,server-card,events || fail "$(cat "$work/log")"
+generate by-auth "A server" org.example.tools-team auth,apps,server-card,events || fail "$(cat "$work/log")"
 check by-auth 'events[-_]webhook' 'send-events'
 
 # None of this may run, and all of it has to come back as it was.
