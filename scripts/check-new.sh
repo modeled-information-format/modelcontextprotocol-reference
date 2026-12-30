@@ -46,7 +46,7 @@ add() {
     local want="$1" got
     shift
     just new "$@"
-    got="$(git status --porcelain --untracked-files=all | grep -v '^A ' | cut -c4- | LC_ALL=C sort | xargs)"
+    got="$(git status --porcelain --untracked-files=all | { grep -v '^A ' || true; } | cut -c4- | LC_ALL=C sort | xargs)"
     if [ "$got" != "$want" ]; then
         echo "check-new: 'new $*' changed '$got', and not '$want'" >&2
         exit 1

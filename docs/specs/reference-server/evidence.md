@@ -92,4 +92,4 @@ if a requirement has no row, or if a test or file does not exist.
 | 10.6 | `tools: a_tool_that_goes_wrong_does_not_stop_the_others`, `tools: a_tool_that_blocks_is_answered_in_time_and_keeps_its_place` |
 | 10.7 | `server: every_tool_is_safe`, `testkit: good_tools_pass_and_no_real_change_is_made` |
 | 10.8 | `scripts/check-new.sh` compares the files that changed |
-| 10.9 | `tools: a_call_over_the_limit_is_told_to_try_again`, `tasks: too_many_tasks_are_refused_and_one_that_blocks_keeps_its_place`, `server: a_subscription_does_not_count_towards_the_limit_on_calls`, `conformance: open_streams_do_not_count_towards_the_limit_on_calls` |
+| 10.9 | `tools: a_call_over_the_limit_is_told_to_try_again`, `tasks: too_many_tasks_are_refused_and_one_that_blocks_keeps_its_place`, `server: a_subscription_does_not_count_towards_the_limit_on_calls_and_ends_with_the_input`, `conformance: open_streams_do_not_count_towards_the_limit_on_calls` |

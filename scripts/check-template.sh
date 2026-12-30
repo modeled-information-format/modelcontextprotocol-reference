@@ -54,6 +54,17 @@ refuse "" weather "" com.example stdio
 refuse "" weather "A server" "not a domain" stdio
 refuse "invisible character" weather "$(printf 'left \342\200\256 right')" com.example stdio
 
+# Each feature has to give a project with either transport alone, and pages without a mistake in them.
+for transport in stdio http; do
+    for feature in $offered; do
+        name="one-$transport-$feature"
+        generate "$name" "A server" com.example "$transport,$feature" || fail "$transport with $feature: $(cat "$work/log")"
+        (cd "$work/$name" && npx --yes markdownlint-cli2@0.25.0 '**/*.md') >"$work/log" 2>&1 || fail "$transport with $feature: $(cat "$work/log")"
+        rm -rf "${work:?}/$name"
+    done
+done
+echo "ok: each feature gives a project with stdio alone and with http alone"
+
 # Runs a project's own checks, and looks for names that should be gone.
 check() {
     local name="$1"

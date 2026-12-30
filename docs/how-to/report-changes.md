@@ -101,6 +101,7 @@ provides.
    ```bash
    cargo run --features forecasts -- stdio
    ```
+
    <!-- end: stdio -->
    <!-- only: http -->
    Over HTTP, use `cargo run --features forecasts,http -- http`, with the options that you use there.
