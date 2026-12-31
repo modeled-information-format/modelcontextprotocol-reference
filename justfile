@@ -54,6 +54,9 @@ template:
     scripts/check-template.sh
 # end: template
 
+# In a project, each line below names its crates with `-p`. `just new feature` adds its crate to them. Add a
+# crate that you make by hand to each line too, or no check builds it, and its tests never run.
+
 test:
     cargo test --workspace --all-features
 

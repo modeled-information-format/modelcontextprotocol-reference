@@ -38,4 +38,8 @@ A Model Context Protocol (MCP) server in Rust. Read `README.md`, then `docs/READ
 | `just check` | Before every commit |
 | `just gate` | Before a release. It adds the slow checks |
 
+The `justfile` names each crate that the checks build, with `-p`. `just new feature NAME` adds its crate there.
+If you add a crate by hand, add `-p` and its name to each of those lines too. Otherwise no check builds the
+crate, and its tests never run.
+
 When behavior changes, its page changes in the same commit.
