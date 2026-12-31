@@ -97,6 +97,16 @@ pub enum OciError {
         /// The path, as the mount gives it.
         path: String,
     },
+    /// A mount holds a kind of content that the program cannot serve.
+    #[error(
+        "the mount of the domain '{domain}' holds {kind}, and this program was built without the Cargo feature '{kind}': build the program with it, or leave that content out of the mount"
+    )]
+    KindNotBuilt {
+        /// The domain of the mount.
+        domain: String,
+        /// The name of the kind, which is the name of its Cargo feature.
+        kind: &'static str,
+    },
     /// The artifact holds more than the limit allows.
     #[error("the artifact holds more than {most} bytes: make it smaller, or raise the limit")]
     TooLarge {

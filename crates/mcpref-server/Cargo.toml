@@ -44,7 +44,7 @@ required-features = ["subscriptions", "example", "stdio"]
 
 [[test]]
 name = "mounts"
-required-features = ["content-oci", "stdio"]
+required-features = ["content-oci", "resources", "stdio"]
 
 [[test]]
 name = "own_content"

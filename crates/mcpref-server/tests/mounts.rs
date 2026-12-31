@@ -320,4 +320,31 @@ mod mounts {
         assert!(!help.contains("7c1e"), "{help}");
         assert_eq!(help.matches("[env: ").count(), 2, "{help}");
     }
+
+    #[test]
+    fn a_kind_that_is_not_built_in_stops_the_server_and_is_named() {
+        let all = [
+            ("prompts", cfg!(feature = "prompts")),
+            ("resources", cfg!(feature = "resources")),
+            ("skills", cfg!(feature = "skills")),
+        ];
+        let (folder, digest) = layout("kinds", &[("docs/a.md", "a")]);
+        for (kind, is_built) in all {
+            let mount = format!(
+                "{},path=docs,kind={kind}",
+                mount(&folder, &digest, "handbook")
+            );
+            let output = run(&["--mount", &mount]);
+            if is_built {
+                continue;
+            }
+            assert_eq!(output.status.code(), Some(2));
+            let (found, detail) = problem(&output);
+            assert_eq!(found, "mount-invalid");
+            let wanted = format!(
+                "holds {kind}, and this program was built without the Cargo feature '{kind}'"
+            );
+            assert!(detail.contains(&wanted), "{detail}");
+        }
+    }
 }
