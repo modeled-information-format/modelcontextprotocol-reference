@@ -2,7 +2,7 @@
 id: 9505dbe0-8fd3-4729-82fe-ad5112b62519
 type: semantic
 created: '2026-12-29T13:22:30Z'
-modified: '2026-12-30T03:33:55Z'
+modified: '2026-12-31T20:00:00Z'
 namespace: index/mcp-server
 diataxis_type: reference
 title: "Documentation"
@@ -86,6 +86,7 @@ temporal:
 | [Errors](reference/errors.md) | Each problem that stops the program, and what to do |
 | [Logs](reference/logs.md) | The fields of the log and the audit log |
 | [Server card](reference/server-card.md) | What a client can read before it connects, with the card of this server |
+| [Names of the template](reference/template-names.md) | Where a project keeps the name `mcpref`, and what takes the project's name |
 
 ## Decisions
 

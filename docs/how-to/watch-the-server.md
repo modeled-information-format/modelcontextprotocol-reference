@@ -2,7 +2,7 @@
 id: d79d1ee2-9e4d-4358-9a54-a366710c7054
 type: procedural
 created: '2026-12-29T17:28:46Z'
-modified: '2026-12-30T03:33:55Z'
+modified: '2026-12-31T20:00:00Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to watch the server"
@@ -88,7 +88,8 @@ collector is away, and those traces are lost.
    mcpref TRANSPORT --metrics 127.0.0.1:9464
    ```
 
-2. Send a request, and read the metrics. This prints lines that start with `mcpref_`:
+2. Send a request, and read the metrics. This prints lines that start with `mcpref_`, which is the name of the project
+   with `_` for each `-`. The program takes it from `NAME` in `crates/mcpref/src/lib.rs`:
 
    ```bash
    curl http://127.0.0.1:9464/metrics

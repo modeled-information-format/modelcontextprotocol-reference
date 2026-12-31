@@ -108,8 +108,13 @@ fn times() -> Histogram {
 
 impl Metrics {
     /// Starts to serve the metrics, on a thread of its own. It listens only on this computer, unless
-    /// `allow_open` accepts that others can read them.
-    pub fn listen(address: SocketAddr, allow_open: bool) -> Result<Self, MetricsError> {
+    /// `allow_open` accepts that others can read them. The name of each metric starts with `prefix` and `_`.
+    /// A character of `prefix` that a metric's name cannot hold becomes `_`.
+    pub fn listen(
+        address: SocketAddr,
+        allow_open: bool,
+        prefix: &str,
+    ) -> Result<Self, MetricsError> {
         if !address.ip().to_canonical().is_loopback() && !allow_open {
             return Err(MetricsError::Open { address });
         }
@@ -122,7 +127,7 @@ impl Metrics {
             .build()
             .map_err(unusable)?;
 
-        let mut registry = Registry::default();
+        let mut registry = Registry::with_prefix(safe(prefix));
         let metrics = Self::register(&mut registry, port);
         let state = Shown {
             registry: Arc::new(registry),
@@ -152,28 +157,28 @@ impl Metrics {
             others: Family::default(),
         };
         registry.register(
-            "mcpref_requests",
+            "requests",
             "Requests that were answered",
             metrics.requests.clone(),
         );
         registry.register(
-            "mcpref_request_duration_seconds",
+            "request_duration_seconds",
             "How long requests took",
             metrics.request_times.clone(),
         );
         registry.register(
-            "mcpref_tool_calls",
+            "tool_calls",
             "Tool calls that were answered",
             metrics.calls.clone(),
         );
         registry.register(
-            "mcpref_tool_call_duration_seconds",
+            "tool_call_duration_seconds",
             "How long tool calls took",
             metrics.call_times.clone(),
         );
-        registry.register("mcpref_tasks", "Tasks that ended", metrics.tasks.clone());
+        registry.register("tasks", "Tasks that ended", metrics.tasks.clone());
         registry.register(
-            "mcpref_events",
+            "events",
             "Every other event of the log",
             metrics.others.clone(),
         );
@@ -207,6 +212,17 @@ impl Metrics {
                 self.others.get_or_create(&labels).inc();
             },
         }
+    }
+}
+
+/// The prefix, as the start of a metric's name: letters, digits, and `_`, and no digit first.
+fn safe(prefix: &str) -> String {
+    let keep = |c: char| if c.is_ascii_alphanumeric() { c } else { '_' };
+    let name: String = prefix.chars().map(keep).collect();
+    if name.is_empty() || name.starts_with(|c: char| c.is_ascii_digit()) {
+        format!("_{name}")
+    } else {
+        name
     }
 }
 
@@ -265,15 +281,38 @@ mod tests {
 
     use super::*;
 
-    #[test]
-    fn a_task_that_ended_is_counted_with_its_outcome() {
-        let mut registry = Registry::default();
+    /// What the metrics show after one task ended, with this prefix.
+    fn shown(prefix: &str) -> String {
+        let mut registry = Registry::with_prefix(safe(prefix));
         let metrics = Metrics::register(&mut registry, 0);
         let event = Event::new("task_finished").subject("test_work");
         metrics.event(&event.outcome(Outcome::TimedOut));
         let mut text = String::new();
         encode(&mut text, &registry).unwrap();
+        text
+    }
+
+    #[test]
+    fn a_task_that_ended_is_counted_with_its_outcome() {
+        let text = shown("mcpref");
         let line = r#"mcpref_tasks_total{tool="test_work",outcome="timed_out"} 1"#;
         assert!(text.contains(line), "{text}");
+        assert!(text.contains("# TYPE mcpref_tasks counter\n"), "{text}");
+    }
+
+    #[test]
+    fn each_name_starts_with_the_prefix() {
+        let text = shown("trail-notes");
+        let line = r#"trail_notes_tasks_total{tool="test_work",outcome="timed_out"} 1"#;
+        assert!(text.contains(line), "{text}");
+        assert!(!text.contains("mcpref"), "{text}");
+    }
+
+    #[test]
+    fn a_prefix_that_no_metric_could_have_is_made_safe() {
+        assert_eq!(safe("trail-notes"), "trail_notes");
+        assert_eq!(safe("9 lives!"), "_9_lives_");
+        assert_eq!(safe(""), "_");
+        assert_eq!(safe("é"), "_");
     }
 }

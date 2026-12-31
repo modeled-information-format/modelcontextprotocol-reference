@@ -2,7 +2,7 @@
 id: c09f56a5-f125-459a-929a-e02db9b4f37e
 type: semantic
 created: '2026-12-31T05:55:54Z'
-modified: '2026-12-31T19:00:00Z'
+modified: '2026-12-31T20:00:00Z'
 namespace: specs/mcp-server
 title: "Design: template crates that a project never edits"
 description: "How generation, the program's crate, the record, the check, and the update are built, with what was checked in the source and what was not."
@@ -186,12 +186,21 @@ tests, the lint, the coverage, the documentation, and the check of the oldest Ru
 |---|---|
 | The program, its help, and `server/discover` | The project's name, from `App` (2.8) |
 | The project's own tools, such as `weather_say_hello` | The project's name, written by `scripts/new.mjs` as today (2.8) |
-| The five metrics in `crates/mcpref-telemetry/src/metrics.rs`, and the tracer | The project's name, passed at run time. `src/features/telemetry.rs` already passes the name to `Traces::new` |
+| The six metrics in `crates/mcpref-telemetry/src/metrics.rs`, and the attribute `service.name` of the traces | The project's name, passed at run time. `src/features/telemetry.rs` already passes the name to `Traces::new`, and since task 3.4 to `Metrics::listen` |
+| The scope of the traces, `provider.tracer("mcpref")` in `crates/mcpref-telemetry/src/traces.rs` | Stays. It names the code that makes the spans, which is the template's |
 | The log target `mcpref::event` in `crates/mcpref-core/src/log.rs` | Stays. It is a constant that the logging macros need at build time |
 | The sample tools `mcpref_save_note` and `mcpref_list_notes` in `mcpref-example` | Stay. `mcpref-example` is a template crate. A project that does not want the samples leaves the feature off |
 | The names of the crates, in `Cargo.toml` and in `use` lines | Stay |
 
-A page lists the places where the name stays. (2.8)
+A page lists the places where the name stays: `docs/reference/template-names.md`. Generation does not rename
+that page. (2.8)
+
+**Built in task 3.4.** `Metrics::listen` takes the prefix, and gives it to `Registry::with_prefix` of
+`prometheus-client` 0.26.0. Its source shows that it writes the prefix, `_`, and the name, and adds `_total` and
+the unit after that as before. So the template's own metrics have the names that they had, and no page changes
+for them. A character of the prefix that a metric's name cannot hold becomes `_`. In a project, generation
+writes the project's name into the page of the metrics. Two of the names, for the tasks and the events, start
+like crates of the template, so generation has a rule for a name that ends in `_total`.
 
 ## The record
 
@@ -320,7 +329,7 @@ The owner's list came before the spike. The spike and the source change it in th
 | Whether `-p` keeps every crate that was not chosen out of the build, the lint, and the coverage. Settled: it does, when each chosen crate is named | 2.4 |
 | Whether generation can learn the template's commit | 4.1 |
 | How `App` takes a feature that the project adds | 3.6 |
-| Whether the metrics can take their prefix at run time without a change to their names in the pages | 3.4 |
+| Whether the metrics can take their prefix at run time without a change to their names in the pages. Settled: they can | 3.4 |
 | What the update does when the template renames a crate | 5.1 |
 
 ## Risks
