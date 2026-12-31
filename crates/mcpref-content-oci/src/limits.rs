@@ -2,7 +2,9 @@
 
 use std::path::Path;
 
-use crate::{Digest, OciError, Tree, read, tree};
+use mcpref_content::Refused;
+
+use crate::{Digest, Mount, OciError, Tree, read, tree};
 
 /// The most that the server loads. All content is held in memory, so each number is a limit on that.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,6 +57,46 @@ impl Limits {
     pub fn load(&self, folder: &Path, digest: &Digest) -> Result<Tree, OciError> {
         tree(&read(folder, digest, self.bytes)?, self.files)
     }
+
+    /// Gives the checked files of a mount: reads its artifact as [`Self::load`] does, within these
+    /// limits, and keeps what is under the path of the mount. This is the one way from a mount to
+    /// its files, for the server and for any other crate.
+    ///
+    /// A path in the result starts below the path of the mount. The result does not say what a
+    /// file becomes: the mapping to a URI or a name is not applied.
+    ///
+    /// # Errors
+    ///
+    /// What [`Self::load`] returns, and [`OciError::NoSuchPath`] when the artifact has nothing at
+    /// the path of the mount.
+    pub fn tree(&self, mount: &Mount) -> Result<Tree, OciError> {
+        let mut tree = self.load(&mount.folder, &mount.digest)?;
+        if mount.path.is_empty() {
+            return Ok(tree);
+        }
+        let start = format!("{}/", mount.path);
+        // A refusal has its path escaped already.
+        let refused_start = Refused::new(&start, "").path;
+        tree.files.retain_mut(|file| below(&mut file.path, &start));
+        tree.refused
+            .retain_mut(|file| below(&mut file.path, &refused_start));
+        if tree.files.is_empty() && tree.refused.is_empty() {
+            return Err(OciError::NoSuchPath {
+                domain: mount.domain.clone(),
+                path: mount.path.clone(),
+            });
+        }
+        Ok(tree)
+    }
+}
+
+/// Whether a path is below a folder. If so, it loses the folder.
+fn below(path: &mut String, start: &str) -> bool {
+    let is_below = path.starts_with(start);
+    if is_below {
+        path.drain(..start.len());
+    }
+    is_below
 }
 
 impl Default for Limits {

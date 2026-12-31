@@ -2,7 +2,7 @@
 id: cd7d9c20-9c37-450a-b5bc-96fdc25ec7f0
 type: semantic
 created: '2026-12-31T06:30:00Z'
-modified: '2026-12-31T15:20:00Z'
+modified: '2026-12-31T18:00:00Z'
 namespace: specs/mcp-server
 title: "Design: OCI artifacts named by argument"
 description: "How the optional feature content-oci is built, what was checked in the source, and what is still open."
@@ -129,6 +129,25 @@ three and returns every fault at once. (1.1 to 1.6, 3.5, 3.7, 3.8)
 - `clap` reads `MCPREF_MOUNT` only when `--mount` is absent, which is how its `env` feature works. `hide_env_values`
   keeps values out of the help. (1.2, 1.7)
 
+Built in task 2.1:
+
+- `Mounts` collects the mounts of every form: `text` for an argument, `variable` for the variable, and `file` for
+  the TOML text. `Mounts::check` is the one check. It returns a `Mount` for each, or every fault at once. A fault
+  names its mount by number, counted from 1: first those of the arguments or of the variable, then those of the file.
+- Only `check` makes a `Mount`, so a `Mount` is proof that the rules hold.
+- A source is a folder when it is a full path, or starts with `./` or `../`. Anything else would be a registry
+  reference. The check refuses it and names the feature `content-oci-fetch` where that is missing (4.2). The
+  fetch itself comes in task 3.3.
+- A mount with a `key` is refused until task 3.2 can check a signature, so that no artifact is served unchecked
+  when the operator asked for a check. (5.2)
+- The options `--max-mounts`, `--max-mount-files`, and `--max-mount-bytes` raise the limits. They have no
+  variable. (6.1, 6.2)
+- `Limits::tree(&self, mount: &Mount) -> Result<Tree, OciError>` is the one way from a checked mount to its
+  checked files. It reads the artifact, checks every digest, keeps to the limits, and keeps what is under
+  `path`, with paths that start below `path`. It does not apply the mapping. The server calls it for every
+  mount, and another crate can call it too. A signature and a registry source will pass through the same
+  function. (8.9)
+
 ### The layout reader
 
 It reads `oci-layout`, `index.json`, the manifest, and the blobs.
@@ -225,8 +244,8 @@ in `features.rs`, and only when the option is given. (7.1)
 
 | Type | Fields | Notes |
 |---|---|---|
-| `Mount` | `source`, `domain`, `path`, `kind`, `key` | What the operator wrote, after the check |
-| `Source` | `Layout { folder, digest }` or `Registry { reference, digest }` | A registry form exists in every build, so that 4.2 can name the missing feature |
+| `Written` | `type`, `source`, `domain`, `path`, `kind`, `key`, each a text or nothing | What the operator wrote, before the check |
+| `Mount` | `folder`, `digest`, `domain`, `path`, `kind` | A mount after the check. A key and a registry source join it in phase 3. Until then the check refuses both, and names the missing feature for 4.2 |
 | `Digest` | 32 bytes | Only `sha256`. Another algorithm is refused |
 | `Tree` | A sorted map from path to bytes | Built once for each artifact |
 | `Domain` | The name, the digest, the three served sets, and whether it came at run time | One entry of the provider's map |

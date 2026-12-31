@@ -2,7 +2,7 @@
 id: 306cae8e-6152-4929-8190-c3f82eb8cc3c
 type: semantic
 created: '2026-12-31T06:30:00Z'
-modified: '2026-12-31T06:30:00Z'
+modified: '2026-12-31T18:00:00Z'
 namespace: specs/mcp-server
 title: "Requirements: OCI artifacts named by argument"
 description: "What the optional feature content-oci must do."
@@ -187,6 +187,8 @@ container.*
   `content-oci-fetch`.
 - 8.7 THE feature SHALL build and pass its tests on Linux, macOS, and Windows for a local source.
 - 8.8 THE template SHALL offer the feature as a choice, and a project without it SHALL hold no reference to it.
+- 8.9 THE crate SHALL offer one public function that gives the checked files of a checked mount, and the server
+  SHALL read every mount through it.
 
 ## 9. Documentation
 
