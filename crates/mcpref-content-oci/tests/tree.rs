@@ -77,6 +77,22 @@ mod tree {
     }
 
     #[test]
+    fn a_header_for_the_whole_archive_is_no_entry() {
+        // `git archive` starts an archive with such a header.
+        let layer = Tar::new()
+            .entry(
+                EntryType::XGlobalHeader,
+                b"pax_global_header",
+                b"20 comment=invented\n",
+            )
+            .file("resources/a.md", "a")
+            .layer();
+        let tree = of(vec![layer]);
+        assert_eq!(paths(&tree), ["resources/a.md"]);
+        assert_eq!(tree.refused, []);
+    }
+
+    #[test]
     fn a_later_layer_replaces_a_file_of_an_earlier_one() {
         let first = Tar::new()
             .file("a.md", "first")
