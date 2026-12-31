@@ -8,7 +8,7 @@ use mcpref_core::ServerBuilder;
 use mcpref_core::log::Event;
 
 use super::KINDS;
-use crate::{BadFile, Feature, StartError};
+use crate::{App, BadFile, Feature, StartError};
 
 /// The options for the folder. Each feature that reads files loads its own part with [`load`].
 pub struct Content;
@@ -24,12 +24,13 @@ struct ContentOptions {
 }
 
 impl Feature for Content {
-    fn options(&self, command: Command) -> Command {
+    fn options(&self, _: &App, command: Command) -> Command {
         ContentOptions::augment_args(command)
     }
 
     fn add(
         &self,
+        _: &App,
         options: &ArgMatches,
         builder: ServerBuilder,
     ) -> Result<ServerBuilder, StartError> {

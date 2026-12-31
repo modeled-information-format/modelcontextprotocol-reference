@@ -102,10 +102,9 @@ const KINDS: &[&str] = &[
     "skills",
 ];
 
-/// The crates that hold tools.
+/// The crates of the template that hold tools. The project's own come from [`App::tools`](crate::App::tools).
 #[cfg(feature = "tools")]
 const TOOLS: &[fn(&mut mcpref_tools::Registry)] = &[
-    mcpref_custom::register,
     #[cfg(feature = "example")]
     mcpref_example::register,
 ];

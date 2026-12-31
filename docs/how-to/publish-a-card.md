@@ -53,7 +53,7 @@ connect, and which version of the protocol it speaks. An AI Catalog says where t
 
 ## Publish the card
 
-1. In `crates/mcpref-server/src/about.rs`, change the name and the description. Put nothing private there, because
+1. In `crates/mcpref-server/src/main.rs`, change the name and the description. Put nothing private there, because
    everyone can read the card.
 2. In the main `Cargo.toml`, change the version. The card has the same values that the server gives to every client that
    connects, so you write nothing else for it.

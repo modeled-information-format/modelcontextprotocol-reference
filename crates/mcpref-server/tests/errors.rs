@@ -6,13 +6,13 @@ mod errors {
     use std::io;
 
     use mcpref_core::LogError;
-    use mcpref_server::{BadFile, NetworkFault, Problem, StartError};
+    use mcpref_server::{App, BadFile, NetworkFault, Problem, StartError};
 
     const PAGE: &str = include_str!("../../../docs/reference/errors.md");
 
     fn every_problem() -> Vec<Problem> {
         let source = || io::Error::other("no");
-        let errors = [
+        let errors: Vec<StartError> = vec![
             StartError::usage(&usage_error()),
             StartError::SameFile { path: "x".into() },
             StartError::OnOutput { path: "x".into() },
@@ -58,6 +58,7 @@ mod errors {
             network(NetworkFault::OpenMetrics),
             network(NetworkFault::Address),
             StartError::NoTransport,
+            identity_error(),
             StartError::connection(source()),
             StartError::fault(source()),
             StartError::parts(source()),
@@ -72,8 +73,15 @@ mod errors {
         StartError::Network { kind, source }
     }
 
+    fn identity_error() -> StartError {
+        let app = App::new("not a domain", "mcpref", "A sample", "1.0.0");
+        let matches = app.command().try_get_matches_from(["x"]);
+        app.run(&matches.unwrap_or_default()).unwrap_err()
+    }
+
     fn usage_error() -> clap::Error {
-        let wrong = mcpref_server::command().try_get_matches_from(["x", "--wrong"]);
+        let app = App::new("com.example", "mcpref", "A sample", "1.0.0");
+        let wrong = app.command().try_get_matches_from(["x", "--wrong"]);
         wrong.unwrap_err()
     }
 

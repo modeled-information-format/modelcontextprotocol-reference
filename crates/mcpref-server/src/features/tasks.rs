@@ -8,7 +8,7 @@ use clap::{ArgMatches, Args, Command, FromArgMatches};
 use mcpref_core::ServerBuilder;
 use mcpref_tasks::{Limits, MemoryTasks};
 
-use crate::{Feature, StartError};
+use crate::{App, Feature, StartError};
 
 /// Lets the tools answer with a task.
 pub struct Tasks;
@@ -45,12 +45,13 @@ impl TaskOptions {
 }
 
 impl Feature for Tasks {
-    fn options(&self, command: Command) -> Command {
+    fn options(&self, _: &App, command: Command) -> Command {
         TaskOptions::augment_args(command)
     }
 
     fn add(
         &self,
+        _: &App,
         options: &ArgMatches,
         builder: ServerBuilder,
     ) -> Result<ServerBuilder, StartError> {
@@ -66,7 +67,9 @@ mod tests {
     #[test]
     fn the_options_are_the_limits() {
         let line = ["test", "--max-tasks", "3", "--max-task-seconds", "7"];
-        let options = Tasks.options(Command::new("test")).get_matches_from(line);
+        let app = App::new("com.example", "mcpref", "A sample", "1.0.0");
+        let options = Tasks.options(&app, Command::new("test"));
+        let options = options.get_matches_from(line);
         let limits = TaskOptions::from_arg_matches(&options).unwrap().limits();
         let want = Limits {
             tasks: 3,

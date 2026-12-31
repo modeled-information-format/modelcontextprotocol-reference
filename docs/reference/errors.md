@@ -2,7 +2,7 @@
 id: 7c70c7ef-2aab-4d54-a5dd-6c072fbe185c
 type: semantic
 created: '2026-12-29T13:22:31Z'
-modified: '2026-12-30T03:33:55Z'
+modified: '2026-12-31T18:00:00Z'
 namespace: reference/mcp-server
 diataxis_type: reference
 title: "Errors"
@@ -227,6 +227,15 @@ may not use the port, such as one under 1024. The address can be that of `--list
 | Status | Exit code | What to do |
 |---|---|---|
 | 500 | 70 | build the program with a transport, such as the Cargo feature `stdio` or `http` |
+
+## identity-invalid
+
+**The program's own name cannot be used.** The name, the namespace, or the description that the program's
+crate gives to the server breaks a rule for the answers of a new project. This is a mistake in the source code.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 500 | 70 | correct the name, the namespace, or the description in the program's crate |
 
 ## connection-failed
 

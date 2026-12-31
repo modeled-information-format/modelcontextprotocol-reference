@@ -8,7 +8,7 @@ use clap::{ArgMatches, Args, Command, FromArgMatches};
 use mcpref_core::ServerBuilder;
 use mcpref_input::SignedInput;
 
-use crate::{Feature, StartError, Transport};
+use crate::{App, Feature, StartError, Transport};
 
 /// Lets the tools ask the user.
 pub struct Input;
@@ -23,7 +23,7 @@ struct InputOptions {
 }
 
 impl Feature for Input {
-    fn options(&self, command: Command) -> Command {
+    fn options(&self, _: &App, command: Command) -> Command {
         InputOptions::augment_args(command)
     }
 
@@ -37,6 +37,7 @@ impl Feature for Input {
 
     fn add(
         &self,
+        _: &App,
         options: &ArgMatches,
         builder: ServerBuilder,
     ) -> Result<ServerBuilder, StartError> {

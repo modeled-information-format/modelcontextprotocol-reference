@@ -7,7 +7,7 @@ use mcpref_auth::{GrantExtension, Issuer, Scope, Tokens};
 use mcpref_core::ServerBuilder;
 use mcpref_http::Settings;
 
-use crate::{Feature, StartError};
+use crate::{App, Feature, StartError};
 
 #[derive(Args)]
 struct AuthOptions {
@@ -44,6 +44,7 @@ pub struct Extensions;
 impl Feature for Extensions {
     fn add(
         &self,
+        _: &App,
         options: &ArgMatches,
         mut builder: ServerBuilder,
     ) -> Result<ServerBuilder, StartError> {

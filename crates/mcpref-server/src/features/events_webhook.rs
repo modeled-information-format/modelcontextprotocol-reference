@@ -10,7 +10,7 @@ use mcpref_events::{Delivery, Events};
 use mcpref_events_webhook::{Limits, Trusted};
 use mcpref_https::{Outside, is_public};
 
-use crate::{Feature, StartError};
+use crate::{App, Feature, StartError};
 
 /// The options for webhooks. The events themselves call [`joined`].
 pub struct Webhooks;
@@ -33,11 +33,16 @@ struct WebhookOptions {
 }
 
 impl Feature for Webhooks {
-    fn options(&self, command: Command) -> Command {
+    fn options(&self, _: &App, command: Command) -> Command {
         WebhookOptions::augment_args(command)
     }
 
-    fn add(&self, _: &ArgMatches, builder: ServerBuilder) -> Result<ServerBuilder, StartError> {
+    fn add(
+        &self,
+        _: &App,
+        _: &ArgMatches,
+        builder: ServerBuilder,
+    ) -> Result<ServerBuilder, StartError> {
         Ok(builder)
     }
 }

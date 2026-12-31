@@ -6,12 +6,13 @@ use clap::{ArgMatches, Command};
 use mcpref_core::{Server, ServerBuilder};
 use tokio_util::sync::CancellationToken;
 
-use crate::StartError;
+use crate::{App, StartError};
 
 /// Something that the server offers, such as tools or an extension.
 pub trait Feature: Sync {
-    /// Adds the feature's own options to the command line.
-    fn options(&self, command: Command) -> Command {
+    /// Adds the feature's own options to the command line. `app` gives the name of the project, and
+    /// [`App::variable`] the name of an environment variable for an option.
+    fn options(&self, _: &App, command: Command) -> Command {
         command
     }
 
@@ -20,9 +21,10 @@ pub trait Feature: Sync {
         Ok(())
     }
 
-    /// Adds the feature to the server.
+    /// Adds the feature to the server. `app` gives the name and the version of the program.
     fn add(
         &self,
+        app: &App,
         options: &ArgMatches,
         builder: ServerBuilder,
     ) -> Result<ServerBuilder, StartError>;

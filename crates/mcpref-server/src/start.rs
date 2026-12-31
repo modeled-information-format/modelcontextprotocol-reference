@@ -16,13 +16,13 @@ use tracing::level_filters::LevelFilter;
 use crate::cli::LogOptions;
 use crate::features::{FEATURES, TRANSPORTS};
 use crate::place::{Place, is_between_messages};
-use crate::{BadFile, StartError, Transport, about};
+use crate::{App, BadFile, StartError, Transport};
 
 /// How long calls that are still running may take to stop.
 const LAST_MOMENT: Duration = Duration::from_secs(1);
 
 /// Runs the server until the client leaves or the system asks it to stop.
-pub fn run(matches: &ArgMatches) -> Result<(), StartError> {
+pub(crate) fn run(app: &App, matches: &ArgMatches) -> Result<(), StartError> {
     let (name, matches) = matches.subcommand().ok_or(StartError::NoTransport)?;
     let mut transports = TRANSPORTS.iter();
     let transport = transports
@@ -48,7 +48,7 @@ pub fn run(matches: &ArgMatches) -> Result<(), StartError> {
     }
     // Also when the program ends with a panic.
     let _last_lines = LastLines;
-    let result = serve(matches, *transport);
+    let result = serve(app, matches, *transport);
     let stopped = Event::new("server_stopped");
     match &result {
         Ok(()) => stopped.info(),
@@ -66,8 +66,8 @@ impl Drop for LastLines {
     }
 }
 
-fn serve(matches: &ArgMatches, transport: &dyn Transport) -> Result<(), StartError> {
-    let server = server(matches, transport)?;
+fn serve(app: &App, matches: &ArgMatches, transport: &dyn Transport) -> Result<(), StartError> {
+    let server = server(app, matches, transport)?;
     let runtime = Builder::new_multi_thread()
         .enable_all()
         .build()
@@ -91,10 +91,18 @@ fn serve(matches: &ArgMatches, transport: &dyn Transport) -> Result<(), StartErr
     result
 }
 
-fn server(matches: &ArgMatches, transport: &dyn Transport) -> Result<Server, StartError> {
-    let version = env!("CARGO_PKG_VERSION");
-    let identity = Identity::new(about::NAMESPACE, about::NAME, version, about::DESCRIPTION)
-        .map_err(StartError::parts)?;
+fn server(
+    app: &App,
+    matches: &ArgMatches,
+    transport: &dyn Transport,
+) -> Result<Server, StartError> {
+    let identity = Identity::new(
+        app.namespace(),
+        app.name(),
+        app.version(),
+        app.description(),
+    )
+    .map_err(StartError::parts)?;
     let mut builder = ServerBuilder::new(identity);
     let mut bad: Option<(PathBuf, Vec<BadFile>)> = None;
     let mut other = None;
@@ -104,7 +112,7 @@ fn server(matches: &ArgMatches, transport: &dyn Transport) -> Result<Server, Sta
     for part in FEATURES {
         let added = part
             .check(matches, transport)
-            .and_then(|()| part.add(matches, builder.clone()));
+            .and_then(|()| part.add(app, matches, builder.clone()));
         match added {
             Ok(next) => builder = next,
             // Go on, so that one start names the bad files of every feature.
