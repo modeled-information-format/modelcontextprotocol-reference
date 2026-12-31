@@ -128,14 +128,15 @@ built() {
     packages="$(sed -n 's/^    cargo test \(.*\) --all-features$/\1/p' "$work/$1/justfile")"
     lint="$(sed -n 's/^    cargo clippy \(.*\) -- -D warnings$/\1/p' "$work/$1/justfile")"
     [ -n "$packages" ] && [ -n "$lint" ] || fail "$1 has no test or no lint in its justfile"
+    # Before the list is made, so that a stop here stops the run: the list below is made in a shell of its own.
+    # shellcheck disable=SC2086 # Each `-p NAME` is an argument of its own.
+    (cd "$work/$1" && CARGO_TARGET_DIR="$builds/$1" cargo clippy --locked $lint --message-format=json -- -D warnings 2>"$work/log") |
+        grep -oE '"package_id":"path\+file://[^"#]*/crates/[^"#/]+#' | sed -E 's|.*/crates/([^#]+)#|\1|' >"$work/lint" || true
+    [ -s "$work/lint" ] || fail "Cargo listed no crate for the lint of $1: $(cat "$work/log")"
     {
-        # shellcheck disable=SC2086 # Each `-p NAME` is an argument of its own.
+        # shellcheck disable=SC2086
         (cd "$work/$1" && cargo tree --locked $packages --all-features -e normal,build,dev --prefix none --format '{p}') | cut -d' ' -f1
         sed -nE 's/^ *(Compiling|Checking|Documenting) ([^ ]+) .*/\2/p' "$work/check-$1.log"
-        # shellcheck disable=SC2086
-        (cd "$work/$1" && CARGO_TARGET_DIR="$builds/$1" cargo clippy --locked $lint --message-format=json -- -D warnings 2>"$work/log") |
-            grep -oE '"package_id":"path\+file://[^"#]*/crates/[^"#/]+#' | sed -E 's|.*/crates/([^#]+)#|\1|' >"$work/lint" || true
-        [ -s "$work/lint" ] || fail "Cargo listed no crate for the lint of $1: $(cat "$work/log")"
         cat "$work/lint"
     } | grep '^mcpref-' | sort -u | xargs
 }
@@ -144,17 +145,18 @@ generate my-smallest "A server" com.example stdio || fail "$(cat "$work/log")"
 check my-smallest '(mcpref|my[-_]smallest)[-_](https?|auth|tools|custom(-events)?|example|testkit|content(-oci(-fetch)?)?|resources|prompts|skills|completion|input|tasks|apps|subscriptions|events|server-card|telemetry)' \
     'feature = "(https?|auth|tools|example|content(-oci(-fetch)?)?|resources|prompts|skills|completion|input|tasks|apps|subscriptions|events(-webhook)?|server-card|telemetry)"' 'mount-content|content\.Dockerfile|ask-the-user|run-long-work|show-a-page|publish-a-card|publish-events|send-events|report-changes|serve-over-http|check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
 # A crate that was not chosen is in the project, and nothing there builds it.
-[ "$(built my-smallest)" = "mcpref-core mcpref-server mcpref-stdio" ] || fail "my-smallest builds: $(built my-smallest)"
+smallest="$(built my-smallest)" || exit 1
+[ "$smallest" = "mcpref-core mcpref-server mcpref-stdio" ] || fail "my-smallest builds: $smallest"
 
 generate my-small "A server" org.example.tools-team stdio,http,tools,tasks || fail "$(cat "$work/log")"
 check my-small '(mcpref|my[-_]small)[-_](https|auth|example|content(-oci(-fetch)?)?|resources|prompts|skills|completion|input|apps|subscriptions|events|server-card|telemetry)' 'feature = "(https|auth|example|content(-oci(-fetch)?)?|resources|prompts|skills|completion|input|apps|subscriptions|events(-webhook)?|server-card|telemetry)"' 'publish-a-card|publish-events|send-events|check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
 (
     cd "$work/my-small"
     # A feature of the template is not made a second time: neither one that is on, nor one that was left out.
-    for taken in tools example; do
+    for taken in tools example custom custom-events; do
         if just new feature "$taken" >"$work/log" 2>&1; then fail "'just new feature $taken' made a second $taken"; fi
-        grep -qF "'$taken' is a feature of the template already" "$work/log" || fail "'just new feature $taken' gave: $(cat "$work/log")"
-        if git status --porcelain | grep -qv '^A '; then fail "'just new feature $taken' changed a file"; fi
+        grep -qF "'$taken' is taken by a crate or a feature of the server" "$work/log" || fail "'just new feature $taken' gave: $(cat "$work/log")"
+        [ -z "$(git status --porcelain | grep -v '^A ' || true)" ] || fail "'just new feature $taken' changed a file"
     done
     # The developer may change the name that clients see. What is added later still gets the project's name.
     sed -i.bak 's/^pub const NAME: &str = "my-small";$/pub const NAME: \&str = "small-tools";/' crates/mcpref-server/src/about.rs
@@ -201,7 +203,8 @@ check by-auth 'events[-_]webhook' 'send-events'
         [ -d "crates/$crate" ] || fail "by-auth names the crate $crate in its justfile, and has none"
     done
     for recipe in 'cargo test' 'cargo llvm-cov' 'cargo fmt' 'cargo clippy' 'cargo doc' 'cargo +1.95 check'; do
-        if grep -F -- "$recipe -p " justfile | grep -qvF -- '-p mcpref-server -p by-auth-odd-jobs '; then fail "by-auth does not name the new crate for: $recipe"; fi
+        grep -F -- "$recipe -p " justfile >"$work/lines" || fail "by-auth has no line in its justfile for: $recipe"
+        if grep -qvF -- '-p mcpref-server -p by-auth-odd-jobs ' "$work/lines"; then fail "by-auth does not name the new crate for: $recipe"; fi
     done
     grep -qF -- '-p mcpref-server-card ' justfile || fail "by-auth no longer names the crate mcpref-server-card"
     git add -A

@@ -2,7 +2,7 @@
 id: 20579d8f-5b9f-4f11-8105-5b5993dd659c
 type: procedural
 created: '2026-12-29T13:22:32Z'
-modified: '2026-12-30T03:33:55Z'
+modified: '2026-12-31T15:40:00Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to create a project from the template"
