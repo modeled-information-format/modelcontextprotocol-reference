@@ -79,9 +79,12 @@ template_crates="$(cd "$work/template/crates" && printf '%s\n' mcpref-* | grep -
 # Searches a project where the template's name may not stay: everywhere but in the template's crates. The
 # server crate still takes the developer's choices, so it is searched too. Task 3.3 of the plan ends that.
 search() {
-    git grep "$@" -- ':!crates/mcpref-*' ':!Cargo.toml' ':!Cargo.lock' ':!scripts/features.mjs' ':!scripts/new.mjs' || true
+    git grep "$@" -- ':!crates/mcpref-*' || true
     git grep "$@" -- crates/mcpref-server || true
 }
+# The lines of the workspace and of the lock file that name a crate of the template. Every such crate stays in
+# a project, so these lines do not refer to a thing that was removed. No other line is left out.
+listed="^Cargo\\.(toml|lock):[0-9]+:.*($(printf '%s' "$template_crates" | tr '\n' '|'))([^a-z0-9-]|\$)"
 
 # Runs a project's own checks, and looks for names that should be gone.
 check() {
@@ -105,9 +108,11 @@ check() {
     [ -z "$left" ] || fail "$name still has the name of the template: $left"
     if git grep -nI 'modelcontextprotocol-reference' -- ':!README.md'; then fail "$name still points to the template"; fi
     if git grep -nIE '^(id|relationships):' -- docs; then fail "$name repeats an id of the template's documents"; fi
-    if search -nIE "(only|end): (template|content|https|${known// /|})" | grep .; then fail "$name still has a mark"; fi
+    # Generation takes the marks out of the server crate, and no other crate of the template has one. So every
+    # file is read.
+    if git grep -nIE "(only|end): (template|content|https|${known// /|})"; then fail "$name still has a mark"; fi
     for gone in "$@"; do
-        if search -nIE "$gone" | grep .; then fail "$name still refers to $gone"; fi
+        if search -nIE "$gone" | grep -vE "$listed"; then fail "$name still refers to $gone"; fi
     done
     # Cargo is not to change the lock file: the image is built with it as it is.
     cargo metadata --locked --format-version 1 >/dev/null
