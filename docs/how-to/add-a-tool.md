@@ -2,7 +2,7 @@
 id: 23af16fc-bb0c-41c2-a8dd-56456763b7ca
 type: procedural
 created: '2026-12-29T13:22:31Z'
-modified: '2026-12-30T03:33:55Z'
+modified: '2026-12-31T19:00:00Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to add a tool"
@@ -132,21 +132,14 @@ number with [`--max-result-characters`](../reference/command-line.md). Add a `cu
 <!-- only: example -->
 `mcpref_list_notes` in `crates/mcpref-example` shows how.
 
-## Delete the samples
+## Leave the samples out
 
-1. Delete the folder `crates/mcpref-example` and the file `crates/mcpref-server/tests/samples.rs`.
-2. In `Cargo.toml`, delete the member `crates/mcpref-example` and the section
-   `[workspace.dependencies.mcpref-example]`.
-3. In `crates/mcpref-server/Cargo.toml`, delete:
-   - the `[[test]]` section named `samples`
-   - `"example"` from `default`
-   - the line that starts with `example =`
-   - the line that starts with `mcpref-example =`
-   - `"example"` from the `[[test]]` sections named `subscriptions` and `telemetry`, if they are there
-4. In `crates/mcpref-server/src/features.rs`, delete `mcpref_example::register,` and the line above it.
-5. The files `subscriptions.rs` and `telemetry.rs` in `crates/mcpref-server/tests` call the samples, if you have
-   these files. Put tools of your own there, with their arguments: one that only reads in place of
-   `mcpref_list_notes`, and one that writes in place of `mcpref_save_note` and refuses a text of
-   only spaces. The second file checks that no log holds private text, so keep it.
+The samples are in `crates/mcpref-example`, which is a crate of the template. Leave the crate as it is, and build
+the program without it:
+
+1. In `crates/mcpref/Cargo.toml`, delete `"example"` from `default`.
+2. Run `just check`.
+
+The program then holds no sample, and nothing builds the crate.
 6. Delete this section and the sentence before it. Then run `just fmt` and `just check`.
 <!-- end: example -->

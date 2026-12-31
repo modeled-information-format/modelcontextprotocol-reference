@@ -39,7 +39,21 @@ refuse() {
     if [ -d "$work/$1" ]; then rmdir "$work/$1" || fail "it left files behind for: $*"; fi
 }
 
+# Prints each crate of the template that depends on a crate of the project, also for its tests only. The project's
+# crates are the two for its own tools and events, and each one whose name does not start like `mcpref-core`.
+project_needed() {
+    # shellcheck disable=SC2016 # The text is a program for Node, and not for the shell.
+    cargo metadata --locked --format-version 1 --no-deps | node -e '
+        const { packages } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+        const isOwn = (name) => !name.startsWith("mcpref-") || /^mcpref-custom(-events)?$/.test(name);
+        for (const crate of packages.filter((one) => !isOwn(one.name))) {
+            for (const needed of crate.dependencies.filter((one) => isOwn(one.name) && one.source === null)) console.log(`${crate.name} depends on ${needed.name}`);
+        }'
+}
+
 cargo run --quiet -- --help >/dev/null || fail "'cargo run' does not start the server of the template itself"
+needed="$(project_needed)" || fail "Cargo could not list the crates of the template"
+[ -z "$needed" ] || fail "a crate of the template depends on a crate of the project: $needed"
 
 # Every feature is offered, and nothing else is. `content` and `https` come with the features that need them.
 known="$(sed -n '/^\[features\]/,/^$/s/^\([a-z-]*\) = .*/\1/p' crates/mcpref-server/Cargo.toml | grep -vxE 'default|content|https' | sort | xargs)"
@@ -67,20 +81,18 @@ done
 echo "ok: each feature gives a project with stdio alone and with http alone"
 
 # The names that the template's crates hold, with `_` for each `-`. A project keeps these, and no other name
-# of the template. The server crate and the two crates for the developer's own code hold the project's name.
+# of the template. The program's crate and the two crates for the developer's own code hold the project's name.
 template_crates="$(cd "$work/template/crates" && printf '%s\n' mcpref-* | grep -vxE 'mcpref-(custom|custom-events|conformance)')"
 {
     echo "$template_crates"
     for crate in $template_crates; do
-        [ "$crate" = mcpref-server ] || grep -rhoE 'mcpref([-_][a-z0-9]+)+' "$work/template/crates/$crate" || true
+        grep -rhoE 'mcpref([-_][a-z0-9]+)+' "$work/template/crates/$crate" || true
     done
 } | tr - _ | grep -vE '^mcpref_custom' | sort -u >"$work/fixed"
 
-# Searches a project where the template's name may not stay: everywhere but in the template's crates. The
-# server crate still takes the developer's choices, so it is searched too. Task 3.3 of the plan ends that.
+# Searches a project where the template's name may not stay: everywhere but in the template's crates.
 search() {
     git grep "$@" -- ':!crates/mcpref-*' || true
-    git grep "$@" -- crates/mcpref-server || true
 }
 # The lines of the workspace and of the lock file that name a crate of the template. Every such crate stays in
 # a project, so these lines do not refer to a thing that was removed. No other line is left out.
@@ -98,7 +110,6 @@ check() {
     # Each crate of the template is here under its own name, and each of its files is the template's.
     for crate in $template_crates; do
         [ -d "crates/$crate" ] || fail "$name lacks the crate $crate of the template"
-        [ "$crate" != mcpref-server ] || continue
         diff -r "$work/template/crates/$crate" "crates/$crate" >"$work/log" || fail "$name changed the crate $crate: $(cat "$work/log")"
     done
     # A name may go on after a fixed one, as the metric `mcpref_requests_total` does after `mcpref_requests`.
@@ -108,15 +119,16 @@ check() {
     [ -z "$left" ] || fail "$name still has the name of the template: $left"
     if git grep -nI 'modelcontextprotocol-reference' -- ':!README.md'; then fail "$name still points to the template"; fi
     if git grep -nIE '^(id|relationships):' -- docs; then fail "$name repeats an id of the template's documents"; fi
-    # Generation takes the marks out of the server crate, and no other crate of the template has one. So every
-    # file is read. A mark is a whole line of comment, as `template/setup.mjs` reads it: an error that says
-    # "serves only: prompts" is none.
-    if git grep -nIE "^[[:space:]]*(#|//|<!--) (only|end): (template|content|https|${known// /|})( -->)?\$"; then fail "$name still has a mark"; fi
+    # The crates of the template keep their marks, as comments. No other file may have one. A mark is a whole
+    # line of comment, as `template/setup.mjs` reads it: an error that says "serves only: prompts" is none.
+    if git grep -nIE "^[[:space:]]*(#|//|<!--) (only|end): (template|content|https|${known// /|})( -->)?\$" -- ':!crates/mcpref-*'; then fail "$name still has a mark"; fi
     for gone in "$@"; do
         if search -nIE "$gone" | grep -vE "$listed"; then fail "$name still refers to $gone"; fi
     done
     # Cargo is not to change the lock file: the image is built with it as it is.
     cargo metadata --locked --format-version 1 >/dev/null
+    needed="$(project_needed)" || fail "Cargo could not list the crates of $name"
+    [ -z "$needed" ] || fail "in $name, a crate of the template depends on a crate of the project: $needed"
     just check 2>&1 | tee "$work/check-$name.log"
     cd - >/dev/null
 }
@@ -162,9 +174,9 @@ check my-small '(mcpref|my[-_]small)[-_](https|auth|example|content(-oci(-fetch)
         [ -z "$(git status --porcelain | grep -v '^A ' || true)" ] || fail "'just new feature $taken' changed a file"
     done
     # The developer may change the name that clients see. What is added later still gets the project's name.
-    sed -i.bak 's/^const NAME: &str = "my-small";$/const NAME: \&str = "small-tools";/' crates/mcpref-server/src/main.rs
-    rm crates/mcpref-server/src/main.rs.bak
-    grep -q '^const NAME: &str = "small-tools";$' crates/mcpref-server/src/main.rs || fail "the name of my-small is not where it was"
+    sed -i.bak 's/^const NAME: &str = "my-small";$/const NAME: \&str = "small-tools";/' crates/my-small/src/lib.rs
+    rm crates/my-small/src/lib.rs.bak
+    grep -q '^const NAME: &str = "small-tools";$' crates/my-small/src/lib.rs || fail "the name of my-small is not where it was"
     just new tool say_hello
     [ -f crates/my-small-custom/src/say_hello.rs ] || fail "the new tool is not in the project's own crate"
     # The code in the tutorial has to pass the checks too.
@@ -198,7 +210,7 @@ grep -q -- '--tag web-only-content ' "$work/web-only/content.Dockerfile" || fail
 # The first feature turns a transport on, so no other is needed.
 generate by-auth "A server" org.example.tools-team auth,apps,server-card,events || fail "$(cat "$work/log")"
 check by-auth 'events[-_]webhook' 'send-events'
-# A new feature is named after the server in each check, and the crate `mcpref-server-card` keeps its name.
+# A new feature is named after the program in each check, and the crate `mcpref-server-card` keeps its name.
 (
     cd "$work/by-auth"
     just new feature odd-jobs
@@ -207,7 +219,7 @@ check by-auth 'events[-_]webhook' 'send-events'
     done
     for recipe in 'cargo test' 'cargo llvm-cov' 'cargo fmt' 'cargo clippy' 'cargo doc' 'cargo +1.95 check'; do
         grep -F -- "$recipe -p " justfile >"$work/lines" || fail "by-auth has no line in its justfile for: $recipe"
-        if grep -qvF -- '-p mcpref-server -p by-auth-odd-jobs ' "$work/lines"; then fail "by-auth does not name the new crate for: $recipe"; fi
+        if grep -qvF -- '-p by-auth -p by-auth-odd-jobs ' "$work/lines"; then fail "by-auth does not name the new crate for: $recipe"; fi
     done
     grep -qF -- '-p mcpref-server-card ' justfile || fail "by-auth no longer names the crate mcpref-server-card"
     git add -A

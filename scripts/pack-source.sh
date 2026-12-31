@@ -24,7 +24,7 @@ git archive --format=tar --prefix="$name/" HEAD | gzip -n >"$out/$name.tar.gz"
 
 # One SBOM for the whole workspace: that of the program, which depends on every crate.
 cargo cyclonedx --format json --all-features --override-filename sbom.cdx
-sbom="crates/mcpref-server/sbom.cdx.json"
+sbom="crates/mcpref/sbom.cdx.json"
 if [ ! -f "$sbom" ]; then
     echo "pack-source: $sbom was not written" >&2
     exit 4

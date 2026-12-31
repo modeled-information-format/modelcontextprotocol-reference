@@ -9,13 +9,17 @@ import { join } from 'node:path';
 
 const cargo = (...args) => execFileSync('cargo', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 28 });
 const metadata = JSON.parse(cargo('metadata', '--format-version', '1', '--no-deps'));
-const program = metadata.packages.find((p) => p.targets.some((t) => t.kind.includes('bin')));
+// The program is the crate that `cargo run` starts. The server is the crate of the template that it calls, and
+// that holds the tests of the features.
+const program = metadata.packages.find((p) => metadata.workspace_default_members.includes(p.id) && p.targets.some((t) => t.kind.includes('bin')));
 const binary = program.targets.find((t) => t.kind.includes('bin')).name;
 const own = new Set(metadata.packages.map((p) => p.name));
-const always = program.dependencies.filter((d) => own.has(d.name) && !d.optional && d.kind === null).map((d) => d.name);
+const needed = (crate) => crate.dependencies.filter((d) => own.has(d.name) && !d.optional && d.kind === null).map((d) => d.name);
+const server = metadata.packages.find((p) => p.name.endsWith('-server') && needed(program).includes(p.name));
+const always = [...needed(program), ...needed(server)];
 // The crates for the developer's own tools and events may use other crates here, such as the one that asks the user.
 const custom = metadata.packages.filter((p) => /-custom(-events)?$/.test(p.name) && program.dependencies.some((d) => d.name === p.name));
-const used = (crate) => crate.dependencies.filter((d) => own.has(d.name) && !d.optional && d.kind === null).map((d) => d.name);
+const used = needed;
 const features = Object.keys(program.features).filter((f) => f !== 'default');
 const transports = features.filter((f) => ['stdio', 'http'].includes(f));
 
@@ -28,11 +32,19 @@ const methods = Object.entries({
   events: ['events/list', 'events/poll', 'events/stream', 'events/subscribe', 'events/unsubscribe'],
 }).flatMap(([feature, all]) => all.map((method, at) => ({ feature, method, isFirst: at === 0 })));
 
-function needs(names, found = new Set()) {
+// Every feature that these turn on, and each crate that they need as `dep:NAME`. A feature of the program
+// passes itself on to the server as `SERVER/NAME`.
+function needs(names, found = new Set(), crate = program) {
   for (const name of names) {
-    if (found.has(name)) continue;
-    found.add(name);
-    needs(program.features[name] ?? [], found);
+    const [, feature] = name.split('/');
+    if (feature) {
+      needs([feature], found, server);
+      continue;
+    }
+    const key = crate === server && !name.startsWith('dep:') ? `${server.name}/${name}` : name;
+    if (found.has(key)) continue;
+    found.add(key);
+    needs(crate.features[name] ?? [], found, crate);
   }
   return found;
 }
@@ -60,12 +72,14 @@ function talk(name) {
 
 for (const chosen of [[], ...features.map((f) => [f]), features]) {
   const set = chosen.length === 0 ? 'no features' : chosen.length === 1 ? chosen[0] : 'all features';
-  const args = ['-p', program.name, '--no-default-features', '--features', chosen.join(',')];
+  // The feature goes to the program, which passes it on. Naming the server too runs its tests with the same features.
+  const args = ['-p', program.name, '--no-default-features', '--features', chosen.map((name) => `${program.name}/${name}`).join(',')];
+  const both = [...args, '-p', server.name];
   const on = needs(chosen);
 
-  const lint = spawnSync('cargo', ['clippy', '-q', ...args, '--all-targets', '--', '-D', 'warnings'], { encoding: 'utf8' });
+  const lint = spawnSync('cargo', ['clippy', '-q', ...both, '--all-targets', '--', '-D', 'warnings'], { encoding: 'utf8' });
   check(lint.status === 0, set, `clippy\n${lint.stderr}`);
-  const test = spawnSync('cargo', ['test', '-q', ...args], { encoding: 'utf8' });
+  const test = spawnSync('cargo', ['test', '-q', ...both], { encoding: 'utf8' });
   check(test.status === 0, set, `tests\n${test.stdout}${test.stderr}`);
 
   const expected = new Set([program.name, ...always, ...[...on].filter((n) => n.startsWith('dep:')).map((n) => n.slice(4))]);

@@ -9,7 +9,7 @@ mod http_state {
     use serde_json::{Value, json};
 
     fn program() -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_mcpref"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_mcpref-server"));
         command.args(["http", "--listen", "127.0.0.1:0"]);
         command.stderr(Stdio::piped());
         // only: server-card

@@ -82,6 +82,22 @@ const listed = new Map([...readFileSync('docs/reference/features.md', 'utf8').ma
 for (const one of offered) if (listed.get(one) !== needs(one)) problems.push(`features.md: '${one}' is missing, or it needs '${needs(one)}'`);
 for (const one of listed.keys()) if (!offered.includes(one)) problems.push(`features.md has '${one}', which is not offered`);
 
+// The program's crate has each feature of the server with the same needs, passes it on, and is built with the
+// features that a new project gets when its developer chooses nothing else.
+const features = (toml) => new Map([.../^\[features\]\n((?:[^\n]+\n)+)/m.exec(toml)[1].matchAll(/^([\w-]+) = \[(.*)\]$/gm)]
+  .map((m) => [m[1], [...m[2].matchAll(/"([^"]+)"/g)].map((n) => n[1]).filter((name) => !name.startsWith('dep:')).sort().join()]));
+const served = features(cargo);
+const built = features(readFileSync('crates/mcpref/Cargo.toml', 'utf8'));
+for (const [one, needed] of served) {
+  if (one === 'default') continue;
+  // Only the server turns on a feature of another crate of the template, as `CRATE/FEATURE`.
+  const passed = [...needed.split(',').filter((name) => name && !name.includes('/')), `mcpref-server/${one}`].sort().join();
+  if (built.get(one) !== passed) problems.push(`crates/mcpref/Cargo.toml: the feature '${one}' is missing, or it does not need '${passed}'`);
+}
+for (const one of built.keys()) if (!served.has(one)) problems.push(`crates/mcpref/Cargo.toml has the feature '${one}', which the server lacks`);
+const chosen = [.../^default = \[(.*)\]/m.exec(readFileSync('cargo-generate.toml', 'utf8'))[1].matchAll(/"([\w-]+)"/g)].map((m) => m[1]).sort().join();
+if (built.get('default') !== chosen) problems.push(`crates/mcpref/Cargo.toml is built with '${built.get('default')}', and a new project with '${chosen}'`);
+
 // The header of each page is a MIF document's: an id that no other page has, and the pages that its text links to.
 const ids = new Map();
 const pages = readdirSync('docs', { recursive: true }).filter((page) => page.endsWith('.md') && !page.startsWith('adr'));

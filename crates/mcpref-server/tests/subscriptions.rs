@@ -19,7 +19,7 @@ mod subscriptions {
     /// The input ends while both subscriptions are open.
     #[test]
     fn a_subscription_does_not_count_towards_the_limit_on_calls_and_ends_with_the_input() {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_mcpref"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_mcpref-server"))
             .args(["stdio", "--max-calls", "1"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

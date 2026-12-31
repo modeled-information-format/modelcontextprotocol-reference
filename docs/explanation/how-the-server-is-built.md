@@ -2,7 +2,7 @@
 id: e0eff7de-7a30-46cb-b122-aacdf2096fa7
 type: semantic
 created: '2026-12-30T03:13:16Z'
-modified: '2026-12-30T03:33:55Z'
+modified: '2026-12-31T19:00:00Z'
 namespace: explanation/mcp-server
 diataxis_type: explanation
 title: "Why the server is built from small crates"
@@ -76,8 +76,8 @@ The other way is one program with everything in it, and a setting for each part.
 and a change needs no new build. This project prefers the smaller program, because a server like this often stands
 between a model and systems that matter. If two teams need different features, they build two programs.
 
-Only `mcpref-server` knows the whole list, in `features.rs`. The other crates hold no conditions about features, so you can
-read each as it is.
+Only `mcpref-server` knows the whole list, in `features.rs`. The program's crate, `crates/mcpref`, says in its `Cargo.toml` which of
+them the program is built with. The other crates hold no conditions about features, so you can read each as it is.
 
 <!-- only: skills -->
 Some features need others, and Cargo then adds them. Skills, for example, reach the client as resources, so the feature `skills`

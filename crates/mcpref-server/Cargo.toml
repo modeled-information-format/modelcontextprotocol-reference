@@ -10,12 +10,13 @@ readme = "../../README.md"
 keywords = ["mcp", "server", "protocol"]
 categories = ["network-programming"]
 publish = false
-# Another crate may have a program too. `cargo run` starts this one.
-default-run = "mcpref"
 
+# The program of the template itself, with sample values, which the tests of this crate start. The program of
+# a project is built by a crate of its own, which calls `App`.
 [[bin]]
-name = "mcpref"
+name = "mcpref-server"
 path = "src/main.rs"
+doc = false
 
 # Leaves out a test when a feature that it needs is off.
 [[test]]
@@ -49,10 +50,6 @@ required-features = ["content-oci", "prompts", "resources", "skills", "stdio"]
 [[test]]
 name = "mounts"
 required-features = ["content-oci", "resources", "stdio"]
-
-[[test]]
-name = "own_content"
-required-features = ["content", "skills", "stdio"]
 
 [[test]]
 name = "prompts"
@@ -102,7 +99,8 @@ required-features = ["tasks", "stdio"]
 name = "telemetry"
 required-features = ["telemetry", "example", "http", "resources"]
 
-# One feature for each optional crate. `crates/mcpref-server/src/features.rs` says what each one adds.
+# One feature for each optional crate. `crates/mcpref-server/src/features.rs` says what each one adds. The
+# program's crate has a feature of the same name for each, and passes it on.
 [features]
 default = ["stdio", "tools", "resources", "prompts", "example"]
 stdio = ["dep:mcpref-stdio"]
@@ -113,7 +111,7 @@ telemetry = ["https", "dep:mcpref-telemetry"]
 # Turned on by each feature that makes requests to other systems. It serves nothing by itself.
 # end: https
 https = ["dep:mcpref-https"]
-tools = ["dep:mcpref-custom", "dep:mcpref-tools"]
+tools = ["dep:mcpref-tools"]
 resources = ["content", "dep:mcpref-resources"]
 prompts = ["content", "dep:mcpref-prompts"]
 skills = ["resources", "dep:mcpref-skills"]
@@ -129,7 +127,7 @@ content = ["dep:mcpref-content"]
 content-oci = ["content", "dep:mcpref-content-oci"]
 content-oci-fetch = ["content-oci", "mcpref-content-oci/fetch"]
 server-card = ["http", "dep:mcpref-server-card"]
-events = ["dep:mcpref-custom-events", "dep:mcpref-events"]
+events = ["dep:mcpref-events"]
 events-webhook = ["auth", "events", "dep:mcpref-events-webhook"]
 example = ["tools", "dep:mcpref-example"]
 
@@ -144,8 +142,6 @@ mcpref-completion = { workspace = true, optional = true }
 mcpref-content = { workspace = true, optional = true }
 mcpref-content-oci = { workspace = true, optional = true }
 mcpref-core.workspace = true
-mcpref-custom = { workspace = true, optional = true }
-mcpref-custom-events = { workspace = true, optional = true }
 mcpref-events = { workspace = true, optional = true }
 mcpref-events-webhook = { workspace = true, optional = true }
 mcpref-example = { workspace = true, optional = true }

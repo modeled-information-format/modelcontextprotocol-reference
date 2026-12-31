@@ -9,7 +9,7 @@ mod stdio {
     use serde_json::{Value, json};
 
     fn run(arguments: &[&str], input: &[Value]) -> Output {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_mcpref"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_mcpref-server"))
             .args(arguments)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -127,7 +127,7 @@ mod stdio {
 
     /// Starts the program, and never reads its standard error.
     fn unheard(arguments: &[&str]) -> Child {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_mcpref"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_mcpref-server"));
         command.args(arguments).stdin(Stdio::piped());
         command.stdout(Stdio::piped()).stderr(Stdio::piped());
         command.spawn().unwrap()
@@ -175,7 +175,7 @@ mod stdio {
 
     #[test]
     fn a_connected_client_can_wait_before_it_speaks() {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_mcpref"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_mcpref-server"))
             .args(["stdio", "--log-level", "off"])
             .stdin(Stdio::piped())
             .spawn()
@@ -222,7 +222,7 @@ mod stdio {
 
     #[cfg(unix)]
     fn stops_on(signal: &str) {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_mcpref"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_mcpref-server"))
             .arg("stdio")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

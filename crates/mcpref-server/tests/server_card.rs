@@ -18,7 +18,7 @@ mod server_card {
     // end: input
 
     fn program(more: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_mcpref"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_mcpref-server"));
         command
             .args(["http", "--listen", "127.0.0.1:0"])
             .args(more)
@@ -74,7 +74,7 @@ mod server_card {
     #[cfg(feature = "stdio")]
     #[test]
     fn standard_input_needs_no_address() {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_mcpref"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_mcpref-server"));
         let output = command.arg("stdio").stdin(Stdio::null()).output().unwrap();
         assert_eq!(output.status.code(), Some(0));
     }

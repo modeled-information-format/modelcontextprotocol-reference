@@ -2,7 +2,7 @@
 id: c09f56a5-f125-459a-929a-e02db9b4f37e
 type: semantic
 created: '2026-12-31T05:55:54Z'
-modified: '2026-12-31T18:00:00Z'
+modified: '2026-12-31T19:00:00Z'
 namespace: specs/mcp-server
 title: "Design: template crates that a project never edits"
 description: "How generation, the program's crate, the record, the check, and the update are built, with what was checked in the source and what was not."
@@ -105,6 +105,21 @@ fn main() -> ExitCode {
 ```
 
 The spike built such a crate with ten lines and no template crate edited (row 8).
+
+### As built in tasks 3.2 and 3.3
+
+The crate differs from the sketch above in these points.
+
+| The sketch says | Built | Why |
+|---|---|---|
+| `src/main.rs` holds the values and the registration | `src/lib.rs` holds them, with a function `app`, and `src/main.rs` calls `app().main()` | A test of the crate can then ask for the same `App` that the program runs. The safety test of task 3.5 needs that |
+| One `let app = app.tools(…)` line for each crate of the project | A list, `OWN`, with one entry for each. `app` applies them in turn | In a project without tools and events, the lines are gone, and Clippy then refuses what is left of the sketch. An empty list passes |
+| The server's own program is not named | Its name is `mcpref-server` | Two programs with one name in a workspace give the same output file, and Cargo warns that this will become an error |
+| Nothing about `cargo run` | The workspace `Cargo.toml` names the program's crate as `default-members` | `cargo run` and `cargo build` then mean the program, and not the server's sample program. `scripts/new.mjs` and `scripts/features.mjs` find the program's crate by this line |
+| A project's `justfile` names the server crate among its crates | It does not | With `-p mcpref-server`, `--all-features` would turn on every feature of the server, and its tests need crates that the project may not have chosen. The server is still built for the program, with the chosen features alone. Its tests run in the template |
+
+`scripts/check-requirements.mjs` compares the features of the program's crate with those of the server, so that
+neither list can go its own way.
 
 ## The library of the server crate
 
@@ -259,7 +274,8 @@ stay the project's crates. For a feature it writes into `crates/NAME-server` and
 - To make that possible, `App` takes extra features, as it takes the tools. This widens the library, and is
   settled when it is built.
 - Today the script finds the server by its file `src/about.rs`, which goes. It then reads the name of the
-  program's crate from the record.
+  program's crate from `default-members` in the workspace `Cargo.toml`. The first plan was the record, which
+  comes only in phase 4, and which the template itself does not have.
 
 ## The template's own check
 

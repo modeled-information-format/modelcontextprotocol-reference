@@ -11,7 +11,7 @@ mod samples {
     const SECRET: &str = "a-very-private-text";
 
     fn run(arguments: &[&str], input: &[Value]) -> Output {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_mcpref"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_mcpref-server"))
             .args(arguments)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -218,7 +218,7 @@ mod samples {
             path.to_str().unwrap(),
             link.to_str().unwrap(),
         ] {
-            let status = Command::new(env!("CARGO_BIN_EXE_mcpref"))
+            let status = Command::new(env!("CARGO_BIN_EXE_mcpref-server"))
                 .args(["stdio", "--log-file", log])
                 .stdin(Stdio::null())
                 .stdout(std::fs::File::create(&path).unwrap())
@@ -236,7 +236,7 @@ mod samples {
         for (level, code, what) in [("info", 2, "#output-shared"), ("off", 0, "")] {
             let path = file("both.txt");
             let both = std::fs::File::create(&path).unwrap();
-            let status = Command::new(env!("CARGO_BIN_EXE_mcpref"))
+            let status = Command::new(env!("CARGO_BIN_EXE_mcpref-server"))
                 .args(["stdio", "--log-level", level])
                 .stdin(Stdio::null())
                 .stdout(both.try_clone().unwrap())

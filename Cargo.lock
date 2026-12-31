@@ -1072,6 +1072,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47e1ffaa40ddd1f3ed91f717a33c8c0ee23fff369e3aa8772b9605cc1d22f4c3"
 
 [[package]]
+name = "mcpref"
+version = "0.1.0"
+dependencies = [
+ "mcpref-custom",
+ "mcpref-custom-events",
+ "mcpref-server",
+]
+
+[[package]]
 name = "mcpref-apps"
 version = "0.1.0"
 dependencies = [
@@ -1339,8 +1348,6 @@ dependencies = [
  "mcpref-content",
  "mcpref-content-oci",
  "mcpref-core",
- "mcpref-custom",
- "mcpref-custom-events",
  "mcpref-events",
  "mcpref-events-webhook",
  "mcpref-example",

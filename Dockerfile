@@ -21,7 +21,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     if [ -n "$FEATURES" ]; then set -- --no-default-features --features "$FEATURES"; else set --; fi; \
 # only: https
     # HTTPS needs a library in C, so building it takes a C compiler, and the headers of the C library.
-    if cargo tree --locked --target "$target" --prefix none -p mcpref-server "$@" | grep -q '^aws-lc-sys '; then \
+    if cargo tree --locked --target "$target" --prefix none -p mcpref "$@" | grep -q '^aws-lc-sys '; then \
         cpu="${target%%-*}"; \
         apk add --no-cache clang; \
         apk add --root /headers --arch "$cpu" --initdb --no-cache --no-scripts \
@@ -29,7 +29,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
         export CC="clang --target=$cpu-alpine-linux-musl --sysroot=/headers"; \
     fi; \
 # end: https
-    cargo build --release --locked --target "$target" -p mcpref-server "$@"; \
+    cargo build --release --locked --target "$target" -p mcpref "$@"; \
     cp "target/$target/release/mcpref" /server
 
 FROM scratch

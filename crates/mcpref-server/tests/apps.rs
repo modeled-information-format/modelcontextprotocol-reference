@@ -7,7 +7,7 @@ mod apps {
 
     #[test]
     fn the_program_offers_pages() {
-        let mut program = Command::new(env!("CARGO_BIN_EXE_mcpref"))
+        let mut program = Command::new(env!("CARGO_BIN_EXE_mcpref-server"))
             .arg("stdio")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

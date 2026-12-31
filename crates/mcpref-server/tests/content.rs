@@ -10,7 +10,7 @@ mod content {
     use serde_json::{Value, json};
 
     fn run(folder: &Path, more: &[&str], input: &[Value]) -> Output {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_mcpref"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_mcpref-server"))
             .args(["stdio", "--content"])
             .arg(folder)
             .args(more)

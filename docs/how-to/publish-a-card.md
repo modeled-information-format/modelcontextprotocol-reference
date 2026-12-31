@@ -2,7 +2,7 @@
 id: 879cb557-f388-4d5a-b32e-126011e786f3
 type: procedural
 created: '2026-12-29T22:38:56Z'
-modified: '2026-12-30T04:12:14Z'
+modified: '2026-12-31T19:00:00Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to tell clients about the server before they connect"
@@ -53,7 +53,7 @@ connect, and which version of the protocol it speaks. An AI Catalog says where t
 
 ## Publish the card
 
-1. In `crates/mcpref-server/src/main.rs`, change the name and the description. Put nothing private there, because
+1. In `crates/mcpref/src/lib.rs`, change the name and the description. Put nothing private there, because
    everyone can read the card.
 2. In the main `Cargo.toml`, change the version. The card has the same values that the server gives to every client that
    connects, so you write nothing else for it.
