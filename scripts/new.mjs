@@ -373,9 +373,10 @@ function main([kind, name, ...rest]) {
   read('Cargo.toml');
   const server = readdirSync('crates').find((folder) => folder.endsWith('-server') && existsSync(`crates/${folder}/src/about.rs`));
   if (!server) throw new Stop(4, 'cannot find the crate of the program', 'run this in the root folder of the project');
-  // The server keeps the template's name for its crate, and says what the project is called.
-  const own = /NAME: &str = "([^"]+)"/.exec(read(`crates/${server}/src/about.rs`))?.[1];
-  if (!own) throw new Stop(4, `cannot find NAME in crates/${server}/src/about.rs`, 'put it back as the template has it');
+  // The server keeps the template's name for its crate. Its program has the name that the project got when it
+  // was generated, and so do the project's own crates. The name in `about.rs` is the developer's to change.
+  const own = /^\[\[bin\]\]\nname = "([^"]+)"/m.exec(read(`crates/${server}/Cargo.toml`))?.[1];
+  if (!own) throw new Stop(4, `cannot find the name of the program in crates/${server}/Cargo.toml`, 'put [[bin]] back as the template has it');
   const done = make(own, snake, server.slice(0, -'-server'.length).replaceAll('-', '_'));
   // The formatter also wants the modules in order, so a list gets its new line in the right place.
   for (const [path, content] of changes) {

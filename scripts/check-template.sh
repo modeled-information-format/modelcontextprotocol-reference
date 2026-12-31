@@ -95,7 +95,12 @@ generate my-small "A server" org.example.tools-team stdio,http,tools,tasks || fa
 check my-small 'my[-_]small[-_](https|auth|example|content(-oci(-fetch)?)?|resources|prompts|skills|completion|input|apps|subscriptions|events|server-card|telemetry)' 'feature = "(https|auth|example|content(-oci(-fetch)?)?|resources|prompts|skills|completion|input|apps|subscriptions|events(-webhook)?|server-card|telemetry)"' 'publish-a-card|publish-events|send-events|check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
 (
     cd "$work/my-small"
+    # The developer may change the name that clients see. What is added later still gets the project's name.
+    sed -i.bak 's/^pub const NAME: &str = "my-small";$/pub const NAME: \&str = "small-tools";/' crates/mcpref-server/src/about.rs
+    rm crates/mcpref-server/src/about.rs.bak
+    grep -q '^pub const NAME: &str = "small-tools";$' crates/mcpref-server/src/about.rs || fail "the name of my-small is not where it was"
     just new tool say_hello
+    [ -f crates/my-small-custom/src/say_hello.rs ] || fail "the new tool is not in the project's own crate"
     # The code in the tutorial has to pass the checks too.
     just new tool plan_walk
     # shellcheck disable=SC2016 # The marks around the code are not commands.
