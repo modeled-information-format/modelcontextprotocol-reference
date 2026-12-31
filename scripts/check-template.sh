@@ -132,6 +132,8 @@ check my-small 'my[-_]small[-_](https|auth|example|content(-oci(-fetch)?)?|resou
 generate web-only "A server" com.example http,skills,prompts || fail "$(cat "$work/log")"
 check web-only 'web[-_]only[-_]stdio' '(web-only|--) stdio' 'FEATURES=[a-z,]*(stdio|tools)'
 (cd "$work/web-only" && just container)
+# The image of the content is the project's, though its name ends as that of a crate of the template does.
+grep -q -- '--tag web-only-content ' "$work/web-only/content.Dockerfile" || fail "web-only names the image of its content: $(grep -e --tag "$work/web-only/content.Dockerfile")"
 
 # The first feature turns a transport on, so no other is needed.
 generate by-auth "A server" org.example.tools-team auth,apps,server-card,events || fail "$(cat "$work/log")"
