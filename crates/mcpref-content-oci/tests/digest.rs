@@ -68,4 +68,14 @@ mod digest {
         let message = text.parse::<Digest>().unwrap_err().to_string();
         assert!(message.len() < 300, "{}", message.len());
     }
+
+    #[test]
+    fn an_error_about_a_digest_shows_no_control_character() {
+        let error = "sha256:\u{1b}[31mzz"
+            .parse::<Digest>()
+            .unwrap_err()
+            .to_string();
+        assert!(!error.contains('\u{1b}'), "{error}");
+        assert!(error.contains("\\u{1b}[31mzz"), "{error}");
+    }
 }

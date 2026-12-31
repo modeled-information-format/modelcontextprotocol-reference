@@ -55,7 +55,12 @@ impl FromStr for Digest {
 
     fn from_str(text: &str) -> Result<Self, OciError> {
         let bad = || OciError::BadDigest {
-            text: text.chars().take(SHOWN).collect(),
+            // With control characters escaped, because the text may come from an artifact.
+            text: text
+                .chars()
+                .take(SHOWN)
+                .flat_map(char::escape_debug)
+                .collect(),
         };
         let digits = text.strip_prefix(START).ok_or_else(bad)?.as_bytes();
         let mut bytes = [0; 32];
