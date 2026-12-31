@@ -1078,6 +1078,7 @@ dependencies = [
  "mcpref-custom",
  "mcpref-custom-events",
  "mcpref-server",
+ "serde_json",
 ]
 
 [[package]]

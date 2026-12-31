@@ -2,7 +2,7 @@
 id: ca00aabe-9a07-4822-b6ec-092daf881e69
 type: procedural
 created: '2026-12-31T05:55:54Z'
-modified: '2026-12-31T19:00:00Z'
+modified: '2026-12-31T20:00:00Z'
 namespace: specs/mcp-server
 title: "Tasks: template crates that a project never edits"
 description: "Six phases, each with a gate, from the decision record to the pages."
@@ -77,7 +77,7 @@ and task 3.3 removed the exception.
 - [x] 3.3 `template/setup.mjs` writes the answers and the chosen features into the program's crate, and no
   longer edits `mcpref-server`. The marks `only:` and `end:` in `mcpref-server` stay as they are. The exception
   of task 2.3 goes. (1.2, 2.1, 2.5)
-- [ ] 3.4 The name reaches the help, `server/discover`, the metrics, and the tracer from `App`. A page lists
+- [x] 3.4 The name reaches the help, `server/discover`, the metrics, and the tracer from `App`. A page lists
   where the name `mcpref` stays. (2.8)
 - [ ] 3.5 The safety test for the project's own tools moves to the program's crate. (2.6)
   - Fails first: generate a project, add a tool that writes and has no audit target, and see `just check` fail.

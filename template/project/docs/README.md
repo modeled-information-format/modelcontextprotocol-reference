@@ -71,3 +71,4 @@ description: Where to find each page about this server.
 <!-- only: server-card -->
 - [Server card](reference/server-card.md): what a client can read before it connects, with the card of this server
 <!-- end: server-card -->
+- [Names of the template](reference/template-names.md): where the name of the template stays, and what takes the name of this project

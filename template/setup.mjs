@@ -277,7 +277,8 @@ function setUp() {
   const fixed = fixedNames();
   const names = (text) => text.replace(TOKEN, (all, tail, at) => {
     // An image is the project's, also when the rest of its name is that of a crate, as in `--tag mcpref-content`.
-    if (isFixed(all, fixed) && !text.slice(0, at).endsWith('--tag ')) return all;
+    // So is a metric that counts, as `mcpref_tasks_total`: the program gives its own name to each metric.
+    if (isFixed(all, fixed) && !text.slice(0, at).endsWith('--tag ') && !all.endsWith('_total')) return all;
     // In Rust, a crate is named with `_`, as in `mcpref_custom::register` and `mcpref::app`.
     const under = tail ? tail.startsWith('_') : /^(?:_|::)/.test(text.slice(at + all.length));
     return (under ? snake : answers.name) + tail;
@@ -290,7 +291,9 @@ function setUp() {
     const crate = /^crates[\\/]([^\\/]+)[\\/]/.exec(file)?.[1];
     return crate !== undefined && !OWN.includes(crate);
   };
-  for (const file of files()) if (!isTemplates(file)) edit(file, (text) => rename(dropMarked(text, on)));
+  // One page lists where the template's name stays in a project, so it keeps that name.
+  const isKept = (file) => file === join('docs', 'reference', 'template-names.md');
+  for (const file of files()) if (!isTemplates(file)) edit(file, (text) => (isKept(file) ? dropMarked(text, on) : rename(dropMarked(text, on))));
   const own = OWN.filter((folder) => existsSync(`crates/${folder}`)).map((folder) => folder.replace(PREFIX, answers.name));
   for (const crate of own) renameSync(`crates/${crate.replace(answers.name, PREFIX)}`, `crates/${crate}`);
   // The checks name the project's crates, and the crates of the template that a chosen feature needs, so that no

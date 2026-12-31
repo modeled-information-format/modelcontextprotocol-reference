@@ -92,7 +92,11 @@ template_crates="$(cd "$work/template/crates" && printf '%s\n' mcpref-* | grep -
 
 # Searches a project where the template's name may not stay: everywhere but in the template's crates.
 search() {
-    git grep "$@" -- ':!crates/mcpref-*' || true
+    local options=() paths=(':!crates/mcpref-*')
+    for one in "$@"; do
+        case "$one" in ':!'*) paths+=("$one") ;; *) options+=("$one") ;; esac
+    done
+    git grep "${options[@]}" -- "${paths[@]}" || true
 }
 # The lines of the workspace and of the lock file that name a crate of the template. Every such crate stays in
 # a project, so these lines do not refer to a thing that was removed. No other line is left out.
@@ -113,7 +117,8 @@ check() {
         diff -r "$work/template/crates/$crate" "crates/$crate" >"$work/log" || fail "$name changed the crate $crate: $(cat "$work/log")"
     done
     # A name may go on after a fixed one, as the metric `mcpref_requests_total` does after `mcpref_requests`.
-    left="$(search -hoIiE 'mcpref([-_][a-z0-9]+)*' | tr - _ | sort -u | awk -v list="$work/fixed" '
+    # One page lists where the name stays, and is not searched.
+    left="$(search -hoIiE 'mcpref([-_][a-z0-9]+)*' ':!docs/reference/template-names.md' | tr - _ | sort -u | awk -v list="$work/fixed" '
         BEGIN { while ((getline line < list) > 0) fixed[line] = 1 }
         { for (name = $0; name != "" && !(name in fixed); sub(/_?[^_]*$/, "", name)) continue; if (name == "") print }' | xargs)"
     [ -z "$left" ] || fail "$name still has the name of the template: $left"

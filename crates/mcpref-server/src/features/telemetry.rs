@@ -49,7 +49,8 @@ impl Feature for Telemetry {
     ) -> Result<ServerBuilder, StartError> {
         let chosen = TelemetryOptions::from_arg_matches(options).map_err(StartError::parts)?;
         let metrics = chosen.metrics;
-        let metrics = metrics.map(|address| Metrics::listen(address, chosen.allow_open_metrics));
+        let open = chosen.allow_open_metrics;
+        let metrics = metrics.map(|address| Metrics::listen(address, open, app.name()));
         let metrics = metrics.transpose().map_err(problem)?;
         let traces = chosen.trace_export.map(|collector| {
             let https = super::https::client(options)?;
