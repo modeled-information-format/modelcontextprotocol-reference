@@ -66,6 +66,23 @@ for transport in stdio http; do
 done
 echo "ok: each feature gives a project with stdio alone and with http alone"
 
+# The names that the template's crates hold, with `_` for each `-`. A project keeps these, and no other name
+# of the template. The server crate and the two crates for the developer's own code hold the project's name.
+template_crates="$(cd "$work/template/crates" && printf '%s\n' mcpref-* | grep -vxE 'mcpref-(custom|custom-events|conformance)')"
+{
+    echo "$template_crates"
+    for crate in $template_crates; do
+        [ "$crate" = mcpref-server ] || grep -rhoE 'mcpref([-_][a-z0-9]+)+' "$work/template/crates/$crate" || true
+    done
+} | tr - _ | grep -vE '^mcpref_custom' | sort -u >"$work/fixed"
+
+# Searches a project where the template's name may not stay: everywhere but in the template's crates. The
+# server crate still takes the developer's choices, so it is searched too. Task 3.3 of the plan ends that.
+search() {
+    git grep "$@" -- ':!crates/mcpref-*' ':!Cargo.toml' ':!Cargo.lock' ':!scripts/features.mjs' ':!scripts/new.mjs' || true
+    git grep "$@" -- crates/mcpref-server || true
+}
+
 # Runs a project's own checks, and looks for names that should be gone.
 check() {
     local name="$1"
@@ -75,12 +92,22 @@ check() {
     export CARGO_TARGET_DIR="$builds/$name"
     [ -d .git ] || git init -q
     git add -A
-    if git grep -nIi mcpref; then fail "$name still has the name of the template"; fi
+    # Each crate of the template is here under its own name, and each of its files is the template's.
+    for crate in $template_crates; do
+        [ -d "crates/$crate" ] || fail "$name lacks the crate $crate of the template"
+        [ "$crate" != mcpref-server ] || continue
+        diff -r "$work/template/crates/$crate" "crates/$crate" >"$work/log" || fail "$name changed the crate $crate: $(cat "$work/log")"
+    done
+    # A name may go on after a fixed one, as the metric `mcpref_requests_total` does after `mcpref_requests`.
+    left="$(search -hoIiE 'mcpref([-_][a-z0-9]+)*' | tr - _ | sort -u | awk -v list="$work/fixed" '
+        BEGIN { while ((getline line < list) > 0) fixed[line] = 1 }
+        { for (name = $0; name != "" && !(name in fixed); sub(/_?[^_]*$/, "", name)) continue; if (name == "") print }' | xargs)"
+    [ -z "$left" ] || fail "$name still has the name of the template: $left"
     if git grep -nI 'modelcontextprotocol-reference' -- ':!README.md'; then fail "$name still points to the template"; fi
     if git grep -nIE '^(id|relationships):' -- docs; then fail "$name repeats an id of the template's documents"; fi
-    if git grep -nIE "(only|end): (template|content|https|${known// /|})"; then fail "$name still has a mark"; fi
+    if search -nIE "(only|end): (template|content|https|${known// /|})" | grep .; then fail "$name still has a mark"; fi
     for gone in "$@"; do
-        if git grep -nIE "$gone" -- ':!scripts/features.mjs' ':!scripts/new.mjs'; then fail "$name still refers to $gone"; fi
+        if search -nIE "$gone" | grep .; then fail "$name still refers to $gone"; fi
     done
     # Cargo is not to change the lock file: the image is built with it as it is.
     cargo metadata --locked --format-version 1 >/dev/null
@@ -88,12 +115,12 @@ check() {
     cd - >/dev/null
 }
 
-generate my-smallest "A server" com.example stdio || fail "$(cat "$work/log")"
-check my-smallest 'my[-_]smallest[-_](https?|auth|tools|custom(-events)?|example|testkit|content(-oci(-fetch)?)?|resources|prompts|skills|completion|input|tasks|apps|subscriptions|events|server-card|telemetry)' \
-    'feature = "(https?|auth|tools|example|content(-oci(-fetch)?)?|resources|prompts|skills|completion|input|tasks|apps|subscriptions|events(-webhook)?|server-card|telemetry)"' 'mount-content|content\.Dockerfile|ask-the-user|run-long-work|show-a-page|publish-a-card|publish-events|send-events|report-changes|serve-over-http|check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
 
+generate my-smallest "A server" com.example stdio || fail "$(cat "$work/log")"
+check my-smallest '(mcpref|my[-_]smallest)[-_](https?|auth|tools|custom(-events)?|example|testkit|content(-oci(-fetch)?)?|resources|prompts|skills|completion|input|tasks|apps|subscriptions|events|server-card|telemetry)' \
+    'feature = "(https?|auth|tools|example|content(-oci(-fetch)?)?|resources|prompts|skills|completion|input|tasks|apps|subscriptions|events(-webhook)?|server-card|telemetry)"' 'mount-content|content\.Dockerfile|ask-the-user|run-long-work|show-a-page|publish-a-card|publish-events|send-events|report-changes|serve-over-http|check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
 generate my-small "A server" org.example.tools-team stdio,http,tools,tasks || fail "$(cat "$work/log")"
-check my-small 'my[-_]small[-_](https|auth|example|content(-oci(-fetch)?)?|resources|prompts|skills|completion|input|apps|subscriptions|events|server-card|telemetry)' 'feature = "(https|auth|example|content(-oci(-fetch)?)?|resources|prompts|skills|completion|input|apps|subscriptions|events(-webhook)?|server-card|telemetry)"' 'publish-a-card|publish-events|send-events|check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
+check my-small '(mcpref|my[-_]small)[-_](https|auth|example|content(-oci(-fetch)?)?|resources|prompts|skills|completion|input|apps|subscriptions|events|server-card|telemetry)' 'feature = "(https|auth|example|content(-oci(-fetch)?)?|resources|prompts|skills|completion|input|apps|subscriptions|events(-webhook)?|server-card|telemetry)"' 'publish-a-card|publish-events|send-events|check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
 (
     cd "$work/my-small"
     # A feature of the template is not made a second time: neither one that is on, nor one that was left out.
@@ -131,7 +158,7 @@ check my-small 'my[-_]small[-_](https|auth|example|content(-oci(-fetch)?)?|resou
 
 # No page or script may count on the transport that was not chosen.
 generate web-only "A server" com.example http,skills,prompts || fail "$(cat "$work/log")"
-check web-only 'web[-_]only[-_]stdio' '(web-only|--) stdio' 'FEATURES=[a-z,]*(stdio|tools)'
+check web-only '(mcpref|web[-_]only)[-_]stdio' '(web-only|--) stdio' 'FEATURES=[a-z,]*(stdio|tools)'
 (cd "$work/web-only" && just container)
 # The image of the content is the project's, though its name ends as that of a crate of the template does.
 grep -q -- '--tag web-only-content ' "$work/web-only/content.Dockerfile" || fail "web-only names the image of its content: $(grep -e --tag "$work/web-only/content.Dockerfile")"
