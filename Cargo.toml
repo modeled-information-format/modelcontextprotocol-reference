@@ -27,10 +27,13 @@ members = [
     "crates/mcpref-custom-events",
     "crates/mcpref-testkit",
     "crates/mcpref-server",
+    "crates/mcpref",
     # only: template
     "crates/mcpref-conformance",
     # end: template
 ]
+# The program. `cargo run` starts it, and not the sample program that `mcpref-server` has for its tests.
+default-members = ["crates/mcpref"]
 
 [workspace.package]
 version = "0.1.0"
@@ -172,6 +175,11 @@ version = "0.1.0"
 [workspace.dependencies.mcpref-custom-events]
 path = "crates/mcpref-custom-events"
 version = "0.1.0"
+
+[workspace.dependencies.mcpref-server]
+path = "crates/mcpref-server"
+version = "0.1.0"
+default-features = false
 
 [workspace.dependencies.mcpref-testkit]
 path = "crates/mcpref-testkit"

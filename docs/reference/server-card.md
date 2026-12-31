@@ -2,7 +2,7 @@
 id: 97325ed4-2753-4d0b-a975-af87a3ccef81
 type: semantic
 created: '2026-12-30T04:09:07Z'
-modified: '2026-12-30T04:12:14Z'
+modified: '2026-12-31T19:00:00Z'
 namespace: reference/mcp-server
 diataxis_type: reference
 title: "Server card"
@@ -71,9 +71,9 @@ Every field is always present:
 | Field | Type | Rules | Value comes from |
 |---|---|---|---|
 | `$schema` | Text | Fixed | The published schema of version 1 |
-| `name` | Text | 3 to 200 characters, with one `/` | `NAMESPACE` and `NAME` in `crates/mcpref-server/src/main.rs` |
+| `name` | Text | 3 to 200 characters, with one `/` | `NAMESPACE` and `NAME` in `crates/mcpref/src/lib.rs` |
 | `version` | Text | 1 to 255 characters | `version` in the main `Cargo.toml` |
-| `description` | Text | 1 to 100 characters | `DESCRIPTION` in `crates/mcpref-server/src/main.rs` |
+| `description` | Text | 1 to 100 characters | `DESCRIPTION` in `crates/mcpref/src/lib.rs` |
 | `remotes` | List | One entry | The next three rows |
 | `remotes[0].type` | Text | Fixed | The only HTTP transport of the server |
 | `remotes[0].url` | Text | `https`, or `http` on this computer | `--public-url` |

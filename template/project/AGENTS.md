@@ -10,7 +10,7 @@ A Model Context Protocol (MCP) server in Rust. Read `README.md`, then `docs/READ
 
 | Path | Holds |
 |---|---|
-| `crates/` | One crate for each feature. A crate whose name starts like `mcpref-core` is the template's. `mcpref-server` is the program |
+| `crates/` | One crate for each feature. A crate whose name starts like `mcpref-core` is the template's. `crates/mcpref` is the program: it holds the name, the features, and what this project adds |
 | `docs/` | How-to and reference pages |
 | `scripts/` | What the task runner and the workflows run |
 <!-- only: content -->
@@ -26,8 +26,7 @@ A Model Context Protocol (MCP) server in Rust. Read `README.md`, then `docs/READ
   with `just new feature NAME`.
 - **Leave the template's crates as they are.** A crate whose name starts like `mcpref-core` came from the template,
   also when this project does not use it. Do not edit, rename, or remove one. Put this project's code in the
-  crates that have the project's name. The one exception for now is `mcpref-server`: change a file there only
-  where a page or `just new` does.
+  crates that have the project's name.
 - **Log no private text.** No arguments, content, or credentials, at any level.
 - **No credentials** in the repository, configuration, fixtures, or output.
 

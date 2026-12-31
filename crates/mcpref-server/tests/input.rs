@@ -13,7 +13,7 @@ mod input {
     }
 
     fn start(path: &Path) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_mcpref"))
+        Command::new(env!("CARGO_BIN_EXE_mcpref-server"))
             .args(["stdio", "--state-key-file"])
             .arg(path)
             .stdin(Stdio::null())

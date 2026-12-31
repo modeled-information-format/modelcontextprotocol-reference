@@ -15,7 +15,7 @@ mod tasks {
             ("--max-task-seconds", "0", 2),
             ("--max-task-seconds", "604801", 2),
         ] {
-            let status = Command::new(env!("CARGO_BIN_EXE_mcpref"))
+            let status = Command::new(env!("CARGO_BIN_EXE_mcpref-server"))
                 .args(["stdio", option, value])
                 .stdin(Stdio::null())
                 .stderr(Stdio::null())

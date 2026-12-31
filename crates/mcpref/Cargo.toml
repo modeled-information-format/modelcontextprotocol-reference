@@ -1,0 +1,61 @@
+[package]
+name = "mcpref"
+description = "A Model Context Protocol server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["mcp", "server", "protocol"]
+categories = ["network-programming"]
+publish = false
+
+[[bin]]
+name = "mcpref"
+path = "src/main.rs"
+
+# Leaves out a test when a feature that it needs is off.
+[[test]]
+name = "own_content"
+required-features = ["content", "skills", "stdio"]
+
+# The features of this program. `default` holds the ones that it is built with. Each one turns on the feature
+# of the same name in `mcpref-server`, and `docs/reference/features.md` says what each one adds.
+[features]
+default = ["stdio", "tools", "resources", "prompts", "example"]
+stdio = ["mcpref-server/stdio"]
+http = ["mcpref-server/http"]
+auth = ["http", "https", "mcpref-server/auth"]
+telemetry = ["https", "mcpref-server/telemetry"]
+# only: https
+# Turned on by each feature that makes requests to other systems. It serves nothing by itself.
+# end: https
+https = ["mcpref-server/https"]
+tools = ["dep:mcpref-custom", "mcpref-server/tools"]
+resources = ["content", "mcpref-server/resources"]
+prompts = ["content", "mcpref-server/prompts"]
+skills = ["resources", "mcpref-server/skills"]
+completion = ["prompts", "mcpref-server/completion"]
+input = ["tools", "mcpref-server/input"]
+tasks = ["tools", "mcpref-server/tasks"]
+apps = ["tools", "resources", "mcpref-server/apps"]
+subscriptions = ["resources", "mcpref-server/subscriptions"]
+# only: content
+# Turned on by each feature that reads files. It serves nothing by itself.
+# end: content
+content = ["mcpref-server/content"]
+content-oci = ["content", "mcpref-server/content-oci"]
+content-oci-fetch = ["content-oci", "mcpref-server/content-oci-fetch"]
+server-card = ["http", "mcpref-server/server-card"]
+events = ["dep:mcpref-custom-events", "mcpref-server/events"]
+events-webhook = ["auth", "events", "mcpref-server/events-webhook"]
+example = ["tools", "mcpref-server/example"]
+
+[lints]
+workspace = true
+
+[dependencies]
+mcpref-custom = { workspace = true, optional = true }
+mcpref-custom-events = { workspace = true, optional = true }
+mcpref-server.workspace = true

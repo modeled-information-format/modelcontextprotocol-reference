@@ -31,7 +31,7 @@ const xml = readFileSync('evaluation/questions.xml', 'utf8');
 const pairs = [...xml.matchAll(/<question>([^]*?)<\/question>\s*<answer>([^]*?)<\/answer>/g)].map((m) => ({ question: plain(m[1]), answer: plain(m[2]) }));
 if (pairs.length !== xml.split('<qa_pair>').length - 1 || pairs.length === 0) stop(4, 'cannot read evaluation/questions.xml', 'give each qa_pair one question and one answer');
 
-if (spawnSync('cargo', ['build', '-q', '-p', 'mcpref-server', '--features', 'skills'], { stdio: 'inherit' }).status !== 0) stop(4, 'the server cannot be built', 'read the message above');
+if (spawnSync('cargo', ['build', '-q', '-p', 'mcpref', '--features', 'skills'], { stdio: 'inherit' }).status !== 0) stop(4, 'the server cannot be built', 'read the message above');
 const { target_directory: target } = JSON.parse(execFileSync('cargo', ['metadata', '--format-version', '1', '--no-deps'], { encoding: 'utf8', maxBuffer: 1 << 28 }));
 // The client starts in an empty folder, so that it finds no instructions and cannot see the answers.
 const folder = mkdtempSync(join(tmpdir(), 'evaluation-'));

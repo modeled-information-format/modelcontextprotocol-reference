@@ -5,7 +5,7 @@
 //        node scripts/new.mjs feature NAME
 // exit:  0 ok, 2 usage, 3 it exists already, 4 a file is not as expected
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 const KEYWORDS = new Set(('abstract as async await become box break const continue crate do dyn else enum extern false final fn for gen '
@@ -244,8 +244,8 @@ function feature(prefix, snake, kit) {
   if (['custom', 'custom-events'].includes(kebab) || existsSync(`crates/${kit}-${kebab}`) || features.includes(`\n${kebab} = `)) {
     throw new Stop(3, `'${kebab}' is taken by a crate or a feature of the server`, 'choose another name');
   }
-  const namespace = /NAMESPACE: &str = "([^"]+)"/.exec(read(`${server}/src/main.rs`))?.[1];
-  if (!namespace) throw new Stop(4, `cannot find NAMESPACE in ${server}/src/main.rs`, 'put it back as the template has it');
+  const namespace = /NAMESPACE: &str = "([^"]+)"/.exec(read(`crates/${prefix}/src/lib.rs`))?.[1];
+  if (!namespace) throw new Stop(4, `cannot find NAMESPACE in crates/${prefix}/src/lib.rs`, 'put it back as the template has it');
 
   create(`${root}/Cargo.toml`, `
 [package]
@@ -354,8 +354,8 @@ impl Feature for ${type} {
 `);
   insert('Cargo.toml', /^members = \[\n(?: {4}"[^"]+",\n)*/m, `    "${root}",\n`, 'the list of crates');
   // A project's checks name its own crates. The template's checks take the whole workspace.
-  // The name has to end there: `-p ${kit}-server-card` names another crate.
-  const checked = new RegExp(`-p ${kit}-server(?![-\\w])`, 'g');
+  // The name has to end there: `-p ${prefix}-custom` names another crate.
+  const checked = new RegExp(`-p ${prefix}(?![-\\w])`, 'g');
   if (checked.test(text('justfile'))) changes.set('justfile', text('justfile').replaceAll(checked, `$& -p ${prefix}-${kebab}`));
   insert('Cargo.toml', /^\[workspace\.dependencies\]\n(?:[^\n]+\n)+/m, `\n[workspace.dependencies.${prefix}-${kebab}]\npath = "${root}"\nversion = "${version()}"\n`, 'the dependencies');
   insert(`${server}/Cargo.toml`, /^\[features\]\n(?:[^\n]+\n)*/m, `${kebab} = ["dep:${prefix}-${kebab}"]\n`, 'the features');
@@ -386,13 +386,14 @@ function main([kind, name, ...rest]) {
   if (['main', 'std'].includes(snake)) throw new Stop(2, `'${name}' has a meaning for Cargo or Rust`, 'choose another name');
   if (KEYWORDS.has(snake)) throw new Stop(2, `'${name}' is a word of the Rust language`, 'choose another name');
   read('Cargo.toml');
-  const server = readdirSync('crates').find((folder) => folder.endsWith('-server') && existsSync(`crates/${folder}/src/main.rs`));
-  if (!server) throw new Stop(4, 'cannot find the crate of the program', 'run this in the root folder of the project');
-  // The server keeps the template's name for its crate. Its program has the name that the project got when it
-  // was generated, and so do the project's own crates. The name in `about.rs` is the developer's to change.
-  const own = /^\[\[bin\]\]\nname = "([^"]+)"/m.exec(read(`crates/${server}/Cargo.toml`))?.[1];
-  if (!own) throw new Stop(4, `cannot find the name of the program in crates/${server}/Cargo.toml`, 'put [[bin]] back as the template has it');
-  const done = make(own, snake, server.slice(0, -'-server'.length).replaceAll('-', '_'));
+  // The workspace names the program's crate, which has the name that the project got when it was generated. So
+  // do the project's other crates. The name that clients see, in that crate, is the developer's to change.
+  const own = /^default-members = \["crates\/([^"]+)"\]/m.exec(read('Cargo.toml'))?.[1];
+  if (!own) throw new Stop(4, 'cannot find the crate of the program in Cargo.toml', 'put default-members back as the template has it');
+  // The crates of the template keep its name in every project. The program names the server among them.
+  const kit = /^([\w-]+)-server\.workspace = true$/m.exec(read(`crates/${own}/Cargo.toml`))?.[1];
+  if (!kit) throw new Stop(4, `cannot find the server in crates/${own}/Cargo.toml`, 'put the dependency back as the template has it');
+  const done = make(own, snake, kit.replaceAll('-', '_'));
   // The formatter also wants the modules in order, so a list gets its new line in the right place.
   for (const [path, content] of changes) {
     if (path.endsWith('.rs') && !created.includes(path)) changes.set(path, rustfmt([], content));

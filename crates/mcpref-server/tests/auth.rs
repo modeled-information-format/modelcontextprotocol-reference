@@ -25,7 +25,7 @@ mod auth {
     // end: input
 
     fn program(more: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_mcpref"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_mcpref-server"));
         command
             .args(["http", "--listen", "127.0.0.1:0"])
             .args(more)

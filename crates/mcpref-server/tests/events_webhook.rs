@@ -42,7 +42,7 @@ mod events_webhook {
 
     #[test]
     fn nobody_can_subscribe_over_standard_input() {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_mcpref"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_mcpref-server"))
             .arg("stdio")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

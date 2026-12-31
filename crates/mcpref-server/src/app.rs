@@ -38,6 +38,8 @@ pub struct App {
     name: &'static str,
     description: &'static str,
     version: &'static str,
+    /// The name in upper case, with `_` for each `-`: the start of the program's environment variables.
+    prefix: String,
     /// The functions that add the project's own tools.
     #[cfg(feature = "tools")]
     pub(crate) tools: Vec<fn(&mut mcpref_tools::Registry)>,
@@ -49,7 +51,7 @@ pub struct App {
 impl App {
     /// Takes the namespace, which is a domain in reverse, the name of the project, what the server does, and
     /// the version of the program.
-    pub const fn new(
+    pub fn new(
         namespace: &'static str,
         name: &'static str,
         description: &'static str,
@@ -60,6 +62,7 @@ impl App {
             name,
             description,
             version,
+            prefix: name.replace('-', "_").to_ascii_uppercase(),
             #[cfg(feature = "tools")]
             tools: Vec::new(),
             #[cfg(feature = "events")]
@@ -114,8 +117,7 @@ impl App {
     /// assert_eq!(app.variable("MOUNT"), "TRAIL_NOTES_MOUNT");
     /// ```
     pub fn variable(&self, suffix: &str) -> String {
-        let prefix = self.name.replace('-', "_").to_ascii_uppercase();
-        format!("{prefix}_{suffix}")
+        format!("{}_{suffix}", self.prefix)
     }
 
     /// Every tool that is built in, on or off.

@@ -2,7 +2,7 @@
 id: ca00aabe-9a07-4822-b6ec-092daf881e69
 type: procedural
 created: '2026-12-31T05:55:54Z'
-modified: '2026-12-31T18:00:00Z'
+modified: '2026-12-31T19:00:00Z'
 namespace: specs/mcp-server
 title: "Tasks: template crates that a project never edits"
 description: "Six phases, each with a gate, from the decision record to the pages."
@@ -61,20 +61,20 @@ first". Write that test before the rule, and watch it fail.
   - Fails first: the same proof with `--workspace`, which has to show a crate that was not chosen.
   - If `-p` cannot do this, stop and report. ADR-014 names the way back.
 
-Until phase 3 is done, the server crate still differs in a project. Task 2.3 lists it as the one known
-exception, and task 3.3 removes the exception.
+Until task 3.3, the server crate still differed in a project. Task 2.3 listed it as the one known exception,
+and task 3.3 removed the exception.
 
 ## Phase 3: Move the owner's choices out of the server crate
 
 - [x] 3.1 `mcpref-server` gets the type `App`, with `new`, `tools`, `events`, `command`, `run`, and `main`.
   `src/about.rs` goes. `App` refuses a value that generation would refuse, when it runs. (2.2, 2.9)
   - Fails first: a test in `mcpref-server` that starts an `App` with the namespace `not a domain`.
-- [ ] 3.2 A new crate, `crates/mcpref`, is the program. It holds the name, the namespace, the description, the
+- [x] 3.2 A new crate, `crates/mcpref`, is the program. It holds the name, the namespace, the description, the
   version, the features, and the registration. `mcpref-server` no longer depends on `mcpref-custom` or
   `mcpref-custom-events`. (2.1, 2.3)
   - Fails first: a line in `scripts/check-template.sh` that reads `cargo metadata`, and fails when a template
     crate depends on a crate of the project.
-- [ ] 3.3 `template/setup.mjs` writes the answers and the chosen features into the program's crate, and no
+- [x] 3.3 `template/setup.mjs` writes the answers and the chosen features into the program's crate, and no
   longer edits `mcpref-server`. The marks `only:` and `end:` in `mcpref-server` stay as they are. The exception
   of task 2.3 goes. (1.2, 2.1, 2.5)
 - [ ] 3.4 The name reaches the help, `server/discover`, the metrics, and the tracer from `App`. A page lists

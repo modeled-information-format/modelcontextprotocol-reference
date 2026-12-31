@@ -9,7 +9,7 @@ mod events {
 
     #[test]
     fn the_program_offers_the_events() {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_mcpref"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_mcpref-server"))
             .args(["stdio", "--max-event-streams", "1"])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

@@ -25,7 +25,7 @@ Hello {{who}}
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(root.join("prompts")).unwrap();
         fs::write(root.join("prompts").join(file), text).unwrap();
-        let mut child = Command::new(env!("CARGO_BIN_EXE_mcpref"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_mcpref-server"))
             .args(["stdio", "--log-level", "debug", "--content"])
             .arg(root)
             .stdin(Stdio::piped())

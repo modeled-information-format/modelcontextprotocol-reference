@@ -21,7 +21,7 @@ mod http {
 
     /// The program at this address. Port 0 stands for any free one.
     fn program(address: &str, more: &[&str]) -> Command {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_mcpref"));
+        let mut command = Command::new(env!("CARGO_BIN_EXE_mcpref-server"));
         command
             .args(["http", "--listen", address])
             .args(more)
@@ -65,7 +65,7 @@ mod http {
 
     #[test]
     fn only_this_computer_is_served_unless_an_option_says_otherwise() {
-        let mut help = Command::new(env!("CARGO_BIN_EXE_mcpref"));
+        let mut help = Command::new(env!("CARGO_BIN_EXE_mcpref-server"));
         let output = help.args(["http", "--help"]).output().unwrap();
         let text = String::from_utf8(output.stdout).unwrap();
         let (_, listen) = text.split_once("--listen <ADDRESS>").expect(&text);
