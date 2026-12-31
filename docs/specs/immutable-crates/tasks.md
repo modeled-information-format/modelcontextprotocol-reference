@@ -2,7 +2,7 @@
 id: ca00aabe-9a07-4822-b6ec-092daf881e69
 type: procedural
 created: '2026-12-31T05:55:54Z'
-modified: '2026-12-31T21:00:00Z'
+modified: '2026-12-31T22:00:00Z'
 namespace: specs/mcp-server
 title: "Tasks: template crates that a project never edits"
 description: "Six phases, each with a gate, from the decision record to the pages."
@@ -83,7 +83,7 @@ and task 3.3 removed the exception.
   - Fails first: generate a project, add a tool that breaks a rule of the safety kit, and see the project's
     safety test fail. The first wording asked for a tool that writes and has no audit target. The types of
     `mcpref-tools` do not let anyone write such a tool.
-- [ ] 3.6 `scripts/new.mjs` adds a feature as a crate of the project and registers it in the program's crate.
+- [x] 3.6 `scripts/new.mjs` adds a feature as a crate of the project and registers it in the program's crate.
   `scripts/check-new.sh` covers it. (2.7)
   - Fails first: after `just new feature`, the comparison of task 2.3 on the server crate.
 

@@ -2,7 +2,7 @@
 id: c09f56a5-f125-459a-929a-e02db9b4f37e
 type: semantic
 created: '2026-12-31T05:55:54Z'
-modified: '2026-12-31T21:00:00Z'
+modified: '2026-12-31T22:00:00Z'
 namespace: specs/mcp-server
 title: "Design: template crates that a project never edits"
 description: "How generation, the program's crate, the record, the check, and the update are built, with what was checked in the source and what was not."
@@ -287,6 +287,12 @@ stay the project's crates. For a feature it writes into `crates/NAME-server` and
 - A new feature becomes a crate of the project, and the program's crate registers it. (2.7)
 - To make that possible, `App` takes extra features, as it takes the tools. This widens the library, and is
   settled when it is built.
+- **Built in task 3.6.** `App::feature` takes a value that has the trait `Feature`. Such a feature joins the
+  server after those of the template, and gets its options as they do. `mcpref-server` also gives out the three
+  types that the trait names: `ArgMatches`, `Command`, and `ServerBuilder`. So the program's crate needs no
+  other dependency. The script writes the file that joins the feature into the program's crate, and one entry
+  into its list `OWN`. It also adds the new crate to the `-p` lists of a project's `justfile`, as it did since
+  task 2.4, and requirement 2.7 now says so.
 - Today the script finds the server by its file `src/about.rs`, which goes. It then reads the name of the
   program's crate from `default-members` in the workspace `Cargo.toml`. The first plan was the record, which
   comes only in phase 4, and which the template itself does not have.
@@ -333,7 +339,7 @@ The owner's list came before the spike. The spike and the source change it in th
 |---|---|
 | Whether `-p` keeps every crate that was not chosen out of the build, the lint, and the coverage. Settled: it does, when each chosen crate is named | 2.4 |
 | Whether generation can learn the template's commit | 4.1 |
-| How `App` takes a feature that the project adds | 3.6 |
+| How `App` takes a feature that the project adds. Settled: `App::feature` | 3.6 |
 | Whether the metrics can take their prefix at run time without a change to their names in the pages. Settled: they can | 3.4 |
 | What the update does when the template renames a crate | 5.1 |
 

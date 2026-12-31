@@ -231,7 +231,7 @@ function feature(prefix, snake, kit) {
   // With this ending, no name is that of a type that the files use, such as Value.
   const type = `${pascal}Extension`;
   const root = `crates/${prefix}-${kebab}`;
-  const server = `crates/${kit}-server`;
+  const program = `crates/${prefix}`;
   if (existsSync(root)) throw new Stop(3, `${root} exists already`, 'choose another name');
   const taken = /const TAKEN: [^=]+= \[([^\]]+)\]/.exec(read(`crates/${kit}-core/src/server.rs`));
   if (!taken) throw new Stop(4, 'cannot find the list of protocol methods', 'put TAKEN back as the template has it');
@@ -239,13 +239,15 @@ function feature(prefix, snake, kit) {
     throw new Stop(2, `'${kebab}' is used by the protocol or by Cargo`, 'choose another name');
   }
   // A crate of the template keeps the template's name, and its feature may be one that this project left out.
-  // The two crates for the developer's own code have their names also where the project left them out.
-  const features = /^\[features\]\n(?:[^\n]+\n)*/m.exec(read(`${server}/Cargo.toml`))?.[0] ?? '';
+  // The server crate lists every feature of the template. The two crates for the developer's own code have their
+  // names also where the project left them out.
+  const listed = (toml) => /^\[features\]\n(?:[^\n]+\n)*/m.exec(read(toml))?.[0] ?? '';
+  const features = listed(`crates/${kit}-server/Cargo.toml`) + listed(`${program}/Cargo.toml`);
   if (['custom', 'custom-events'].includes(kebab) || existsSync(`crates/${kit}-${kebab}`) || features.includes(`\n${kebab} = `)) {
     throw new Stop(3, `'${kebab}' is taken by a crate or a feature of the server`, 'choose another name');
   }
-  const namespace = /NAMESPACE: &str = "([^"]+)"/.exec(read(`crates/${prefix}/src/lib.rs`))?.[1];
-  if (!namespace) throw new Stop(4, `cannot find NAMESPACE in crates/${prefix}/src/lib.rs`, 'put it back as the template has it');
+  const namespace = /NAMESPACE: &str = "([^"]+)"/.exec(read(`${program}/src/lib.rs`))?.[1];
+  if (!namespace) throw new Stop(4, `cannot find NAMESPACE in ${program}/src/lib.rs`, 'put it back as the template has it');
 
   create(`${root}/Cargo.toml`, `
 [package]
@@ -328,15 +330,13 @@ mod ${snake} {
     }
 }
 `);
-  create(`${server}/src/features/${snake}.rs`, `
+  // The file that joins the feature to the program is the project's too, so it is in the program's crate.
+  create(`${program}/src/${snake}.rs`, `
 //! Joins the \`${kebab}\` extension to the program.
 
 use std::sync::Arc;
 
-use clap::ArgMatches;
-use ${kit}_core::ServerBuilder;
-
-use crate::{App, Feature, StartError};
+use ${kit}_server::{App, ArgMatches, Feature, ServerBuilder, StartError};
 
 /// The extension.
 pub struct ${type};
@@ -358,12 +358,16 @@ impl Feature for ${type} {
   const checked = new RegExp(`-p ${prefix}(?![-\\w])`, 'g');
   if (checked.test(text('justfile'))) changes.set('justfile', text('justfile').replaceAll(checked, `$& -p ${prefix}-${kebab}`));
   insert('Cargo.toml', /^\[workspace\.dependencies\]\n(?:[^\n]+\n)+/m, `\n[workspace.dependencies.${prefix}-${kebab}]\npath = "${root}"\nversion = "${version()}"\n`, 'the dependencies');
-  insert(`${server}/Cargo.toml`, /^\[features\]\n(?:[^\n]+\n)*/m, `${kebab} = ["dep:${prefix}-${kebab}"]\n`, 'the features');
-  insert(`${server}/Cargo.toml`, /^\[dependencies\]\n/m, `${prefix}-${kebab} = { workspace = true, optional = true }\n`, 'the dependencies');
-  const list = `${server}/src/features.rs`;
-  insert(list, /^use crate::\{Feature, Transport\};\n\n/m, `#[cfg(feature = "${kebab}")]\nmod ${snake};\n`, 'the modules');
+  insert(`${program}/Cargo.toml`, /^\[features\]\n(?:[^\n]+\n)*/m, `${kebab} = ["dep:${prefix}-${kebab}"]\n`, 'the features');
+  insert(`${program}/Cargo.toml`, /^\[dependencies\]\n/m, `${prefix}-${kebab} = { workspace = true, optional = true }\n`, 'the dependencies');
+  const list = `${program}/src/lib.rs`;
+  // The modules of the features come first, each with a line that turns it off with its feature.
+  insert(list, /^use \w+::App;\n\n(?:#\[cfg\(feature = "[\w-]+"\)\]\nmod \w+;\n)*/m, `#[cfg(feature = "${kebab}")]\nmod ${snake};\n`, 'the modules');
+  changes.set(list, text(list).replace(/^(mod \w+;\n)(?=\/\/\/ )/m, '$1\n'));
+  // A list with nothing in it is on one line.
+  changes.set(list, text(list).replace(/^(const OWN: [^=]+= &\[)\];$/m, '$1\n];'));
   // At the end, because the first ones may prepare something for the others.
-  insert(list, /^pub\(crate\) const FEATURES: [^=]+= &\[\n(?: {4}[^\n]+\n)*/m, `    #[cfg(feature = "${kebab}")]\n    &${snake}::${type},\n`, 'the list of features');
+  insert(list, /^const OWN: [^=]+= &\[\n(?: {4}[^\n]+\n)*/m, `    #[cfg(feature = "${kebab}")]\n    |app| app.feature(&${snake}::${type}),\n`, 'the list of what the project adds');
   return `The Cargo feature ${kebab} is off by default. Edit ${root}/src/lib.rs, then run: just check`;
 }
 

@@ -63,9 +63,10 @@ add_line() {
     git add -A
 }
 add_feature() {
-    local server=crates/mcpref-server new="crates/mcpref-$1"
-    add "Cargo.toml $(printf '%s\n' "$new/Cargo.toml" "$new/src/lib.rs" "$new/tests/$2.rs" "$server/Cargo.toml" \
-        "$server/src/features.rs" "$server/src/features/$2.rs" | LC_ALL=C sort | xargs)" feature "$1"
+    # Only the program's crate and the new one change. No crate of the template does.
+    local program=crates/mcpref new="crates/mcpref-$1"
+    add "Cargo.toml $(printf '%s\n' "$new/Cargo.toml" "$new/src/lib.rs" "$new/tests/$2.rs" "$program/Cargo.toml" \
+        "$program/src/lib.rs" "$program/src/$2.rs" | LC_ALL=C sort | xargs)" feature "$1"
     git add -A
 }
 add_line crates/mcpref-custom/src say_hello tool say_hello
@@ -73,7 +74,7 @@ add_line crates/mcpref-custom/src second_one tool second-one
 add_line crates/mcpref-custom-events/src water_rose event water_rose
 add_feature value value
 add_feature odd-jobs odd_jobs
-if ! grep -B1 '^];' crates/*-server/src/features.rs | grep -q OddJobsExtension; then
+if ! grep -B1 '^];' crates/mcpref/src/lib.rs | grep -q OddJobsExtension; then
     echo "check-new: the new feature is not the last one in the list" >&2
     exit 1
 fi

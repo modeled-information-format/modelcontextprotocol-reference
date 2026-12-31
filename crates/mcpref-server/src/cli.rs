@@ -6,7 +6,7 @@ use clap::{Args, Command};
 use tracing::level_filters::LevelFilter;
 
 use crate::App;
-use crate::features::{FEATURES, TRANSPORTS};
+use crate::features::TRANSPORTS;
 
 /// What every transport accepts, whichever features are built in.
 #[derive(Args)]
@@ -28,8 +28,8 @@ pub(crate) fn command(app: &App) -> Command {
         .subcommand_required(!TRANSPORTS.is_empty());
     TRANSPORTS.iter().fold(start, |command, transport| {
         let own = LogOptions::augment_args(Command::new(transport.name()));
-        let own = FEATURES
-            .iter()
+        let own = app
+            .features()
             .fold(transport.options(own), |own, part| part.options(app, own));
         // Last, because clap also takes a description from the comment of each set of options.
         command.subcommand(own.about(transport.about()).long_about(None))
