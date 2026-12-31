@@ -118,6 +118,8 @@ subscriptions = ["resources", "dep:mcpref-subscriptions"]
 # Turned on by each feature that reads files. It serves nothing by itself.
 # end: content
 content = ["dep:mcpref-content"]
+content-oci = ["content", "dep:mcpref-content-oci"]
+content-oci-fetch = ["content-oci", "mcpref-content-oci/fetch"]
 server-card = ["http", "dep:mcpref-server-card"]
 events = ["dep:mcpref-custom-events", "dep:mcpref-events"]
 events-webhook = ["auth", "events", "dep:mcpref-events-webhook"]
@@ -132,6 +134,7 @@ jiff.workspace = true
 mcpref-auth = { workspace = true, optional = true }
 mcpref-completion = { workspace = true, optional = true }
 mcpref-content = { workspace = true, optional = true }
+mcpref-content-oci = { workspace = true, optional = true }
 mcpref-core.workspace = true
 mcpref-custom = { workspace = true, optional = true }
 mcpref-custom-events = { workspace = true, optional = true }

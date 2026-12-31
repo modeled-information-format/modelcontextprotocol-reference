@@ -4,6 +4,7 @@ resolver = "3"
 members = [
     "crates/mcpref-core",
     "crates/mcpref-content",
+    "crates/mcpref-content-oci",
     "crates/mcpref-resources",
     "crates/mcpref-prompts",
     "crates/mcpref-skills",
@@ -84,6 +85,10 @@ version = "0.1.0"
 
 [workspace.dependencies.mcpref-content]
 path = "crates/mcpref-content"
+version = "0.1.0"
+
+[workspace.dependencies.mcpref-content-oci]
+path = "crates/mcpref-content-oci"
 version = "0.1.0"
 
 [workspace.dependencies.mcpref-resources]

@@ -1,0 +1,10 @@
+//! Reads OCI artifacts that an operator names, such as a layout folder with prompts and resources.
+//!
+//! An artifact is named by its digest. Every byte is hashed and compared with that digest before it
+//! is used, and nothing is ever written to a layout. The crate reads in user space and never mounts.
+
+mod digest;
+mod error;
+
+pub use digest::Digest;
+pub use error::OciError;

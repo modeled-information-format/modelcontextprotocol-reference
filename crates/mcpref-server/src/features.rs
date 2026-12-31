@@ -13,6 +13,8 @@ pub mod auth;
 mod completion;
 #[cfg(feature = "content")]
 pub mod content;
+#[cfg(feature = "content-oci")]
+mod content_oci;
 #[cfg(feature = "events")]
 mod events;
 #[cfg(feature = "events-webhook")]
@@ -61,6 +63,8 @@ pub(crate) const FEATURES: &[&dyn Feature] = &[
     &https::Certificates,
     #[cfg(feature = "content")]
     &content::Content,
+    #[cfg(feature = "content-oci")]
+    &content_oci::Artifacts,
     #[cfg(feature = "tools")]
     &tools::Tools,
     #[cfg(feature = "resources")]

@@ -49,10 +49,11 @@ After this phase the crate can turn a local layout into files in memory. The ser
 
 - [x] 1.1 The owner accepts ADR-011, ADR-012, and ADR-013, and settles the open questions in the requirements.
   This task holds no code
-- [ ] 1.2 The crate `mcpref-content-oci`, the Cargo features `content-oci` and `content-oci-fetch`, and the
-  joining file, with nothing to serve yet. Choose and pin the tar and gzip crates. A test shows that the program
-  without the feature holds neither (8.1 to 8.4, 8.7)
-- [ ] 1.3 The layout reader: `index.json`, the manifest by its digest, and each blob hashed before use. Tests,
+- [ ] 1.2 The crate `mcpref-content-oci` with its digest type, the Cargo features `content-oci` and
+  `content-oci-fetch`, and the joining file, with nothing to serve yet. The template offers both features from
+  this task on, because its checks refuse a Cargo feature that is not offered (8.1, 8.3, 8.4, 8.7, 8.8)
+- [ ] 1.3 Choose and pin the tar and gzip crates, where they are first used: Cargo warns about a dependency
+  that no code uses. A check shows that the program without the feature holds neither (8.2). The layout reader: `index.json`, the manifest by its digest, and each blob hashed before use. Tests,
   each watched failing first: a layer with changed data under its old digest, a manifest that the digest does not
   name, a tar layer with and without gzip, a plain blob, an entry for another platform, and a read-only
   folder (2.1 to 2.3, 2.6 to 2.8)
@@ -115,8 +116,8 @@ After this phase a client can add and remove a domain while the server runs.
 
 ## Phase 5: The template and the documents
 
-- [ ] 5.1 The feature as a choice of the template. `scripts/check-template.sh` generates a project with it and
-  one without it (8.8)
+- [ ] 5.1 `scripts/check-template.sh` generates a project with the feature and a layout, and asks it for a
+  resource of the layout. Task 1.2 made the feature a choice of the template (8.8)
 - [ ] 5.2 The pages: the command line, the features, the errors, the logs, the two explanation pages on content
   and on safety, a short part in the content tutorial, the index, and the changelog. The out-of-scope list of the
   template's requirements names this feature as the exception (9.3, 9.4)
