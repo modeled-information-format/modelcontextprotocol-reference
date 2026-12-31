@@ -39,6 +39,15 @@ mod errors {
             StartError::Artifacts {
                 faults: vec!["no".to_owned()],
             },
+            StartError::MountContent {
+                files: vec![BadFile {
+                    path: "y".to_owned(),
+                    reason: "no".to_owned(),
+                }],
+            },
+            StartError::Clash {
+                what: "x".to_owned(),
+            },
             // end: content-oci
             StartError::NoAuditFile,
             StartError::NoStateKey,

@@ -63,8 +63,6 @@ pub(crate) const FEATURES: &[&dyn Feature] = &[
     &https::Certificates,
     #[cfg(feature = "content")]
     &content::Content,
-    #[cfg(feature = "content-oci")]
-    &content_oci::Artifacts,
     #[cfg(feature = "tools")]
     &tools::Tools,
     #[cfg(feature = "resources")]
@@ -89,6 +87,8 @@ pub(crate) const FEATURES: &[&dyn Feature] = &[
     &events_webhook::Webhooks,
     #[cfg(feature = "auth")]
     &auth::Extensions,
+    #[cfg(feature = "content-oci")]
+    &content_oci::Artifacts,
 ];
 
 /// The folders that the content folder may have, one for each kind of content.

@@ -97,6 +97,12 @@ pub enum OciError {
         /// The path, as the mount gives it.
         path: String,
     },
+    /// A domain with this name is loaded already.
+    #[error("there is a domain '{domain}' already: give the mount a domain of its own")]
+    DomainTaken {
+        /// The domain.
+        domain: String,
+    },
     /// A mount holds a kind of content that the program cannot serve.
     #[error(
         "the mount of the domain '{domain}' holds {kind}, and this program was built without the Cargo feature '{kind}': build the program with it, or leave that content out of the mount"

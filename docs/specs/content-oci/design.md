@@ -228,6 +228,20 @@ possible, because the builder takes its providers once, before the server starts
 
 A mount is built completely and then put into the map in one step. A failed mount never touches the map. (7.12)
 
+Built in task 2.4:
+
+- `Domain::load(mount, limits, makers)` reads the files with `Limits::tree`, maps them, and gives the files of
+  each kind to its maker. A maker is a function of the joining file that calls the crate of one kind, such as
+  `mcpref_resources::Resources::new`. The list of makers is the list of kinds that are built in.
+- `Domains` is the one provider. `Domains::add` refuses a domain that is there.
+- The joining file adds `Domains` to the builder for each kind that is built in, and only when a mount is named.
+- A clash is found by the core, which already refuses a URI or a name that two providers give
+  (`check_owners`, `check_names`, and `check_skills` in `crates/mcpref-core/src/server.rs`). The joining file
+  builds the server once without the mounts and once with them, and turns a new fault of that kind into the
+  start error `content-clash`, which names the URI or the name. For that, the feature is the last entry of
+  `FEATURES`, so that every other provider is in the builder. Two mounts cannot clash with each other, because
+  the check refuses two mounts of one domain. (3.5, 3.6)
+
 ### The fetch
 
 It exists only with the crate's feature `fetch`. (4.1, 4.2)
@@ -271,8 +285,8 @@ in `features.rs`, and only when the option is given. (7.1)
 | `Mount` | `folder`, `digest`, `domain`, `path`, `kind` | A mount after the check. A key and a registry source join it in phase 3. Until then the check refuses both, and names the missing feature for 4.2 |
 | `Digest` | 32 bytes | Only `sha256`. Another algorithm is refused |
 | `Tree` | A sorted map from path to bytes | Built once for each artifact |
-| `Domain` | The name, the digest, the three served sets, and whether it came at run time | One entry of the provider's map |
-| `Refusal` | The domain, the path, and the reason | Becomes `BadFile` in the start error |
+| `Domain` | The digest, what serves each kind, and the count of files of each kind | One entry of the provider's map, under its name. Phase 4 adds whether it came at run time |
+| `Refused` of `mcpref-content` | The path in the artifact, and the reason | Becomes `BadFile` in the start error, with the domain |
 
 Nothing is stored on disk, apart from the temporary layout of a fetch.
 
@@ -320,7 +334,7 @@ Tests that need the real skopeo and a local registry run in `just gate`, not in 
 | The tar and gzip crates | 1.3 | Which pure-Rust crates pass `cargo deny` and the lints |
 | A skill under a domain | 2.3 | Settled: `rmcp` accepts `skill://DOMAIN/NAME/SKILL.md` when the name in the header is `NAME`. See the table of what was checked |
 | Two skills with one name in two domains | 2.3 | Settled: `skills/list` may hold both, because `rmcp` compares URIs and not names |
-| How a clash is found | 2.4 | Whether the core reports two providers that own one URI, or the crate must compare |
+| How a clash is found | 2.4 | Settled: the core reports it when the server is built, as a fault of the program. The joining file asks the core early, and reports a clash that a mount causes as the operator's fault |
 | `--skip-bad-content` | 2.5 | The option belongs to the content feature. The crate needs a way to read it without a change to that file |
 | The cosign format | 3.1 | What the current cosign writes into a layout, and what skopeo needs in `registries.d` |
 | A change of the list of skills | 4.1 | `Change` has no entry for skills. Either `Change::Resources` is enough, or the core needs a new entry, which the owner must approve |

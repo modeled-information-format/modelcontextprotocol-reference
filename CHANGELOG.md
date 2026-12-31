@@ -24,6 +24,9 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `mcpref-content-oci` maps the files of a mount: `path` and `kind` decide what each file becomes, a mount without a
   `kind` has the folders of a content folder, and each path gets the domain. Nothing inside an artifact decides it. A
   mount that holds a kind whose feature is not built in stops the server, and the error names the kind.
+- With `content-oci`, the server serves what its mounts hold: a resource as `content:///DOMAIN/PATH`, a skill as
+  `skill://DOMAIN/NAME/SKILL.md`, and a prompt as `DOMAIN_NAME`. One provider holds every domain. A mount that gives a
+  URI or a name that the content folder also gives stops the server with the error `content-clash`.
 - `mcpref-content-oci` has `Limits::tree`, which gives the checked files of a checked mount to any crate.
 - A reference page for the server card and the catalog. It shows the card of this server, or in a generated project the card of
   that project.

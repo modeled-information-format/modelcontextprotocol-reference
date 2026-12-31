@@ -1149,6 +1149,8 @@ version = "0.1.0"
 dependencies = [
  "flate2",
  "mcpref-content",
+ "mcpref-core",
+ "rmcp",
  "serde",
  "serde_json",
  "sha2",
