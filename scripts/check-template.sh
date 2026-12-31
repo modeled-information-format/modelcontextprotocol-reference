@@ -95,6 +95,12 @@ generate my-small "A server" org.example.tools-team stdio,http,tools,tasks || fa
 check my-small 'my[-_]small[-_](https|auth|example|content(-oci(-fetch)?)?|resources|prompts|skills|completion|input|apps|subscriptions|events|server-card|telemetry)' 'feature = "(https|auth|example|content(-oci(-fetch)?)?|resources|prompts|skills|completion|input|apps|subscriptions|events(-webhook)?|server-card|telemetry)"' 'publish-a-card|publish-events|send-events|check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
 (
     cd "$work/my-small"
+    # A feature of the template is not made a second time: neither one that is on, nor one that was left out.
+    for taken in tools example; do
+        if just new feature "$taken" >"$work/log" 2>&1; then fail "'just new feature $taken' made a second $taken"; fi
+        grep -qF "'$taken' is a feature of the template already" "$work/log" || fail "'just new feature $taken' gave: $(cat "$work/log")"
+        if git status --porcelain | grep -qv '^A '; then fail "'just new feature $taken' changed a file"; fi
+    done
     # The developer may change the name that clients see. What is added later still gets the project's name.
     sed -i.bak 's/^pub const NAME: &str = "my-small";$/pub const NAME: \&str = "small-tools";/' crates/mcpref-server/src/about.rs
     rm crates/mcpref-server/src/about.rs.bak
