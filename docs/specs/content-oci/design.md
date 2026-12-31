@@ -1,0 +1,304 @@
+---
+id: cd7d9c20-9c37-450a-b5bc-96fdc25ec7f0
+type: semantic
+created: '2026-12-31T06:30:00Z'
+modified: '2026-12-31T06:30:00Z'
+namespace: specs/mcp-server
+title: "Design: OCI artifacts named by argument"
+description: "How the optional feature content-oci is built, what was checked in the source, and what is still open."
+tags:
+  - specs
+  - mcp
+  - content
+  - oci
+  - design
+temporal:
+  '@type': TemporalMetadata
+  validFrom: '2026-12-31T06:30:00Z'
+  recordedAt: '2026-12-31T06:30:00Z'
+relationships:
+  - type: relates-to
+    target: /specs/content-oci/requirements.md
+  - type: relates-to
+    target: /specs/content-oci/spike.md
+  - type: relates-to
+    target: /specs/content-oci/tasks.md
+---
+
+# Design: OCI artifacts named by argument
+
+The requirements are in [`requirements.md`](requirements.md). Numbers in parentheses refer to them. The
+[spike report](spike.md) holds the test results, and [`tasks.md`](tasks.md) holds the order of the work.
+
+The owner accepted this design on 2026-12-31. It rests on three decision records:
+[ADR-011](../../adr/ADR-011-feature-loads-artifacts-named-by-argument.md),
+[ADR-012](../../adr/ADR-012-operator-maps-artifact-content.md), and
+[ADR-013](../../adr/ADR-013-clients-mount-artifacts-at-run-time.md).
+
+## Overview
+
+A new crate, `mcpref-content-oci`, turns each mount into files in memory and serves them through the provider
+traits of the core. It reads an OCI layout with its own code. For a registry, it lets skopeo write a temporary
+layout first. It does not use `composefs-oci`. (8.4)
+
+The crate reuses the crates that serve content today. They take files, not folders, so the new crate needs no
+folder on disk:
+
+- `mcpref_resources::Resources::new(kind, files)`
+- `mcpref_prompts::Prompts::new(kind, files)`
+- `mcpref_skills::Skills::new(kind, files, lost)`
+
+Each takes `mcpref_content::File` values, which hold a path and bytes, and returns what it refused.
+
+## What was checked in the source
+
+| Claim | Where | Result |
+|---|---|---|
+| A feature adds its own options and joins the builder | `crates/mcpref-server/src/feature.rs`, the trait `Feature` | Confirmed |
+| A feature can refuse a transport before the server starts | `Feature::check`, and `Transport::is_shared` | Confirmed |
+| The builder takes several providers of resources, prompts, and skills | `crates/mcpref-core/src/server.rs`, `resources`, `prompts`, `skills` | Confirmed |
+| The builder takes one provider of tools | `ServerBuilder::tools`, which fails with `ToolsTwice` | Confirmed. The new tools join through the list `TOOLS` in `features.rs` |
+| The content crates build from files in memory | `crates/mcpref-content/src/read.rs`, `File::new` | Confirmed |
+| A resource has the URI `content:///PATH` | `crates/mcpref-resources/src/uri.rs` | Confirmed |
+| A skill has the URI `skill://PATH`, and its name is the last folder name | `crates/mcpref-skills/src/files.rs`, `uri` and `split` | Confirmed |
+| A prompt's name may hold only letters, digits, `_`, and `-` | `crates/mcpref-prompts/src/text.rs`, `is_name` | Confirmed |
+| A provider can report a change of the lists of tools, prompts, and resources | `crates/mcpref-core/src/change.rs`, the type `Change` | Confirmed. It has no entry for skills |
+| The workspace has `sha2` and `toml` | `Cargo.toml` | Confirmed |
+| `clap` is built without `env` | `Cargo.toml`, line 47 | Confirmed |
+| The workspace names `aws-lc-rs` itself | `Cargo.toml` | Not so. It arrives only through `ureq`. The crate must name it |
+| `deny.toml` bans `openssl` | `deny.toml`, line 69 | Confirmed |
+
+Not checked yet: how `rmcp` validates a skill whose folder has a domain before its name, and how the core finds a
+clash between two providers. Both are in [Settled when built](#settled-when-built).
+
+## Architecture
+
+```text
+--mount, MCPREF_MOUNT, --mounts FILE
+        │
+        ▼
+   mount model ──► one check for all three forms
+        │
+        ├── folder ───────────────────────────┐
+        │                                     ▼
+        └── registry ─► skopeo copy ─► temporary layout ─► layout reader
+                                                              │  hash every blob
+                                                              ▼
+                                                        tree of files
+                                                              │  refuse links, special files, bad paths
+                                                              ▼
+                                                           mapper
+                                                              │  path, kind, domain
+                                                              ▼
+                                       Resources, Prompts, Skills of the content crates
+                                                              │
+                                                              ▼
+                                               one provider that holds every domain
+```
+
+The crate has no code for a transport, and no code for the protocol.
+
+## Crates and features
+
+| Part | Where | Notes |
+|---|---|---|
+| `mcpref-content-oci` | `crates/mcpref-content-oci` | Depends on `mcpref-core`, `mcpref-content`, `mcpref-resources`, `mcpref-prompts`, `mcpref-skills`, and `mcpref-tools` |
+| Cargo feature `content-oci` | `crates/mcpref-server/Cargo.toml` | Off by default. It needs `content` (8.1, 8.2) |
+| Cargo feature `content-oci-fetch` | The same file | Off by default. It turns on `content-oci` and the crate's feature `fetch` (8.1) |
+| The joining file | `crates/mcpref-server/src/features/content_oci.rs`, with two lines in `features.rs` | This is how every feature joins. No other crate changes (8.3) |
+| `clap` with `env` | The workspace `Cargo.toml` | A change to the workspace, not to a crate's code (1.2, 1.3) |
+
+New dependencies, each checked by `cargo deny` before it is added:
+
+- A tar reader and a gzip reader, both in pure Rust. The task that adds them names the crates and pins them.
+- `serde_json` and `toml`, which the workspace has.
+- `sha2`, which the workspace has.
+- `aws-lc-rs` for the signature check, which the lock file already holds through `ureq`.
+
+## Components and interfaces
+
+### The mount model
+
+One structure holds a mount: `type`, `source`, `domain`, `path`, `kind`, and `key`. Three readers fill it: the
+text of an argument, the text of the variable, and a TOML table. One function, `check`, takes the list from all
+three and returns every fault at once. (1.1 to 1.6, 3.5, 3.7, 3.8)
+
+- The text form is a list of `key=value` pairs with commas between them, as Docker writes `--mount`.
+- The TOML reader refuses unknown names through `serde`.
+- The order of the served lists does not depend on the order of the mounts. The core sorts by URI and by name. (1.4)
+- `clap` reads `MCPREF_MOUNT` only when `--mount` is absent, which is how its `env` feature works. `hide_env_values`
+  keeps values out of the help. (1.2, 1.7)
+
+### The layout reader
+
+It reads `oci-layout`, `index.json`, the manifest, and the blobs.
+
+1. It finds the manifest whose digest the source names. If the index has no such entry, the mount is refused. (1.5, 2.3)
+2. It reads each blob through a reader that hashes while it reads, and compares the result before any byte goes
+   on. A blob is read whole into memory, hashed, and only then parsed. (2.2)
+3. It ignores `platform`. (2.7)
+4. It opens files for reading only. (2.8)
+
+The reader accepts two shapes of artifact. (2.6)
+
+| Shape | How it is known | What becomes the tree |
+|---|---|---|
+| A content image | Layers with a tar media type, with or without gzip | The entries of the layers, in order. A later layer replaces a file of an earlier one. A whiteout entry is refused |
+| A plain artifact | Layers with another media type, and the annotation `org.opencontainers.image.title` | Each blob is one file, at the path in the annotation |
+
+The title annotation gives a file its path inside the artifact. That is a part of the artifact's content, like a
+name in a tar layer. It does not choose a domain, a kind, or a served name, so rule 3.1 holds.
+
+### The tree and its refusals
+
+Each entry passes one function before it enters the tree. It refuses a symbolic link, a hard link, a device, a
+pipe, a hidden file, a path with `..`, and a path that starts with `/`. The reasons use the words of
+`mcpref-content`, so an operator reads the same message for a folder and for an artifact. (2.4, 2.5)
+
+The limits are counted here. The gzip reader is wrapped in a reader that stops at the size limit, so a small
+blob cannot unpack into a large one. (6.2, 6.3)
+
+### The mapper
+
+It takes the tree, the `path`, and the `kind` of a mount, and gives one list of `File` for each kind. (3.2, 3.3)
+
+- With no `kind`, anything at the top that is not `resources`, `prompts`, or `skills` is refused, as
+  `mcpref_content::check` does for a folder.
+- Each path gets the domain in front: `guide.md` in the domain `handbook` becomes `handbook/guide.md`. The content
+  crates then make `content:///handbook/guide.md` and `skill://handbook/review-text/SKILL.md` without a change. (3.4)
+- A prompt's name comes from its header. The crate wraps the provider of prompts and serves each one as
+  `DOMAIN_NAME`. A domain has no `_`, so the first `_` ends it. (3.4)
+- A kind whose feature is not built in is refused. (3.9)
+
+### The provider
+
+One provider holds every domain behind a lock, and implements the traits for resources, prompts, and skills. A
+read takes the lock for a short time and copies an `Arc`. This one provider is what makes run-time mounting
+possible, because the builder takes its providers once, before the server starts. (7.4, 7.12)
+
+A mount is built completely and then put into the map in one step. A failed mount never touches the map. (7.12)
+
+### The fetch
+
+It exists only with the crate's feature `fetch`. (4.1, 4.2)
+
+1. The registry of the reference is compared with the allowlist, `--mount-registry HOST`. (4.3)
+2. A temporary folder is made under the folder that `--mount-scratch FOLDER` names.
+3. `skopeo copy docker://REF@sha256:DIGEST oci:FOLDER` is started with a cleared environment, to which only
+   `PATH`, `HOME`, and the path of the credential file are added. Standard input is closed. (4.4, 4.5)
+4. The crate reads what skopeo prints and throws it away. It keeps only the exit status. (4.6)
+5. A timer and a watch on the folder's size stop the process past a limit. (4.8)
+6. The layout reader loads the folder. The digest check of the reader is the same, so skopeo is not trusted for it.
+7. A guard removes the folder when it goes out of scope. (4.9)
+
+The options: `--mount-registry`, `--mount-scratch`, `--mount-auth-file`, `--mount-fetch-seconds`, and
+`--mount-policy`. None of them holds a secret. The crate never passes `--insecure-policy`. (4.5, 4.7)
+
+### Signatures
+
+- **Registry.** skopeo checks, by the policy file. The crate only makes sure the policy stays on. (5.3)
+- **Layout.** The crate looks for the signature that `cosign save` writes into the layout, checks its ECDSA
+  signature with the key of the mount, and compares the digest in its payload with the manifest. (5.1, 5.2)
+
+The spike did not test either path. The first task of phase 3 is a second spike that finds the format that the
+current cosign writes. Until it reports, this section is a plan and not a design. (5.4)
+
+### The tools for run time
+
+`mount_artifact` and `unmount_artifact` are writing tools in the new crate. They join through the list `TOOLS`
+in `features.rs`, and only when the option is given. (7.1)
+
+- The core gives them the audit record, the time limit, and the write scope. (7.8, 7.10)
+- `Feature::check` refuses the option on a shared transport, and over HTTP without authorization. (7.9)
+- After a change the provider reports `Change::Resources` and `Change::Prompts`. (7.11)
+- A mount made at run time is marked so, and only such a mount can be removed. (7.6)
+
+## Data models
+
+| Type | Fields | Notes |
+|---|---|---|
+| `Mount` | `source`, `domain`, `path`, `kind`, `key` | What the operator wrote, after the check |
+| `Source` | `Layout { folder, digest }` or `Registry { reference, digest }` | A registry form exists in every build, so that 4.2 can name the missing feature |
+| `Digest` | 32 bytes | Only `sha256`. Another algorithm is refused |
+| `Tree` | A sorted map from path to bytes | Built once for each artifact |
+| `Domain` | The name, the digest, the three served sets, and whether it came at run time | One entry of the provider's map |
+| `Refusal` | The domain, the path, and the reason | Becomes `BadFile` in the start error |
+
+Nothing is stored on disk, apart from the temporary layout of a fetch.
+
+## Error handling
+
+| Fault | When | What happens |
+|---|---|---|
+| A mount that cannot be parsed, or breaks a rule | Start-up | The server stops and names every faulty mount (1.6) |
+| A wrong digest, a broken manifest, or a missing signature | Start-up | The server stops. `--skip-bad-content` does not help (2.10, 5.2) |
+| A file that cannot be served | Start-up | The server stops and names each file, or goes on without it under `--skip-bad-content` (2.9) |
+| A clash of a name or a URI | Start-up | The server stops and names it (3.5, 3.6) |
+| skopeo is missing, fails, or is too slow | Start-up | The server stops. The error holds the exit status and no output (4.6, 4.8, 4.10) |
+| Any of these in a request | Run time | The tool returns an error, the audit record holds the result, and nothing changes (7.10, 7.12) |
+
+Each error has a stable type in the form of the other start errors, and a row in the reference page of
+errors. (6.6)
+
+## Testing strategy
+
+Every fixture is invented. A small builder in the tests writes layouts into a temporary folder, so no binary
+file is in the repository.
+
+| Rule | Test that fails without it |
+|---|---|
+| Every blob is hashed (2.2, 2.3) | A layer with changed data under its old digest |
+| Links and special files (2.4) | One layout for each: symbolic link, hard link, device, pipe, hidden file |
+| Paths (2.5) | Entries named `../x` and `/x` |
+| The size limit while unpacking (6.3) | A small gzip layer that unpacks past the limit |
+| The mapping comes from the operator (3.1) | An artifact with annotations that name another domain and kind |
+| One result for three forms (1.4) | The same mounts as argument, variable, and file |
+| Clashes (3.5, 3.6) | Two mounts of one domain, and a mount that repeats a URI of the folder option |
+| No output of skopeo in the log (4.6) | A stand-in program that prints a marked secret and fails |
+| The policy stays on (4.7) | The arguments that the stand-in program receives |
+| The temporary layout is removed (4.9) | A fetch that fails halfway |
+| Run-time refusals (7.1 to 7.9) | One test for each |
+| A failed request changes nothing (7.12) | The lists before and after a refused mount |
+
+Tests that need the real skopeo and a local registry run in `just gate`, not in `just check`. The safety tests of
+`mcpref-testkit` cover the two tools, as they cover every tool.
+
+## Settled when built
+
+| Point | Task | What to find out |
+|---|---|---|
+| The tar and gzip crates | 1.2 | Which pure-Rust crates pass `cargo deny` and the lints |
+| A skill under a domain | 2.3 | Whether `rmcp` accepts `skill://DOMAIN/NAME/SKILL.md` when the name in the header is `NAME` |
+| Two skills with one name in two domains | 2.3 | Whether `skills/list` may hold both. If not, the name must carry the domain too |
+| How a clash is found | 2.4 | Whether the core reports two providers that own one URI, or the crate must compare |
+| `--skip-bad-content` | 2.5 | The option belongs to the content feature. The crate needs a way to read it without a change to that file |
+| The cosign format | 3.1 | What the current cosign writes into a layout, and what skopeo needs in `registries.d` |
+| A change of the list of skills | 4.1 | `Change` has no entry for skills. Either `Change::Resources` is enough, or the core needs a new entry, which the owner must approve |
+| The base of the second image | 3.5 | The smallest image that holds skopeo and passes the scanner |
+
+## Risks
+
+| Risk | Answer |
+|---|---|
+| The reader is new code that parses input from outside | Every check has a test that fails without it, and task 1.4 adds tests with random input |
+| A model is led to mount hostile content | The switch is off by default, and the allowlist and the key limit what can be loaded (ADR-013) |
+| skopeo leaks a credential in its output | The output is never kept, and a test proves it |
+| The format of cosign signatures changes | The second spike pins the format, and a test with a real signature runs in `just gate` |
+| The work on immutable template crates changes how a feature joins | Both run in parallel. The joining file and the two lines in `features.rs` are the only shared places |
+| All content is in memory | The limits of 6.1 and 6.2 |
+
+## Decision log
+
+| # | Decision | Source |
+|---|---|---|
+| O1 | Read in user space, with no mount | Owner, 2026-12-31 |
+| O2 | A local layout, and a registry through skopeo | Owner, 2026-12-31 |
+| O3 | Each artifact is its own plugin domain | Owner, 2026-12-31 |
+| O4 | Mounting at run time is in scope | Owner, 2026-12-31 |
+| O5 | `clap`'s `env` feature is turned on | Owner, 2026-12-31 |
+| O6 | The crate's own reader, with cosign, and no `composefs-oci` | Owner, 2026-12-31, after the spike |
+| O7 | One provider holds every domain | This design, from the builder's interface |
+| O8 | The domain goes in front of the path, so that the content crates need no change | This design, from requirement 8.3 |
+| O9 | A prompt is named `DOMAIN_NAME` | This design, from `is_name` |
+
+The owner accepted O7 to O9 with this design on 2026-12-31.

@@ -29,6 +29,10 @@ temporal:
 | [Rules of the specification](specs/reference-server/specification-rules.md) | Each rule for a server in the specification and the other extensions, and its test |
 | [Evidence](specs/reference-server/evidence.md) | What shows that each requirement is met |
 | [Tasks](specs/reference-server/tasks.md) | Six phases, each with a gate |
+| [OCI artifacts: spike report](specs/content-oci/spike.md) | What a test of `composefs-oci` showed, and which way to load an artifact it recommends |
+| [OCI artifacts: requirements](specs/content-oci/requirements.md) | What the optional feature `content-oci` must do |
+| [OCI artifacts: design](specs/content-oci/design.md) | How it is built, what was checked in the source, and what is open |
+| [OCI artifacts: tasks](specs/content-oci/tasks.md) | Five phases, each with a gate |
 
 ## Tutorial
 
