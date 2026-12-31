@@ -37,6 +37,9 @@ function needs(names, found = new Set()) {
   return found;
 }
 
+// The crates that read archives.
+const ARCHIVES = ['flate2', 'miniz_oxide', 'tar'];
+
 let failed = 0;
 function check(ok, set, what) {
   if (ok) return;
@@ -72,6 +75,9 @@ for (const chosen of [[], ...features.map((f) => [f]), features]) {
   const held = new Set(tree.split('\n').map((line) => line.split(' ')[0]).filter((name) => own.has(name)));
   for (const name of held.difference(expected)) check(false, set, `the program holds ${name}`);
   for (const name of expected.difference(held)) check(false, set, `the program lacks ${name}`);
+  // Only the feature for OCI artifacts may bring code that reads archives.
+  const all = new Set(tree.split('\n').map((line) => line.split(' ')[0]));
+  if (!on.has('content-oci')) for (const name of ARCHIVES) check(!all.has(name), set, `the program holds ${name}, which reads archives`);
 
   if (test.status !== 0) continue;
   if (chosen.some((name) => transports.includes(name)) && on.has('stdio')) {

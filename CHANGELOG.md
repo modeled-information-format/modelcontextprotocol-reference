@@ -9,6 +9,9 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 
 - The features `content-oci` and `content-oci-fetch`, for OCI artifacts that an operator names. They serve nothing yet.
   `mcpref-content-oci` has the digest that names an artifact, and checks bytes against it.
+- `mcpref-content-oci` reads an OCI layout folder: it finds the manifest by its digest, checks every blob against its
+  digest before use, unpacks gzip up to a limit, and never writes. `just features` checks that only this feature brings
+  code that reads archives.
 - A reference page for the server card and the catalog. It shows the card of this server, or in a generated project the card of
   that project.
 - Every page under `docs` is a MIF document, and has the form of its kind: prerequisites and a result in each guide, one

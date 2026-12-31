@@ -10,6 +10,36 @@ pub enum OciError {
         /// What was given, shortened.
         text: String,
     },
+    /// A file of the layout is missing, or is not what OCI describes.
+    #[error("the layout is not usable: '{file}': {reason}")]
+    BadLayout {
+        /// The name of the file, without its folder.
+        file: String,
+        /// What is wrong with it.
+        reason: String,
+    },
+    /// The index of the layout does not name the manifest.
+    #[error(
+        "the layout has no manifest with the digest '{digest}': name a digest that 'index.json' lists"
+    )]
+    NoManifest {
+        /// The digest that was asked for.
+        digest: Digest,
+    },
+    /// A layer cannot be read.
+    #[error("the layer '{digest}' cannot be read: {reason}")]
+    BadLayer {
+        /// The digest of the layer, as the manifest writes it.
+        digest: String,
+        /// What is wrong with it.
+        reason: String,
+    },
+    /// The artifact holds more than the limit allows.
+    #[error("the artifact holds more than {most} bytes: make it smaller, or raise the limit")]
+    TooLarge {
+        /// The limit, in bytes.
+        most: u64,
+    },
     /// The bytes are not what the digest names.
     #[error(
         "the content has the digest '{found}', not '{expected}': fetch the artifact again, or correct the digest"
