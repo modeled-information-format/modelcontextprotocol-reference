@@ -2,7 +2,7 @@
 id: 59b73ab6-6bbf-45fa-942d-5f0e8afadc43
 type: semantic
 created: '2026-12-30T01:25:03Z'
-modified: '2026-12-31T15:20:00Z'
+modified: '2026-12-31T20:10:00Z'
 namespace: reference/mcp-server
 diataxis_type: reference
 title: "Features"
@@ -26,6 +26,8 @@ relationships:
     target: /how-to/add-a-tool.md
   - type: relates-to
     target: /how-to/mount-content.md
+  - type: relates-to
+    target: /how-to/serve-a-local-layout.md
   - type: relates-to
     target: /how-to/ask-the-user.md
   - type: relates-to
@@ -83,7 +85,7 @@ themselves, and come with the features that need them.
 | `resources` | Files that an application reads | None | Yes | [Mount content](../how-to/mount-content.md) |
 | `prompts` | Prompts that a person chooses | None | Yes | [Mount content](../how-to/mount-content.md) |
 | `skills` | Steps that a model follows, with their files | `resources` | No | [Mount content](../how-to/mount-content.md) |
-| `content-oci` | OCI artifacts that the operator names when the server starts. It serves nothing yet | None | No | [ADR-011](../adr/ADR-011-feature-loads-artifacts-named-by-argument.md) |
+| `content-oci` | OCI artifacts in a folder that the operator names when the server starts, each pinned by its digest. It serves the kinds of content that are also chosen | None | No | [Serve a local layout](../how-to/serve-a-local-layout.md) |
 | `content-oci-fetch` | Lets skopeo fetch such an artifact from a registry. It does nothing yet | `content-oci` | No | [ADR-011](../adr/ADR-011-feature-loads-artifacts-named-by-argument.md) |
 | `completion` | Suggested values while a person fills in a prompt or the address of a resource | `prompts` | No | [Mount content](../how-to/mount-content.md) |
 | `input` | A tool asks the user before it goes on | `tools` | No | [Ask the user](../how-to/ask-the-user.md) |

@@ -77,6 +77,21 @@ if grep -q -- --content "$work/stdio"; then
 fi
 # end: content
 
+# only: content-oci
+# The same files as an OCI layout, which the server reads itself. It is built here, so that no fixture holds one.
+layout=()
+if [ ${#content[@]} -gt 0 ] && grep -q -- --mount "$work/stdio"; then
+    mkdir "$work/layout"
+    docker buildx build --quiet --provenance=false --file content.Dockerfile \
+        --output "type=oci,dest=$work/layout.tar" "$work/content" >/dev/null || fail "no layout of the folder content"
+    tar -xf "$work/layout.tar" -C "$work/layout"
+    digest="$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1])).manifests[0].digest' "$work/layout/index.json")"
+    # The server runs as another user, and gets the folder to read and not to write.
+    chmod -R a+rX "$work/layout"
+    layout=(--volume "$work/layout:/layout:ro")
+fi
+# end: content-oci
+
 # only: auth
 # An issuer on this computer, with a certificate that no public authority signed.
 public=https://mcp.example.com/mcp
@@ -129,6 +144,28 @@ for arch in amd64 arm64; do
 
     # only: content
     # A file that cannot be served would stop the server, and one that is lost would change the number.
+    # Counts what the server lists of one kind, from a source: served KIND WORD OPTION... -- ARGUMENT...
+    # WORD is in the URI or the name of each one that counts.
+    served() {
+        local kind="$1" word="$2" cursor="" page
+        shift 2
+        local docker=()
+        while [ "$1" != -- ]; do
+            docker+=("$1")
+            shift
+        done
+        shift
+        got=0
+        while :; do
+            answer="$(printf '{"jsonrpc":"2.0","id":1,"method":"%s/list","params":{%s%s}}\n' "$kind" "$cursor" "$meta" |
+                docker run --rm --interactive --platform "linux/$arch" "${limits[@]}" --network none "${docker[@]}" "$image:$arch" \
+                    stdio "$@" 2>"$work/log")" || fail "$arch: with content, the program failed: $(cat "$work/log")"
+            page="$(node -p 'const r = JSON.parse(require("fs").readFileSync(0)).result; r[process.argv[1]].filter((one) => !one.uri?.startsWith("ui://") && (one.uri ?? one.name).includes(process.argv[2])).length + " " + (r.nextCursor ?? "")' "$kind" "$word" <<<"$answer")"
+            got=$((got + ${page%% *}))
+            [ -n "${page#* }" ] || break
+            cursor="\"cursor\":\"${page#* }\","
+        done
+    }
     for kind in resources prompts skills; do
         if [ ${#content[@]} -eq 0 ] || [ ! -d "$work/content/$kind" ]; then continue; fi
         want="$(cd "$work/content" && find "$kind" -type f ! -path resources/resources.toml ! -path 'skills/*' | wc -l | xargs)"
@@ -139,19 +176,18 @@ for arch in amd64 arm64; do
         fi
         # end: skills
         # The pages of tools are resources too, and they are in the program and not in the folder.
-        got=0
-        cursor=""
-        while :; do
-            answer="$(printf '{"jsonrpc":"2.0","id":1,"method":"%s/list","params":{%s%s}}\n' "$kind" "$cursor" "$meta" |
-                docker run --rm --interactive --platform "linux/$arch" "${limits[@]}" --network none "${content[@]}" "$image:$arch" \
-                    stdio --content /content 2>"$work/log")" || fail "$arch: with content, the program failed: $(cat "$work/log")"
-            page="$(node -p 'const r = JSON.parse(require("fs").readFileSync(0)).result; r[process.argv[1]].filter((one) => !one.uri?.startsWith("ui://")).length + " " + (r.nextCursor ?? "")' "$kind" <<<"$answer")"
-            got=$((got + ${page%% *}))
-            [ -n "${page#* }" ] || break
-            cursor="\"cursor\":\"${page#* }\","
-        done
+        served "$kind" "" "${content[@]}" -- --content /content
         [ "$got" = "$want" ] || fail "$arch: $want files are mounted as $kind, and $got are served: $answer"
         echo "ok: $arch serves $got of the $kind in the mounted content image"
+        # only: content-oci
+        # The layout holds the same files, and the server gives each one the domain of its mount.
+        if [ ${#layout[@]} -gt 0 ]; then
+            served "$kind" handbook "${layout[@]}" -- --mount "type=oci,source=/layout@$digest,domain=handbook"
+            [ "$got" = "$want" ] || fail "$arch: $want files of the layout are $kind, and $got are served under the domain: $answer"
+            grep -q '"event":"mount_loaded"' "$work/log" || fail "$arch: the log does not say that the mount is loaded"
+            echo "ok: $arch serves $got of the $kind in the mounted layout"
+        fi
+        # end: content-oci
     done
     # end: content
 

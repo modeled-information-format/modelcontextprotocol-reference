@@ -27,6 +27,8 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - With `content-oci`, the server serves what its mounts hold: a resource as `content:///DOMAIN/PATH`, a skill as
   `skill://DOMAIN/NAME/SKILL.md`, and a prompt as `DOMAIN_NAME`. One provider holds every domain. A mount that gives a
   URI or a name that the content folder also gives stops the server with the error `content-clash`.
+- The pages [Serve a local layout](docs/how-to/serve-a-local-layout.md) and [Mounts](docs/reference/mounts.md), and a
+  check in `just gate` that the image serves a layout as a user without rights, from a read-only folder.
 - With `content-oci`, one start names every bad file of the content folder and of every mount, and
   `--skip-bad-content` starts the server without them. It never excuses a wrong mount, manifest, or digest. The log
   has the event `mount_loaded`, with the domain, the digest, and the count of files of each kind, and no content.
