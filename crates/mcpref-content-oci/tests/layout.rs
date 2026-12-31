@@ -207,6 +207,46 @@ mod layout {
     }
 
     #[test]
+    fn a_file_that_oras_pushed_with_the_tar_media_type_is_one_file() {
+        let layout = Layout::new("oras-file");
+        // ORAS gives a file the media type of a tar layer unless it is told another one.
+        let digest = layout.manifest(&[
+            (TAR, b"# An invented page", Some("guide.md")),
+            (GZIP, b"not gzip at all", Some("notes.tgz")),
+        ]);
+        layout.index(&[digest], "");
+        let files = [
+            Layer::File {
+                path: "guide.md".to_owned(),
+                bytes: b"# An invented page".to_vec(),
+            },
+            Layer::File {
+                path: "notes.tgz".to_owned(),
+                bytes: b"not gzip at all".to_vec(),
+            },
+        ];
+        assert_eq!(layout.read(&digest).unwrap().layers, files);
+    }
+
+    #[test]
+    fn a_folder_that_oras_pushed_is_an_archive() {
+        for (name, key) in [
+            ("oras-folder", "land.oras.content.unpack"),
+            ("oras-folder-old", "io.deis.oras.content.unpack"),
+        ] {
+            let layout = Layout::new(name);
+            let folder = archive("pages/guide.md", b"an invented guide");
+            let title = format!(r#"pages","{key}":"true"#);
+            let digest = layout.manifest(&[(GZIP, &gzip(&folder), Some(&title))]);
+            layout.index(&[digest], "");
+            assert_eq!(
+                layout.read(&digest).unwrap().layers,
+                [Layer::Archive(folder)]
+            );
+        }
+    }
+
+    #[test]
     fn a_layer_with_changed_data_under_its_old_digest_is_refused() {
         let layout = Layout::new("changed-layer");
         let layer = archive("resources/guide.md", b"what was approved");

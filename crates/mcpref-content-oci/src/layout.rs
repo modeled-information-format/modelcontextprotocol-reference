@@ -13,6 +13,9 @@ use crate::{Digest, OciError};
 /// The annotation that gives a blob which is one plain file its path.
 const TITLE: &str = "org.opencontainers.image.title";
 
+/// The annotations with which ORAS says that a blob with a title is a packed folder, and no file.
+const UNPACK: [&str; 2] = ["land.oras.content.unpack", "io.deis.oras.content.unpack"];
+
 /// The annotation that Docker gives an entry of an index which attests to another entry.
 const ATTESTATION: &str = "vnd.docker.reference.type";
 
@@ -175,10 +178,29 @@ struct Descriptor {
     annotations: BTreeMap<String, String>,
 }
 
-/// Turns the bytes of a layer into what they hold, by the media type of the layer.
+/// Turns the bytes of a layer into what they hold.
+///
+/// A layer with a title is one file, whatever its media type: ORAS gives a file the media type of
+/// a tar layer unless it is told another one. Only a title that ORAS marks as a packed folder
+/// belongs to an archive. Any other layer is known by its media type.
 fn unpack(layer: &Descriptor, bytes: Vec<u8>, most: u64) -> Result<Layer, OciError> {
     let kind = layer.media_type.as_str();
     let too_large = || OciError::TooLarge { most };
+    let is_folder = UNPACK.iter().any(|key| {
+        layer
+            .annotations
+            .get(*key)
+            .is_some_and(|value| value == "true")
+    });
+    if let Some(path) = layer.annotations.get(TITLE).filter(|_| !is_folder) {
+        if size(&bytes) > most {
+            return Err(too_large());
+        }
+        return Ok(Layer::File {
+            path: path.clone(),
+            bytes,
+        });
+    }
     if matches!(kind, GZIP | DOCKER_GZIP) {
         // One more byte than is allowed shows that there is more, without unpacking the rest.
         let mut unpacked = Vec::new();
@@ -207,15 +229,9 @@ fn unpack(layer: &Descriptor, bytes: Vec<u8>, most: u64) -> Result<Layer, OciErr
             reason: "it is packed with zstd: pack it with gzip, or not at all".to_owned(),
         });
     }
-    let Some(path) = layer.annotations.get(TITLE) else {
-        return Err(OciError::BadLayer {
-            digest: layer.digest.clone(),
-            reason: format!("it is not a tar layer, and has no annotation '{TITLE}' for its path"),
-        });
-    };
-    Ok(Layer::File {
-        path: path.clone(),
-        bytes,
+    Err(OciError::BadLayer {
+        digest: layer.digest.clone(),
+        reason: format!("it is not a tar layer, and has no annotation '{TITLE}' for its path"),
     })
 }
 
