@@ -57,7 +57,7 @@ Do this when you start a new MCP server. You get a project of your own that hold
 
    | Question | Give |
    |---|---|
-   | Project name | At most 40 lower-case letters, digits, and single hyphens, with a letter first. It becomes the name of the program, and the start of the names of the two crates for your own tools and events. The crates of the template keep their names, which start with `mcpref`. `build`, `deps`, `examples`, `incremental`, and names that clash with a library are refused |
+   | Project name | At most 40 lower-case letters, digits, and single hyphens, with a letter first. It becomes the name of the program, and the start of the names of the two crates for your own tools and events. The crates of the template keep their names, which start with `mcpref`. `build`, `deps`, `examples`, `incremental`, a name that starts with `mcpref`, and names that clash with a library are refused |
    | Description | 1 to 100 characters |
    | Namespace | A domain that you control, in reverse, such as `com.example`, with at most 100 characters. Start each part with a letter |
    | Features | What the server can do. [Features](../reference/features.md) explains each one |
