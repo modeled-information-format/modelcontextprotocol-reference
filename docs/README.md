@@ -33,6 +33,10 @@ temporal:
 | [OCI artifacts: requirements](specs/content-oci/requirements.md) | What the optional feature `content-oci` must do |
 | [OCI artifacts: design](specs/content-oci/design.md) | How it is built, what was checked in the source, and what is open |
 | [OCI artifacts: tasks](specs/content-oci/tasks.md) | Five phases, each with a gate |
+| [Spike report: immutable crates](specs/immutable-crates/spike.md) | What generation changes in each crate today, and which form of immutable crates to choose |
+| [Requirements: immutable crates](specs/immutable-crates/requirements.md) | What generation, the check, and the update must do so that a project takes fixes without a merge |
+| [Design: immutable crates](specs/immutable-crates/design.md) | How the program's crate, the record, the check, and the update are built |
+| [Tasks: immutable crates](specs/immutable-crates/tasks.md) | Six phases, from the decision record to the pages |
 
 ## Tutorial
 
