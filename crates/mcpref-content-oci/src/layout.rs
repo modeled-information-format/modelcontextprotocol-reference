@@ -53,7 +53,8 @@ pub struct Artifact {
 /// Reads the artifact that `digest` names from the layout in `folder`.
 ///
 /// It reads at most `most` bytes: of each file in the layout, and of all layers together after
-/// they are unpacked. It never writes, and it ignores the platform of an entry in the index.
+/// they are unpacked. All blobs together, manifests included, may hold twice as much as they are
+/// stored. It never writes, and it ignores the platform of an entry in the index.
 ///
 /// The digest may name an index of manifests, as a build for several platforms makes one. All of
 /// its manifests then have to hold the same layers.
@@ -85,7 +86,8 @@ pub fn read(folder: &Path, digest: &Digest, most: u64) -> Result<Artifact, OciEr
     let mut blobs = Blobs {
         folder,
         most,
-        left: most,
+        // The manifests come on top of the content, so twice the limit may be read as stored.
+        left: most.saturating_mul(2),
     };
     let named = layers(&mut blobs, digest)?;
     let mut left = most;
@@ -168,11 +170,8 @@ fn layers(blobs: &mut Blobs<'_>, digest: &Digest) -> Result<Vec<Descriptor>, Oci
             found = Some(layers);
             continue;
         };
-        if !first
-            .iter()
-            .map(|layer| &layer.digest)
-            .eq(layers.iter().map(|layer| &layer.digest))
-        {
+        // The media type and the annotations count too: they decide what a blob becomes.
+        if *first != layers {
             return Err(bad(
                 "the index",
                 "its manifests hold different layers: name the digest of one manifest",
@@ -183,7 +182,7 @@ fn layers(blobs: &mut Blobs<'_>, digest: &Digest) -> Result<Vec<Descriptor>, Oci
 }
 
 /// What names a blob.
-#[derive(Deserialize)]
+#[derive(Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 struct Descriptor {
     #[serde(default)]
@@ -216,7 +215,8 @@ fn unpack(layer: &Descriptor, bytes: Vec<u8>, most: u64) -> Result<Layer, OciErr
             bytes,
         });
     }
-    if matches!(kind, GZIP | DOCKER_GZIP) {
+    // ORAS packs a folder with gzip, whatever media type it is told to write.
+    if is_folder || matches!(kind, GZIP | DOCKER_GZIP) {
         // One more byte than is allowed shows that there is more, without unpacking the rest.
         let mut unpacked = Vec::new();
         // A gzip file may hold several members, and all of them are the layer.
@@ -225,7 +225,7 @@ fn unpack(layer: &Descriptor, bytes: Vec<u8>, most: u64) -> Result<Layer, OciErr
             .read_to_end(&mut unpacked);
         read.map_err(|_| OciError::BadLayer {
             digest: layer.digest.clone(),
-            reason: "it is not gzip".to_owned(),
+            reason: "it is not gzip, or bytes follow its last member".to_owned(),
         })?;
         if size(&unpacked) > most {
             return Err(too_large());
@@ -260,8 +260,8 @@ struct Blobs<'a> {
 impl Blobs<'_> {
     /// Reads a blob, and checks it against the digest that names it.
     ///
-    /// All blobs together may hold `most` bytes as they are stored, so that a manifest cannot
-    /// make the server read and hash one large blob many times.
+    /// All blobs together may hold twice `most` bytes as they are stored, so that a manifest
+    /// cannot make the server read and hash one large blob many times.
     fn read(&mut self, digest: &Digest) -> Result<Vec<u8>, OciError> {
         let path = self.folder.join("blobs").join("sha256").join(digest.hex());
         let most = self.most;
@@ -332,7 +332,7 @@ fn is_same(_: &fs::Metadata, other: &fs::Metadata) -> bool {
 
 /// Text from the layout as an error shows it: short, and with no control character.
 fn shown(text: &str) -> String {
-    text.chars().take(20).flat_map(char::escape_debug).collect()
+    text.chars().flat_map(char::escape_debug).take(20).collect()
 }
 
 fn parse<'a, T: Deserialize<'a>>(bytes: &'a [u8], file: &str) -> Result<T, OciError> {

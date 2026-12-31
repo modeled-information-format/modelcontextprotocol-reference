@@ -2,7 +2,7 @@
 id: 221b8e4a-8dfb-49ef-afd1-a951bb1c4024
 type: procedural
 created: '2026-12-31T06:30:00Z'
-modified: '2026-12-31T06:30:00Z'
+modified: '2026-12-31T15:20:00Z'
 namespace: specs/mcp-server
 title: "Tasks: OCI artifacts named by argument"
 description: "Five phases, each with a gate."
