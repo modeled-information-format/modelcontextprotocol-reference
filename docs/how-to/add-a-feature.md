@@ -60,6 +60,7 @@ For a tool, see [Add a tool](add-a-tool.md) instead.
    This makes the crate `crates/mcpref-odd-jobs`, with one sample method and a test. It also adds the
    Cargo feature `odd-jobs`, which is off by default, and joins it to the program in
    `crates/mcpref-server/src/features.rs`.
+   The command refuses a name that a feature of the template has, also when your project left that feature out.
 2. Edit `crates/mcpref-odd-jobs/src/lib.rs`. Do not change `mcpref-core` or another feature's crate.
    [Why the server is built from small crates](../explanation/how-the-server-is-built.md#a-core-that-nobody-has-to-edit) says why.
    The name of an extension needs a prefix that you control, such as `com.example/odd-jobs`. Each part of the

@@ -233,6 +233,11 @@ function feature(prefix, snake, kit) {
   const root = `crates/${prefix}-${kebab}`;
   const server = `crates/${kit}-server`;
   if (existsSync(root)) throw new Stop(3, `${root} exists already`, 'choose another name');
+  // A crate of the template keeps the template's name, and its feature may be one that this project left out.
+  const features = /^\[features\]\n(?:[^\n]+\n)*/m.exec(read(`${server}/Cargo.toml`))?.[0] ?? '';
+  if (existsSync(`crates/${kit}-${kebab}`) || features.includes(`\n${kebab} = `)) {
+    throw new Stop(3, `'${kebab}' is a feature of the template already`, 'choose another name');
+  }
   const taken = /const TAKEN: [^=]+= \[([^\]]+)\]/.exec(read(`crates/${kit}-core/src/server.rs`));
   if (!taken) throw new Stop(4, 'cannot find the list of protocol methods', 'put TAKEN back as the template has it');
   if (kebab === 'default' || taken[1].includes(`"${kebab}/"`) || taken[1].includes(`"${kebab}"`)) {
