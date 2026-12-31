@@ -47,7 +47,7 @@ pub fn tree(artifact: &Artifact, most: usize) -> Result<Tree, OciError> {
             Layer::File { path, bytes } => match clean(path.as_bytes()) {
                 Ok(path) => files.add(path, bytes.clone())?,
                 Err(reason) => {
-                    files.displace(path.as_bytes());
+                    files.displace(path.as_bytes(), false);
                     refused.push(Refused::new(path, reason));
                 },
             },
@@ -120,7 +120,10 @@ impl Files {
     ///
     /// A whiteout stands for what it removes from the layers below its own: `.wh.NAME` for
     /// `NAME`, and `.wh..wh..opq` for all that its folder held.
-    fn displace(&mut self, name: &[u8]) {
+    ///
+    /// Any other entry stands for its own path, as it would if it were served: the names above
+    /// it are folders, and a folder takes away only a file at its own path.
+    fn displace(&mut self, name: &[u8], is_folder: bool) {
         let Ok(name) = std::str::from_utf8(name) else {
             return;
         };
@@ -146,7 +149,17 @@ impl Files {
                 false
             },
         };
-        self.remove(&names.join("/"), is_whiteout);
+        let path = names.join("/");
+        if is_whiteout {
+            self.remove(&path, true);
+            return;
+        }
+        self.folder(&path);
+        if is_folder {
+            self.found.remove(&path);
+        } else {
+            self.remove(&path, false);
+        }
     }
 }
 
@@ -162,6 +175,7 @@ fn archive(
     for entry in archive.entries().map_err(bad)? {
         let mut entry = entry.map_err(bad)?;
         let name = entry.path_bytes().into_owned();
+        let is_folder = entry.header().entry_type().is_dir() || name.ends_with(b"/");
         match serve(&mut entry, &name) {
             Ok(Found::File(path, bytes)) => files.add(path, bytes)?,
             Ok(Found::Folder(path)) => {
@@ -170,7 +184,7 @@ fn archive(
             },
             Ok(Found::Nothing) => {},
             Err(Stop::Refuse(reason)) => {
-                files.displace(&name);
+                files.displace(&name, is_folder);
                 refused.push(Refused::new(String::from_utf8_lossy(&name), reason));
             },
             Err(Stop::Broken) => return Err(OciError::BadArchive { layer: at }),

@@ -206,6 +206,28 @@ mod tree {
     }
 
     #[test]
+    fn a_folder_that_is_refused_takes_no_file_below_it_away() {
+        let first = Tar::new()
+            .file("docs/a.md", "a")
+            .file("docs/b.md", "b")
+            .layer();
+        // `tar -cf layer.tar docs/.` writes the folder with this name.
+        let second = Tar::new()
+            .entry(EntryType::Directory, b"docs/./", b"")
+            .layer();
+        let tree = of(vec![first, second]);
+        assert_eq!(paths(&tree), ["docs/a.md", "docs/b.md"]);
+        assert_eq!(tree.refused.len(), 1);
+    }
+
+    #[test]
+    fn an_entry_that_is_refused_makes_the_names_above_it_folders() {
+        let first = Tar::new().file("a", "a file").layer();
+        let second = Tar::new().entry(EntryType::Symlink, b"a/b", b"").layer();
+        assert_eq!(paths(&of(vec![first, second])), [""; 0]);
+    }
+
+    #[test]
     fn one_path_is_never_a_file_and_a_folder() {
         let below = Tar::new()
             .file("resources/a", "a file")
