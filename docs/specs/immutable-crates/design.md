@@ -2,7 +2,7 @@
 id: c09f56a5-f125-459a-929a-e02db9b4f37e
 type: semantic
 created: '2026-12-31T05:55:54Z'
-modified: '2026-12-31T20:00:00Z'
+modified: '2026-12-31T21:00:00Z'
 namespace: specs/mcp-server
 title: "Design: template crates that a project never edits"
 description: "How generation, the program's crate, the record, the check, and the update are built, with what was checked in the source and what was not."
@@ -156,6 +156,11 @@ features `tools` and `events`.
 - `tests/safety.rs` in the server reads `mcpref_server::features::tools::registry()`. A copy of this test
   moves to the program's crate, so that the project's own tools are still tested for safety. The server's test
   stays for the samples.
+- **Built in task 3.5.** `mcpref-custom` had a safety test of its own, which the sketch above did not count. That
+  one moved: the program's test asks `app()` for every tool that the program offers, so it also reads a tool
+  from a crate that the owner adds later. The types of `mcpref-tools` give every tool that writes an audit
+  target, so the case in `scripts/check-template.sh` uses another fault that the safety kit finds: an argument
+  without a description.
 
 ### The marks and the features that were not chosen
 

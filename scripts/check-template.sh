@@ -187,6 +187,16 @@ check my-small '(mcpref|my[-_]small)[-_](https|auth|example|content(-oci(-fetch)
     just fmt
     git add -A
     just check
+    # A tool of the project that breaks a rule of the safety kit stops the project's own checks. The test is the
+    # program's, and it reads every tool that the program offers.
+    just new tool unsafe_tool
+    sed -i.bak '/The text to give back/d' crates/my-small-custom/src/unsafe_tool.rs
+    rm crates/my-small-custom/src/unsafe_tool.rs.bak
+    if cargo test --locked -p my-small --test safety >"$work/log" 2>&1; then fail "my-small passed its safety test with a tool that breaks a rule"; fi
+    grep -qF "my_small_unsafe_tool: its argument 'text' has no description" "$work/log" || fail "the safety test of my-small gave: $(tail -20 "$work/log")"
+    rm crates/my-small-custom/src/unsafe_tool.rs
+    git checkout -- crates/my-small-custom/src/lib.rs
+    [ -z "$(git status --porcelain | grep -v '^A ' || true)" ] || fail "the unsafe tool of my-small is not gone"
     just container
     image="check-template-$$"
     docker build --quiet --tag "$image" . >/dev/null
