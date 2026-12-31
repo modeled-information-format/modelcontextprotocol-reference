@@ -336,13 +336,18 @@ use std::sync::Arc;
 use clap::ArgMatches;
 use ${kit}_core::ServerBuilder;
 
-use crate::{Feature, StartError};
+use crate::{App, Feature, StartError};
 
 /// The extension.
 pub struct ${type};
 
 impl Feature for ${type} {
-    fn add(&self, _: &ArgMatches, builder: ServerBuilder) -> Result<ServerBuilder, StartError> {
+    fn add(
+        &self,
+        _: &App,
+        _: &ArgMatches,
+        builder: ServerBuilder,
+    ) -> Result<ServerBuilder, StartError> {
         Ok(builder.extension(Arc::new(${lib}_${snake}::${type})))
     }
 }
