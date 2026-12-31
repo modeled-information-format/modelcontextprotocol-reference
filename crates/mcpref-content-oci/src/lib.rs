@@ -7,10 +7,12 @@ mod digest;
 mod error;
 mod layout;
 mod limits;
+mod mount;
 mod tree;
 
 pub use digest::Digest;
 pub use error::OciError;
 pub use layout::{Artifact, Layer, read};
 pub use limits::Limits;
+pub use mount::{Kind, Mount, Mounts, Written};
 pub use tree::{Tree, tree};

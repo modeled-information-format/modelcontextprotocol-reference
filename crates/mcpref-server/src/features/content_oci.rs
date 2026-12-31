@@ -1,18 +1,122 @@
 //! Joins the OCI artifacts that an operator names to the program.
 
-use clap::ArgMatches;
-// The options of task 2.1 are the first to call the crate. Until then, this line keeps it in a build with
-// the feature, so that the feature is tested as the others are.
-use mcpref_content_oci as _;
+use std::fs;
+use std::path::PathBuf;
+
+use clap::{ArgMatches, Args, Command, FromArgMatches};
+use mcpref_content_oci::{Limits, Mounts, OciError};
 use mcpref_core::ServerBuilder;
 
 use crate::{Feature, StartError};
 
-/// The artifacts that the operator names. It has no option yet, and serves nothing.
+/// The artifacts that the operator names, each with a mount.
 pub struct Artifacts;
 
+#[derive(Args)]
+struct MountOptions {
+    /// Load the OCI artifact that this mount names, such as
+    /// type=oci,source=/layout@sha256:DIGEST,domain=handbook. Give the option once for each artifact.
+    #[arg(long, value_name = "MOUNT")]
+    mount: Vec<String>,
+    /// Add the mounts of this TOML file, which has one [[mount]] table for each.
+    #[arg(long, value_name = "FILE")]
+    mounts: Option<PathBuf>,
+    /// The most artifacts at once.
+    #[arg(long, value_name = "COUNT", default_value_t = Limits::DEFAULT.mounts)]
+    max_mounts: usize,
+    /// The most files in one artifact.
+    #[arg(long, value_name = "COUNT", default_value_t = Limits::DEFAULT.files)]
+    max_mount_files: usize,
+    /// The most bytes in one artifact, after it is unpacked.
+    #[arg(long, value_name = "BYTES", default_value_t = Limits::DEFAULT.bytes)]
+    max_mount_bytes: u64,
+}
+
 impl Feature for Artifacts {
-    fn add(&self, _: &ArgMatches, builder: ServerBuilder) -> Result<ServerBuilder, StartError> {
+    fn options(&self, command: Command) -> Command {
+        MountOptions::augment_args(command)
+    }
+
+    fn add(
+        &self,
+        options: &ArgMatches,
+        builder: ServerBuilder,
+    ) -> Result<ServerBuilder, StartError> {
+        let chosen = MountOptions::from_arg_matches(options).map_err(StartError::parts)?;
+        let limits = Limits::new(
+            chosen.max_mounts,
+            chosen.max_mount_files,
+            chosen.max_mount_bytes,
+        );
+        let mounts = chosen.read()?.check(&limits).map_err(|faults| {
+            let faults = faults.iter().map(ToString::to_string).collect();
+            StartError::Mounts { faults }
+        })?;
+        let mut faults = Faults::default();
+        for mount in &mounts {
+            if let Err(fault) = limits.tree(mount) {
+                faults.add(&mount.domain, &fault);
+            }
+        }
+        faults.settle()?;
         Ok(builder)
+    }
+}
+
+impl MountOptions {
+    /// The mounts of every form: those of the arguments, and then those of the file.
+    fn read(&self) -> Result<Mounts, StartError> {
+        let mut mounts = Mounts::default();
+        for text in &self.mount {
+            mounts.text(text);
+        }
+        if let Some(path) = &self.mounts {
+            let text = fs::read_to_string(path).map_err(|error| {
+                let fault = format!(
+                    "the file of mounts '{}' cannot be read: {error}",
+                    path.display()
+                );
+                StartError::Mounts {
+                    faults: vec![fault],
+                }
+            })?;
+            mounts.file(&text);
+        }
+        Ok(mounts)
+    }
+}
+
+/// What stops the server, from every mount.
+#[derive(Default)]
+struct Faults {
+    /// What the operator wrote is wrong.
+    mounts: Vec<String>,
+    /// An artifact is not what its digest names, or cannot be read.
+    artifacts: Vec<String>,
+}
+
+impl Faults {
+    fn add(&mut self, domain: &str, fault: &OciError) {
+        match fault {
+            OciError::NoSuchPath { .. } => self.mounts.push(fault.to_string()),
+            _ => self
+                .artifacts
+                .push(format!("the domain '{domain}': {fault}")),
+        }
+    }
+
+    /// Stops for a wrong mount first: the operator can correct it without a new artifact.
+    fn settle(self) -> Result<(), StartError> {
+        if !self.mounts.is_empty() {
+            return Err(StartError::Mounts {
+                faults: self.mounts,
+            });
+        }
+        if !self.artifacts.is_empty() {
+            return Err(StartError::Artifacts {
+                faults: self.artifacts,
+            });
+        }
+        Ok(())
     }
 }

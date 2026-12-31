@@ -72,6 +72,20 @@ pub enum StartError {
         /// Every bad file.
         files: Vec<BadFile>,
     },
+    // only: content-oci
+    /// The mounts cannot be used as the operator wrote them.
+    #[error("cannot use the mounts:{}", lines(faults))]
+    Mounts {
+        /// Each fault, with its mount.
+        faults: Vec<String>,
+    },
+    /// An artifact is not what its mount names, or cannot be read.
+    #[error("cannot load the artifacts:{}", lines(faults))]
+    Artifacts {
+        /// Each fault, with its domain.
+        faults: Vec<String>,
+    },
+    // end: content-oci
     /// Tools that write are on, with no place for the audit log.
     #[error("--allow-writes needs --audit-file, so that every change is recorded")]
     NoAuditFile,
@@ -275,6 +289,24 @@ const ON_OUTPUT: About = (
     "give --log-file or --audit-file a file of its own",
 );
 
+// only: content-oci
+const MOUNTS: About = (
+    "mount-invalid",
+    "A mount cannot be used",
+    400,
+    2,
+    "correct each mount; the reference page of mounts lists the keys and the rules",
+);
+
+const ARTIFACTS: About = (
+    "artifact-invalid",
+    "An artifact cannot be loaded",
+    400,
+    4,
+    "name the digest that the layout lists, build the artifact again, or raise a limit; --skip-bad-content does not help",
+);
+// end: content-oci
+
 impl StartError {
     const fn about(&self) -> About {
         match self {
@@ -321,6 +353,10 @@ impl StartError {
                 4,
                 "correct each file, or add --skip-bad-content to start without them",
             ),
+            // only: content-oci
+            Self::Mounts { .. } => MOUNTS,
+            Self::Artifacts { .. } => ARTIFACTS,
+            // end: content-oci
             Self::NoAuditFile => (
                 "audit-file-missing",
                 "No place for the audit log",
@@ -399,6 +435,18 @@ fn list(files: &[BadFile]) -> String {
     let line = |file: &BadFile| format!("\n  {}: {}", file.path, file.reason);
     files.iter().map(line).collect()
 }
+
+// only: content-oci
+/// One line for each fault.
+fn lines(faults: &[String]) -> String {
+    let mut lines = String::new();
+    for fault in faults {
+        lines.push_str("\n  ");
+        lines.push_str(fault);
+    }
+    lines
+}
+// end: content-oci
 
 impl fmt::Display for Problem {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

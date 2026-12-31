@@ -12,7 +12,7 @@ mod errors {
 
     fn every_problem() -> Vec<Problem> {
         let source = || io::Error::other("no");
-        let errors: [StartError; 21] = [
+        let errors = [
             StartError::usage(&usage_error()),
             StartError::SameFile { path: "x".into() },
             StartError::OnOutput { path: "x".into() },
@@ -32,6 +32,14 @@ mod errors {
                     reason: "no".to_owned(),
                 }],
             },
+            // only: content-oci
+            StartError::Mounts {
+                faults: vec!["no".to_owned()],
+            },
+            StartError::Artifacts {
+                faults: vec!["no".to_owned()],
+            },
+            // end: content-oci
             StartError::NoAuditFile,
             StartError::NoStateKey,
             network(NetworkFault::NoAuthorization),

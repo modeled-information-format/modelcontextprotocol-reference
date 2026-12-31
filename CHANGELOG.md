@@ -15,6 +15,10 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - `mcpref-content-oci` turns the layers of an artifact into files. It refuses a symbolic link, a hard link, a device, a
   pipe, a hidden file, and a path that has `..` or starts with `/`, with the words that a content folder uses.
 - `mcpref-content-oci` limits what it loads: 16 artifacts, each with 10,000 files and 64 MiB, unless the caller raises a limit.
+- With `content-oci`, the options `--mount` and `--mounts FILE` name OCI artifacts in a local layout, and
+  `--max-mounts`, `--max-mount-files`, and `--max-mount-bytes` raise the limits. One check reads the argument and the
+  TOML file, and one start names every mount that breaks a rule. The artifacts are loaded and checked, and not served yet.
+- `mcpref-content-oci` has `Limits::tree`, which gives the checked files of a checked mount to any crate.
 - A reference page for the server card and the catalog. It shows the card of this server, or in a generated project the card of
   that project.
 - Every page under `docs` is a MIF document, and has the form of its kind: prerequisites and a result in each guide, one

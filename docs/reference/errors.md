@@ -112,6 +112,30 @@ the reason. If the reason is about the folder itself, `--skip-bad-content` does 
 |---|---|---|
 | 400 | 4 | correct each file, or add --skip-bad-content to start without them |
 
+<!-- only: content-oci -->
+## mount-invalid
+
+**A mount cannot be used.** The message names every mount that breaks a rule, counted from 1, with what is
+wrong: a source without a `sha256` digest, an unknown key, a key given twice, an unknown `type` or `kind`, a
+domain that breaks the rule or that two mounts share, a `path` that has `..` or that the artifact does not
+hold, or more mounts than the limit. The mounts of `--mount` or of the variable are counted first, and then
+those of the file.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 400 | 2 | correct each mount; the reference page of mounts lists the keys and the rules |
+
+## artifact-invalid
+
+**An artifact cannot be loaded.** The message names the domain of each such mount, with the reason: the layout
+has no manifest with the digest, a file of it does not match its digest, a layer cannot be read, or the
+artifact holds more than a limit allows.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 400 | 4 | name the digest that the layout lists, build the artifact again, or raise a limit; --skip-bad-content does not help |
+
+<!-- end: content-oci -->
 ## audit-file-missing
 
 **No place for the audit log.** Tools that change something are on, and no audit file was given.

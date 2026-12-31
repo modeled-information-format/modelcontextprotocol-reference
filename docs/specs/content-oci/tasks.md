@@ -2,7 +2,7 @@
 id: 221b8e4a-8dfb-49ef-afd1-a951bb1c4024
 type: procedural
 created: '2026-12-31T06:30:00Z'
-modified: '2026-12-31T15:20:00Z'
+modified: '2026-12-31T18:00:00Z'
 namespace: specs/mcp-server
 title: "Tasks: OCI artifacts named by argument"
 description: "Five phases, each with a gate."
@@ -67,8 +67,10 @@ After this phase the crate can turn a local layout into files in memory. The ser
 
 After this phase an operator can serve local layouts by argument, by variable, and by file.
 
-- [ ] 2.1 The mount model, its text reader, its TOML reader, and the one check, with the options that raise the
+- [x] 2.1 The mount model, its text reader, its TOML reader, and the one check, with the options that raise the
   limits of task 1.5. A test for each refusal (1.1, 1.3, 1.5, 1.6, 3.7, 3.8, 6.1, 6.2)
+  - [x] 2.1.1 One public function, `Limits::tree`, from a checked mount to its checked files, which the server
+    calls for every mount. The owner asked for it on 2026-12-31, so that another crate can read a mount (8.9)
 - [ ] 2.2 `clap` with `env` in the workspace, the variables `MCPREF_MOUNT` and `MCPREF_MOUNTS_FILE`, and the help
   text. One test gives the same mounts in all three forms and compares what is served. A test shows that no
   earlier option reads a variable (1.2, 1.4, 1.7, 1.8)

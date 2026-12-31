@@ -58,6 +58,45 @@ pub enum OciError {
         /// How many were named.
         found: usize,
     },
+    /// The file of mounts is not TOML with one `[[mount]]` table for each mount.
+    #[error(
+        "the file of mounts cannot be used: {reason}: write one [[mount]] table for each mount"
+    )]
+    BadMountsFile {
+        /// What is wrong with it, with the line.
+        reason: String,
+    },
+    /// A mount breaks a rule.
+    #[error("mount {mount} cannot be used: {reason}")]
+    BadMount {
+        /// Which mount, counted from 1: first those of the arguments or of the variable, and then
+        /// those of the file.
+        mount: usize,
+        /// What is wrong with it, and what to do.
+        reason: String,
+    },
+    /// Two mounts have one domain.
+    #[error(
+        "mounts {first} and {second} both have the domain '{domain}': give each mount a domain of its own"
+    )]
+    SameDomain {
+        /// The domain.
+        domain: String,
+        /// The first mount with it, counted from 1.
+        first: usize,
+        /// The second mount with it.
+        second: usize,
+    },
+    /// The artifact has nothing at the path of the mount.
+    #[error(
+        "the artifact of the domain '{domain}' has nothing at the path '{path}': name a folder that it holds"
+    )]
+    NoSuchPath {
+        /// The domain of the mount.
+        domain: String,
+        /// The path, as the mount gives it.
+        path: String,
+    },
     /// The artifact holds more than the limit allows.
     #[error("the artifact holds more than {most} bytes: make it smaller, or raise the limit")]
     TooLarge {

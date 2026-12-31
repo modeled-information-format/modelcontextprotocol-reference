@@ -43,6 +43,10 @@ name = "subscriptions"
 required-features = ["subscriptions", "example", "stdio"]
 
 [[test]]
+name = "mounts"
+required-features = ["content-oci", "stdio"]
+
+[[test]]
 name = "own_content"
 required-features = ["content", "skills", "stdio"]
 
