@@ -190,6 +190,11 @@ Guide: [Mount content](../how-to/mount-content.md).
 |---|---|---|---|
 | `--content FOLDER` | None | None | Serve the files in this folder. They are read once, when the server starts |
 | `--skip-bad-content` | Off | Needs `--content` | Start without the files that cannot be served, instead of stopping |
+<!-- only: content-oci -->
+
+With mounts, `--skip-bad-content` needs `--content`, `--mount`, or `--mounts`. It also passes over the content of
+a mount that cannot be served. It does not excuse a wrong mount, manifest, or digest.
+<!-- end: content-oci -->
 <!-- end: content -->
 
 <!-- only: input -->

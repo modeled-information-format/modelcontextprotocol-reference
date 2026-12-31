@@ -304,6 +304,21 @@ Nothing is stored on disk, apart from the temporary layout of a fetch.
 Each error has a stable type in the form of the other start errors, and a row in the reference page of
 errors. (6.6)
 
+Built in tasks 2.1 to 2.5, the types are these:
+
+| Type | Exit code | Faults |
+|---|---|---|
+| `mount-invalid` | 2 | What the operator wrote: 1.5, 1.6, 3.5, 3.7, 3.8, 3.9, 4.2, 6.1 |
+| `artifact-invalid` | 4 | The layout, the manifest, a digest, or a limit: 2.3, 2.10, 6.2, 6.3 |
+| `content-invalid` | 4 | Content that cannot be served: 2.9. It is the type of the content folder, and one start names the files of both |
+| `content-clash` | 2 | A URI or a name that another source gives: 3.6 |
+
+The load event is `mount_loaded`, with the fields `domain`, `digest`, `prompts`, `resources`, and `skills`. An
+`Event` of the core takes only texts that are fixed in the program, so it has no place for a domain or a digest.
+The joining file writes this one event itself, to the target that the core's log reads. That log keeps only
+texts and numbers of an event and drops free text, so the rule holds without a change to the core. The other
+signals of the core, such as metrics, do not get this event. (6.4, 6.5)
+
 ## Testing strategy
 
 Every fixture is invented. A small builder in the tests writes layouts into a temporary folder, so no binary
@@ -335,7 +350,7 @@ Tests that need the real skopeo and a local registry run in `just gate`, not in 
 | A skill under a domain | 2.3 | Settled: `rmcp` accepts `skill://DOMAIN/NAME/SKILL.md` when the name in the header is `NAME`. See the table of what was checked |
 | Two skills with one name in two domains | 2.3 | Settled: `skills/list` may hold both, because `rmcp` compares URIs and not names |
 | How a clash is found | 2.4 | Settled: the core reports it when the server is built, as a fault of the program. The joining file asks the core early, and reports a clash that a mount causes as the operator's fault |
-| `--skip-bad-content` | 2.5 | The option belongs to the content feature. The crate needs a way to read it without a change to that file |
+| `--skip-bad-content` | 2.5 | Settled: the joining file reads the flag from the matches, by the name that the content feature gave it. It also replaces the option in the command, so that the option asks for `--content`, `--mount`, or `--mounts`, and no longer for `--content` alone. The file of the content feature does not change |
 | The cosign format | 3.1 | What the current cosign writes into a layout, and what skopeo needs in `registries.d` |
 | A change of the list of skills | 4.1 | `Change` has no entry for skills. Either `Change::Resources` is enough, or the core needs a new entry, which the owner must approve |
 | The base of the second image | 3.5 | The smallest image that holds skopeo and passes the scanner |

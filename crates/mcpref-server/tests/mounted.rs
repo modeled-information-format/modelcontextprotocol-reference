@@ -453,4 +453,225 @@ mod mounted {
         assert_eq!(detail.lines().count(), 7, "{detail}");
         assert!(!detail.contains("hidden\n"), "{detail}");
     }
+
+    /// A pack with a file of each fault, next to a good one of each kind.
+    const FAULTY: [(&str, &str); 9] = [
+        ("resources/good.md", "good"),
+        ("resources/.env", "hidden"),
+        ("prompts/summarize.md", PROMPT),
+        ("prompts/broken.md", "no header"),
+        ("skills/review-text/SKILL.md", SKILL),
+        ("skills/review-text/.git", "hidden"),
+        (
+            "skills/other-text/SKILL.md",
+            "---\nname: other-text\ndescription: Another\n---\nSteps\n",
+        ),
+        ("skills/SKILL.md", SKILL),
+        ("notes/a.md", "another folder"),
+    ];
+
+    /// The events in the log, without the problem at its end.
+    fn events(output: &Output) -> Vec<Value> {
+        let text = std::str::from_utf8(&output.stderr).unwrap();
+        let lines = text
+            .lines()
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok());
+        lines.filter(|line| line["event"].is_string()).collect()
+    }
+
+    #[test]
+    fn an_option_starts_the_server_without_the_bad_content_of_a_mount() {
+        let (pack, digest) = layout("skipped", &FAULTY);
+        let mounted = mount(&pack, &digest, "handbook");
+        // The option needs no content folder when a mount is named.
+        let output = run(&["--mount", &mounted, "--skip-bad-content"], &[], &lists());
+        assert_eq!(output.status.code(), Some(0), "{:?}", problem(&output));
+        let answers = read(&output);
+        assert_eq!(
+            named(&answers[0], "resources", "uri"),
+            [
+                "content:///handbook/good.md",
+                "skill://handbook/other-text/SKILL.md"
+            ]
+        );
+        assert_eq!(
+            named(&answers[2], "prompts", "name"),
+            ["handbook_summarize"]
+        );
+        // A skill that lost a file is not served at all.
+        assert_eq!(
+            named(&answers[3], "skills", "uri"),
+            ["skill://handbook/other-text/SKILL.md"]
+        );
+        let events = events(&output);
+        let skipped: Vec<_> = events
+            .iter()
+            .filter(|e| e["event"] == "content_skipped")
+            .collect();
+        assert_eq!(skipped.len(), 1, "{events:?}");
+        assert_eq!(
+            (&skipped[0]["subject"], &skipped[0]["count"]),
+            (&json!("mounts"), &json!(6))
+        );
+        assert_eq!(skipped[0]["level"], "warn");
+        // The variable names a mount as well as the option does.
+        let variable = run(&["--skip-bad-content"], &[("MCPREF_MOUNT", &mounted)], &[]);
+        assert_eq!(variable.status.code(), Some(0), "{:?}", problem(&variable));
+        // Without a folder and without a mount, there is nothing to pass over.
+        let alone = run(&["--skip-bad-content"], &[], &[]);
+        assert_eq!(alone.status.code(), Some(2));
+        assert_eq!(problem(&alone).0, "usage-invalid");
+    }
+
+    #[test]
+    fn the_option_does_not_excuse_a_wrong_digest_a_wrong_manifest_or_a_wrong_mount() {
+        let (pack, digest) = layout("not-excused", &FAULTY);
+        let stopped = |mounted: &str, code: i32, kind: &str| {
+            let output = run(&["--mount", mounted, "--skip-bad-content"], &[], &[]);
+            assert_eq!(output.status.code(), Some(code));
+            assert_eq!(output.stdout, b"");
+            assert_eq!(problem(&output).0, kind, "{:?}", problem(&output));
+        };
+        stopped(
+            &format!("{},path=elsewhere", mount(&pack, &digest, "a")),
+            2,
+            "mount-invalid",
+        );
+        stopped(
+            &mount(&pack, &Digest::of(b"another manifest"), "a"),
+            4,
+            "artifact-invalid",
+        );
+        // A manifest that is not what OCI describes.
+        let broken = Digest::of(b"{}");
+        fs::write(pack.join("blobs/sha256").join(broken.hex()), "{}").unwrap();
+        let index = format!(r#"{{"manifests":[{{"digest":"{broken}"}}]}}"#);
+        fs::write(pack.join("index.json"), index).unwrap();
+        stopped(&mount(&pack, &broken, "a"), 4, "artifact-invalid");
+        // A blob with changed bytes under its old digest.
+        let (changed, digest) = layout("not-excused-changed", &FAULTY);
+        let blob = changed.join("blobs/sha256").join(Digest::of(b"good").hex());
+        fs::write(blob, "changed").unwrap();
+        stopped(&mount(&changed, &digest, "a"), 4, "artifact-invalid");
+    }
+
+    #[test]
+    fn one_start_names_the_bad_files_of_the_folder_and_of_every_mount() {
+        let (pack, digest) = layout(
+            "all-bad",
+            &[("resources/.env", "hidden"), ("resources/a.md", "a")],
+        );
+        let (other, other_digest) = layout("all-bad-other", &[("prompts/broken.md", "no header")]);
+        let content = folder("all-bad-content");
+        fs::create_dir_all(content.join("resources")).unwrap();
+        fs::write(content.join("resources/.hidden"), "hidden").unwrap();
+        let first = mount(&pack, &digest, "first");
+        let second = mount(&other, &other_digest, "second");
+        let mounts = ["--mount", &first, "--mount", &second];
+        let both = run(
+            &[&["--content", content.to_str().unwrap()], mounts.as_slice()].concat(),
+            &[],
+            &[],
+        );
+        assert_eq!(both.status.code(), Some(4));
+        let (kind, detail) = problem(&both);
+        assert_eq!(kind, "content-invalid");
+        for line in [
+            "\n  resources/.hidden: ",
+            "\n  mount 'first': resources/.env: ",
+            "\n  mount 'second': prompts/broken.md: ",
+        ] {
+            assert!(detail.contains(line), "{line}: {detail}");
+        }
+        assert_eq!(detail.lines().count(), 4, "{detail}");
+        let only_mounts = run(&mounts, &[], &[]);
+        let (kind, detail) = problem(&only_mounts);
+        assert_eq!(kind, "content-invalid");
+        assert!(
+            detail.starts_with("cannot serve all of the content of the mounts:"),
+            "{detail}"
+        );
+        assert_eq!(detail.lines().count(), 3, "{detail}");
+    }
+
+    #[test]
+    fn the_log_of_a_load_names_the_domain_the_digest_and_the_counts_and_holds_no_content() {
+        const MARK: &str = "marked-51d2";
+        let prompt = PROMPT.replace("Sum up", MARK);
+        let files = [
+            ("resources/marked-51d2-name.md", MARK),
+            ("resources/second.md", MARK),
+            ("prompts/summarize.md", prompt.as_str()),
+            ("skills/review-text/SKILL.md", SKILL),
+            ("skills/review-text/marked-51d2.md", MARK),
+            ("resources/.env", MARK),
+        ];
+        let (pack, digest) = layout("logged", &files);
+        let handbook = mount(&pack, &digest, "handbook");
+        let docs = format!(
+            "{},path=resources,kind=resources",
+            mount(&pack, &digest, "docs")
+        );
+        let options = [
+            "--mount",
+            &handbook,
+            "--mount",
+            &docs,
+            "--skip-bad-content",
+            "--log-level",
+            "debug",
+        ];
+        let variables = [("MCPREF_UNUSED", MARK), ("HOME", "/marked-51d2-home")];
+        let requests = [
+            (
+                "resources/read",
+                json!({"uri": "content:///handbook/second.md"}),
+            ),
+            (
+                "prompts/get",
+                json!({"name": "handbook_summarize", "arguments": {"text": MARK}}),
+            ),
+        ];
+        let output = run(&options, &variables, &requests);
+        assert_eq!(output.status.code(), Some(0), "{:?}", problem(&output));
+        assert!(String::from_utf8_lossy(&output.stdout).contains(MARK));
+        let events = events(&output);
+        let loaded: Vec<_> = events
+            .iter()
+            .filter(|e| e["event"] == "mount_loaded")
+            .collect();
+        assert_eq!(loaded.len(), 2, "{events:?}");
+        let expected = |domain: &str, prompts: u64, resources: u64, skills: u64| {
+            json!({
+                "event": "mount_loaded", "level": "info", "domain": domain, "digest": digest.to_string(),
+                "prompts": prompts, "resources": resources, "skills": skills,
+            })
+        };
+        let without_time = |event: &Value| {
+            let mut event = event.clone();
+            assert!(event.as_object_mut().unwrap().remove("at").is_some());
+            event
+        };
+        assert_eq!(without_time(loaded[0]), expected("handbook", 1, 2, 2));
+        assert_eq!(without_time(loaded[1]), expected("docs", 0, 2, 0));
+        // Not a word of a file, of its name, or of a variable.
+        let log = String::from_utf8_lossy(&output.stderr);
+        assert!(!log.contains("51d2"), "{log}");
+        assert!(
+            !log.contains("second.md") && !log.contains(pack.to_str().unwrap()),
+            "{log}"
+        );
+    }
+
+    #[test]
+    fn a_start_that_fails_logs_no_load() {
+        let (pack, digest) = layout("no-load", &[("resources/.env", "hidden")]);
+        let output = run(&["--mount", &mount(&pack, &digest, "handbook")], &[], &[]);
+        assert_eq!(output.status.code(), Some(4));
+        let events = events(&output);
+        assert!(
+            events.iter().all(|event| event["event"] != "mount_loaded"),
+            "{events:?}"
+        );
+    }
 }

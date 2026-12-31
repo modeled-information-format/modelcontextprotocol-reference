@@ -5,10 +5,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use clap::parser::ValueSource;
-use clap::{ArgMatches, Args, Command, FromArgMatches};
+use clap::{Arg, ArgAction, ArgGroup, ArgMatches, Args, Command, FromArgMatches};
 use mcpref_content::Refused;
 use mcpref_content_oci::{Domain, Domains, Kind, Limits, Make, Mounts, OciError};
+use mcpref_core::log::Event;
 use mcpref_core::{BuildError, ServerBuilder};
+use tracing::Level;
 
 use crate::{BadFile, Feature, StartError};
 
@@ -42,6 +44,15 @@ const MAKERS: &[(Kind, Make)] = &[
     }),
     // end: skills
 ];
+
+/// The option that starts the server without bad content, as the content feature names it.
+const SKIP: &str = "skip_bad_content";
+
+/// The options that name content: the folder, and the mounts.
+const SOURCES: &str = "content_sources";
+
+/// The target of this program's own events, which `mcpref_core::log` writes and nothing else.
+const EVENTS: &str = "mcpref::event";
 
 /// The artifacts that the operator names, each with a mount.
 pub struct Artifacts;
@@ -79,7 +90,19 @@ struct MountOptions {
 
 impl Feature for Artifacts {
     fn options(&self, command: Command) -> Command {
+        // The option of the content folder is for the content of a mount too. It asked for a folder, and now
+        // asks for a folder or a mount. The content feature comes first, so the option is there.
+        let skip = Arg::new(SKIP)
+            .long("skip-bad-content")
+            .action(ArgAction::SetTrue)
+            .requires(SOURCES)
+            .help("Start without the files that cannot be served, instead of stopping");
+        let sources = ArgGroup::new(SOURCES)
+            .args(["content", "mount", "mounts"])
+            .multiple(true);
         MountOptions::augment_args(command)
+            .mut_arg(SKIP, |_| skip)
+            .group(sources)
     }
 
     fn add(
@@ -101,18 +124,22 @@ impl Feature for Artifacts {
             return Ok(builder);
         }
         let mut faults = Faults::default();
+        let mut loaded = Vec::new();
         let domains = Arc::new(Domains::default());
         for mount in &mounts {
-            let loaded = Domain::load(mount, &limits, MAKERS).and_then(|(domain, refused)| {
+            let added = Domain::load(mount, &limits, MAKERS).and_then(|(domain, refused)| {
                 faults.refuse(&mount.domain, refused);
+                loaded.push(Loaded::new(&mount.domain, &domain));
                 domains.add(&mount.domain, domain)
             });
-            if let Err(fault) = loaded {
+            if let Err(fault) = added {
                 faults.add(&mount.domain, &fault);
             }
         }
-        faults.settle()?;
-        join(builder, &domains)
+        faults.settle(options.get_flag(SKIP))?;
+        let builder = join(builder, &domains)?;
+        loaded.iter().for_each(Loaded::log);
+        Ok(builder)
     }
 }
 
@@ -171,6 +198,41 @@ impl MountOptions {
     }
 }
 
+/// What the log says about a mount that was loaded: nothing that its files hold.
+struct Loaded {
+    domain: String,
+    digest: String,
+    /// How many files it holds of each kind, in the order of [`Kind::ALL`].
+    counts: [u64; 3],
+}
+
+impl Loaded {
+    fn new(name: &str, domain: &Domain) -> Self {
+        let count = |kind| u64::try_from(domain.count(kind)).unwrap_or(u64::MAX);
+        Self {
+            domain: name.to_owned(),
+            digest: domain.digest().to_string(),
+            counts: Kind::ALL.map(count),
+        }
+    }
+
+    /// The event of the core has no place for a domain or a digest, so this one is written here. The log takes
+    /// only texts and numbers from it, as from every event.
+    fn log(&self) {
+        let [prompts, resources, skills] = self.counts;
+        tracing::event!(
+            target: EVENTS,
+            Level::INFO,
+            event = "mount_loaded",
+            domain = self.domain.as_str(),
+            digest = self.digest.as_str(),
+            prompts,
+            resources,
+            skills,
+        );
+    }
+}
+
 /// What stops the server, from every mount.
 #[derive(Default)]
 struct Faults {
@@ -202,8 +264,10 @@ impl Faults {
         }));
     }
 
-    /// Stops for a wrong mount first: the operator can correct it without a new artifact.
-    fn settle(self) -> Result<(), StartError> {
+    /// Stops for a wrong mount first: the operator can correct it without a new artifact. Only content that
+    /// cannot be served is passed over when the operator asks for that: a wrong mount, manifest, or digest
+    /// always stops the server.
+    fn settle(self, skip_bad_content: bool) -> Result<(), StartError> {
         if !self.mounts.is_empty() {
             return Err(StartError::Mounts {
                 faults: self.mounts,
@@ -214,9 +278,17 @@ impl Faults {
                 faults: self.artifacts,
             });
         }
-        if !self.files.is_empty() {
-            return Err(StartError::MountContent { files: self.files });
+        if self.files.is_empty() {
+            return Ok(());
         }
-        Ok(())
+        if skip_bad_content {
+            let count = u64::try_from(self.files.len()).unwrap_or(u64::MAX);
+            Event::new("content_skipped")
+                .subject("mounts")
+                .count(count)
+                .warn();
+            return Ok(());
+        }
+        Err(StartError::MountContent { files: self.files })
     }
 }
