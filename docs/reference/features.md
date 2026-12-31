@@ -81,6 +81,8 @@ themselves, and come with the features that need them.
 | `resources` | Files that an application reads | None | Yes | [Mount content](../how-to/mount-content.md) |
 | `prompts` | Prompts that a person chooses | None | Yes | [Mount content](../how-to/mount-content.md) |
 | `skills` | Steps that a model follows, with their files | `resources` | No | [Mount content](../how-to/mount-content.md) |
+| `content-oci` | OCI artifacts that the operator names when the server starts. It serves nothing yet | None | No | [ADR-011](../adr/ADR-011-feature-loads-artifacts-named-by-argument.md) |
+| `content-oci-fetch` | Lets skopeo fetch such an artifact from a registry. It does nothing yet | `content-oci` | No | [ADR-011](../adr/ADR-011-feature-loads-artifacts-named-by-argument.md) |
 | `completion` | Suggested values while a person fills in a prompt or the address of a resource | `prompts` | No | [Mount content](../how-to/mount-content.md) |
 | `input` | A tool asks the user before it goes on | `tools` | No | [Ask the user](../how-to/ask-the-user.md) |
 | `tasks` | A tool goes on working after its answer | `tools` | No | [Run long work as a task](../how-to/run-long-work.md) |

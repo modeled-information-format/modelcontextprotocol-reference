@@ -267,7 +267,7 @@ Tests that need the real skopeo and a local registry run in `just gate`, not in 
 
 | Point | Task | What to find out |
 |---|---|---|
-| The tar and gzip crates | 1.2 | Which pure-Rust crates pass `cargo deny` and the lints |
+| The tar and gzip crates | 1.3 | Which pure-Rust crates pass `cargo deny` and the lints |
 | A skill under a domain | 2.3 | Whether `rmcp` accepts `skill://DOMAIN/NAME/SKILL.md` when the name in the header is `NAME` |
 | Two skills with one name in two domains | 2.3 | Whether `skills/list` may hold both. If not, the name must carry the domain too |
 | How a clash is found | 2.4 | Whether the core reports two providers that own one URI, or the crate must compare |

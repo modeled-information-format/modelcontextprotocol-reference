@@ -1,0 +1,23 @@
+[package]
+name = "mcpref-content-oci"
+description = "Safe reading of OCI artifacts that an operator names"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "../../README.md"
+keywords = ["mcp", "server", "protocol"]
+categories = ["network-programming"]
+publish = false
+
+[features]
+# Lets skopeo fetch an artifact from a registry. Without it, the crate starts no other program.
+fetch = []
+
+[lints]
+workspace = true
+
+[dependencies]
+sha2.workspace = true
+thiserror.workspace = true
