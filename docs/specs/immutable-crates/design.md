@@ -144,12 +144,16 @@ Cargo makes every path dependency inside the workspace folder a member of the wo
 `--workspace` would build all 24 crates. The template's `justfile` uses `--workspace --all-features` for the
 tests, the lint, the coverage, the documentation, and the check of the oldest Rust.
 
-- The `justfile` of a project names the project's three crates with `-p`. Cargo then builds those and what they
-  need. The template's own `justfile` keeps `--workspace`, between marks. (2.6)
-- The coverage limit of 90% then counts the project's crates only.
+- The `justfile` of a project names, with `-p`, the project's crates and each template crate that a chosen
+  feature needs. Cargo then builds those and what they need, and no crate that was not chosen. Generation
+  writes the names in place of `--workspace`. The template's own `justfile` keeps `--workspace`. (2.6)
+- Only the project's crates are formatted.
+- The coverage limit of 90% counts the named crates, as it did when the other crates were removed.
 - The lock file still names the dependencies of every template crate, and `cargo deny` reads all of them.
-- **Not tested.** Row 8 of the spike built one crate with `cargo build`. Nobody has run `just check` in such
-  a project. Task 2.4 does this before any other task builds on it.
+- **Tested in task 2.4.** The first plan named only the project's three crates. With those, the smallest
+  project passed `just check`, and its build held `mcpref-core`, `mcpref-server`, and `mcpref-stdio` only.
+  But a project with HTTP, skills, and prompts reached 85.57% line coverage and failed, because the tests of
+  the server alone do not cover it. With every chosen crate named, the same project reached 93.89%.
 
 ## Names
 
@@ -287,7 +291,7 @@ The owner's list came before the spike. The spike and the source change it in th
 
 | Question | Task |
 |---|---|
-| Whether `-p` for three crates keeps every crate that was not chosen out of the build, the lint, and the coverage | 2.4 |
+| Whether `-p` keeps every crate that was not chosen out of the build, the lint, and the coverage. Settled: it does, when each chosen crate is named | 2.4 |
 | Whether generation can learn the template's commit | 4.1 |
 | How `App` takes a feature that the project adds | 3.6 |
 | Whether the metrics can take their prefix at run time without a change to their names in the pages | 3.4 |
@@ -297,7 +301,7 @@ The owner's list came before the spike. The spike and the source change it in th
 
 | Risk | What limits it |
 |---|---|
-| A project builds crates that were not chosen | Task 2.4 tests it first. If `-p` is not enough, Option 2 of ADR-014 is the way back |
+| A project builds crates that were not chosen | Task 2.4 tested it: `-p` is enough. `scripts/check-template.sh` proves it for the smallest project on every run |
 | The library of the server changes often, and each change breaks projects | It is small: one type. The changelog marks each change |
 | A developer edits a template crate to fix something fast | The check fails, and names the page that says what to do |
 | The update replaces a crate, and the project's crates no longer compile | The skill repairs them on a branch, and `just check` decides |
