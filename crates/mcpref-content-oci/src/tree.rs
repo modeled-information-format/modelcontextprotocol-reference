@@ -27,19 +27,25 @@ pub struct Tree {
 /// # Errors
 ///
 /// [`OciError::BadArchive`] when a layer is not a tar archive that can be read to its end.
-pub fn tree(artifact: &Artifact) -> Result<Tree, OciError> {
-    let mut files = BTreeMap::new();
+/// [`OciError::TooManyFiles`] when the artifact holds more than `most` files. It stops there, and
+/// reads no more.
+pub fn tree(artifact: &Artifact, most: usize) -> Result<Tree, OciError> {
+    let mut files = Files {
+        found: BTreeMap::new(),
+        most,
+    };
     let mut refused = Vec::new();
     for (at, layer) in artifact.layers.iter().enumerate() {
         match layer {
             Layer::Archive(bytes) => archive(bytes, at, &mut files, &mut refused)?,
             Layer::File { path, bytes } => match clean(path.as_bytes()) {
-                Ok(path) => drop(files.insert(path, bytes.clone())),
+                Ok(path) => files.add(path, bytes.clone())?,
                 Err(reason) => refused.push(Refused::new(path, reason)),
             },
         }
     }
     let files = files
+        .found
         .into_iter()
         .map(|(path, bytes)| File::new(path, bytes));
     Ok(Tree {
@@ -48,11 +54,28 @@ pub fn tree(artifact: &Artifact) -> Result<Tree, OciError> {
     })
 }
 
+/// The files so far, by path.
+struct Files {
+    found: BTreeMap<String, Vec<u8>>,
+    most: usize,
+}
+
+impl Files {
+    /// Adds a file, or puts it in the place of an earlier one with the same path.
+    fn add(&mut self, path: String, bytes: Vec<u8>) -> Result<(), OciError> {
+        if self.found.len() >= self.most && !self.found.contains_key(&path) {
+            return Err(OciError::TooManyFiles { most: self.most });
+        }
+        self.found.insert(path, bytes);
+        Ok(())
+    }
+}
+
 /// Reads every entry of one tar layer.
 fn archive(
     bytes: &[u8],
     at: usize,
-    files: &mut BTreeMap<String, Vec<u8>>,
+    files: &mut Files,
     refused: &mut Vec<Refused>,
 ) -> Result<(), OciError> {
     let bad = |_| OciError::BadArchive { layer: at };
@@ -61,7 +84,7 @@ fn archive(
         let mut entry = entry.map_err(bad)?;
         let name = entry.path_bytes().into_owned();
         match serve(&mut entry, &name) {
-            Ok(Some((path, bytes))) => drop(files.insert(path, bytes)),
+            Ok(Some((path, bytes))) => files.add(path, bytes)?,
             Ok(None) => {},
             Err(Stop::Refuse(reason)) => {
                 refused.push(Refused::new(String::from_utf8_lossy(&name), reason));

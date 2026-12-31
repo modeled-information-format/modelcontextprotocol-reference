@@ -42,6 +42,22 @@ pub enum OciError {
         /// Which layer of the manifest, counted from 0.
         layer: usize,
     },
+    /// The artifact holds more files than the limit allows.
+    #[error("the artifact holds more than {most} files: make it smaller, or raise the limit")]
+    TooManyFiles {
+        /// The limit.
+        most: usize,
+    },
+    /// The operator named more artifacts than the limit allows.
+    #[error(
+        "{found} artifacts were named, and the limit is {most}: name fewer, or raise the limit"
+    )]
+    TooManyMounts {
+        /// The limit.
+        most: usize,
+        /// How many were named.
+        found: usize,
+    },
     /// The artifact holds more than the limit allows.
     #[error("the artifact holds more than {most} bytes: make it smaller, or raise the limit")]
     TooLarge {

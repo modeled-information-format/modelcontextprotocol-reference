@@ -6,6 +6,9 @@ mod tree {
     use mcpref_content_oci::{Artifact, Digest, Layer, OciError, Tree, tree};
     use tar::{Builder, EntryType, Header};
 
+    /// More files than any test here has.
+    const MOST: usize = 100;
+
     /// An archive under construction.
     struct Tar(Builder<Vec<u8>>);
 
@@ -39,7 +42,7 @@ mod tree {
     }
 
     fn of(layers: Vec<Layer>) -> Tree {
-        tree(&Artifact::new(Digest::of(b"invented"), layers)).unwrap()
+        tree(&Artifact::new(Digest::of(b"invented"), layers), MOST).unwrap()
     }
 
     fn paths(tree: &Tree) -> Vec<&str> {
@@ -110,6 +113,37 @@ mod tree {
             File::new("c.md", "a plain blob"),
         ];
         assert_eq!(tree.files, expected);
+    }
+
+    #[test]
+    fn more_files_than_the_limit_are_an_error() {
+        let layer = Tar::new()
+            .file("a.md", "a")
+            .file("b.md", "b")
+            .file("c.md", "c")
+            .layer();
+        let artifact = Artifact::new(Digest::of(b"invented"), vec![layer]);
+        assert_eq!(tree(&artifact, 2), Err(OciError::TooManyFiles { most: 2 }));
+        assert_eq!(tree(&artifact, 3).unwrap().files.len(), 3);
+    }
+
+    #[test]
+    fn a_file_that_replaces_another_is_counted_once() {
+        let first = Tar::new().file("a.md", "first").file("b.md", "b").layer();
+        let second = Tar::new().file("a.md", "second").layer();
+        let artifact = Artifact::new(Digest::of(b"invented"), vec![first, second]);
+        assert_eq!(tree(&artifact, 2).unwrap().files.len(), 2);
+    }
+
+    #[test]
+    fn a_refused_entry_is_not_counted() {
+        let layer = Tar::new()
+            .file("a.md", "a")
+            .file(".env", "x")
+            .file(".git", "x")
+            .layer();
+        let artifact = Artifact::new(Digest::of(b"invented"), vec![layer]);
+        assert_eq!(tree(&artifact, 1).unwrap().refused.len(), 2);
     }
 
     #[test]
@@ -199,13 +233,13 @@ mod tree {
         };
         bytes.truncate(700);
         let broken = Artifact::new(Digest::of(b"invented"), vec![Layer::Archive(bytes)]);
-        assert_eq!(tree(&broken), Err(OciError::BadArchive { layer: 0 }));
+        assert_eq!(tree(&broken, MOST), Err(OciError::BadArchive { layer: 0 }));
     }
 
     #[test]
     fn bytes_that_are_no_archive_are_an_error() {
         let noise = Artifact::new(Digest::of(b"invented"), vec![Layer::Archive(vec![7; 2048])]);
-        assert_eq!(tree(&noise), Err(OciError::BadArchive { layer: 0 }));
+        assert_eq!(tree(&noise, MOST), Err(OciError::BadArchive { layer: 0 }));
     }
 
     #[test]
@@ -231,10 +265,8 @@ mod tree {
                 let at = usize::from(next()) * 4 % bytes.len();
                 bytes[at] = next();
             }
-            let Ok(tree) = tree(&Artifact::new(
-                Digest::of(b"invented"),
-                vec![Layer::Archive(bytes)],
-            )) else {
+            let changed = Artifact::new(Digest::of(b"invented"), vec![Layer::Archive(bytes)]);
+            let Ok(tree) = tree(&changed, MOST) else {
                 continue;
             };
             for file in &tree.files {
