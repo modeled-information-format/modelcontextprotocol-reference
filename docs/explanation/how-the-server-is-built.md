@@ -84,9 +84,9 @@ Some features need others, and Cargo then adds them. Skills, for example, reach 
 turns on `resources`.
 <!-- end: skills -->
 
-A project that was made from the template goes one step further: the code of the features that nobody chose is not in it at all. The
-price is that a feature cannot be added later by a command. To get one, you make a new project with it, and move your own crates
-there.
+A project that was made from the template goes one step further: the server there does not know the features that nobody chose.
+Their crates are still in the project, with the names and the files that the template gave them. The price is that a feature cannot be added later by a command. To get one, you make a new project with it, and
+move your own crates there.
 
 <!-- only: template -->
 The tool that makes a project, `cargo-generate`, has a price as well: it cannot bring later fixes of the template into a

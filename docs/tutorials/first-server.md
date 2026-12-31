@@ -82,8 +82,8 @@ Replace everything in `crates/trails-custom/src/plan_walk.rs` with this:
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use trails_core::CallContext;
-use trails_tools::{ReadTool, Registry, Text, ToolError};
+use mcpref_core::CallContext;
+use mcpref_tools::{ReadTool, Registry, Text, ToolError};
 
 /// Adds the tool to the server.
 pub fn register(registry: &mut Registry) {
@@ -131,7 +131,7 @@ impl ReadTool for Tool {
 
 #[cfg(test)]
 mod tests {
-    use trails_core::Caller;
+    use mcpref_core::Caller;
 
     use super::*;
 
