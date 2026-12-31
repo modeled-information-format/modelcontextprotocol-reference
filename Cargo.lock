@@ -1148,6 +1148,7 @@ name = "mcpref-content-oci"
 version = "0.1.0"
 dependencies = [
  "flate2",
+ "mcpref-content",
  "serde",
  "serde_json",
  "sha2",

@@ -1,0 +1,236 @@
+//! The files of an artifact, and what is refused. Every archive here is invented.
+
+#[cfg(test)]
+mod tree {
+    use mcpref_content::File;
+    use mcpref_content_oci::{Artifact, Digest, Layer, OciError, Tree, tree};
+    use tar::{Builder, EntryType, Header};
+
+    /// An archive under construction.
+    struct Tar(Builder<Vec<u8>>);
+
+    impl Tar {
+        fn new() -> Self {
+            Self(Builder::new(Vec::new()))
+        }
+
+        /// Adds an entry with this exact name, also one that `tar` itself would refuse to write.
+        fn entry(mut self, kind: EntryType, name: &[u8], content: &[u8]) -> Self {
+            let mut header = Header::new_ustar();
+            header.as_old_mut().name[..name.len()].copy_from_slice(name);
+            header.set_entry_type(kind);
+            header.set_size(content.len().try_into().unwrap());
+            header.set_mode(0o644);
+            if matches!(kind, EntryType::Symlink | EntryType::Link) {
+                header.set_link_name("elsewhere").unwrap();
+            }
+            header.set_cksum();
+            self.0.append(&header, content).unwrap();
+            self
+        }
+
+        fn file(self, name: &str, content: &str) -> Self {
+            self.entry(EntryType::Regular, name.as_bytes(), content.as_bytes())
+        }
+
+        fn layer(self) -> Layer {
+            Layer::Archive(self.0.into_inner().unwrap())
+        }
+    }
+
+    fn of(layers: Vec<Layer>) -> Tree {
+        tree(&Artifact::new(Digest::of(b"invented"), layers)).unwrap()
+    }
+
+    fn paths(tree: &Tree) -> Vec<&str> {
+        tree.files.iter().map(|file| file.path.as_str()).collect()
+    }
+
+    /// The one reason for which a layer with this entry refuses it.
+    fn reason(kind: EntryType, name: &[u8]) -> String {
+        let tree = of(vec![
+            Tar::new()
+                .file("kept.md", "kept")
+                .entry(kind, name, b"")
+                .layer(),
+        ]);
+        assert_eq!(paths(&tree), ["kept.md"], "{name:?}");
+        assert_eq!(tree.refused.len(), 1, "{name:?}");
+        tree.refused[0].reason.clone()
+    }
+
+    #[test]
+    fn the_files_of_a_layer_are_served_sorted_and_folders_are_not() {
+        let layer = Tar::new()
+            .entry(EntryType::Directory, b"./", b"")
+            .entry(EntryType::Directory, b"resources/", b"")
+            .file("./resources/notes.md", "notes")
+            .file("resources/guide.md", "a guide")
+            .layer();
+        let tree = of(vec![layer]);
+        let expected = [
+            File::new("resources/guide.md", "a guide"),
+            File::new("resources/notes.md", "notes"),
+        ];
+        assert_eq!(tree.files, expected);
+        assert_eq!(tree.refused, []);
+    }
+
+    #[test]
+    fn a_later_layer_replaces_a_file_of_an_earlier_one() {
+        let first = Tar::new()
+            .file("a.md", "first")
+            .file("b.md", "only here")
+            .layer();
+        let second = Tar::new().file("a.md", "second").layer();
+        let third = Layer::File {
+            path: "c.md".to_owned(),
+            bytes: b"a plain blob".to_vec(),
+        };
+        let tree = of(vec![first, second, third]);
+        let expected = [
+            File::new("a.md", "second"),
+            File::new("b.md", "only here"),
+            File::new("c.md", "a plain blob"),
+        ];
+        assert_eq!(tree.files, expected);
+    }
+
+    #[test]
+    fn a_symbolic_link_is_refused() {
+        assert!(reason(EntryType::Symlink, b"link.md").contains("symbolic link"));
+    }
+
+    #[test]
+    fn a_hard_link_is_refused() {
+        assert!(reason(EntryType::Link, b"link.md").contains("hard link"));
+    }
+
+    #[test]
+    fn a_device_is_refused() {
+        assert!(reason(EntryType::Char, b"device").contains("special file"));
+        assert!(reason(EntryType::Block, b"device").contains("special file"));
+    }
+
+    #[test]
+    fn a_pipe_is_refused() {
+        assert!(reason(EntryType::Fifo, b"pipe").contains("special file"));
+    }
+
+    #[test]
+    fn a_hidden_file_is_refused_and_so_is_a_file_in_a_hidden_folder() {
+        assert!(reason(EntryType::Regular, b".env").contains("hidden"));
+        assert!(reason(EntryType::Regular, b"resources/.git/config").contains("hidden"));
+        assert!(reason(EntryType::Regular, b".wh.guide.md").contains("hidden"));
+    }
+
+    #[test]
+    fn a_path_that_leaves_the_artifact_is_refused() {
+        assert!(reason(EntryType::Regular, b"../escape.md").contains("'..'"));
+        assert!(reason(EntryType::Regular, b"resources/../../escape.md").contains("'..'"));
+        assert!(reason(EntryType::Directory, b"resources/..").contains("'..'"));
+    }
+
+    #[test]
+    fn a_path_from_the_root_is_refused() {
+        assert!(reason(EntryType::Regular, b"/etc/passwd").contains("starts with '/'"));
+    }
+
+    #[test]
+    fn a_name_that_is_not_plain_is_refused() {
+        assert!(reason(EntryType::Regular, b"a//b.md").contains("empty name"));
+        assert!(reason(EntryType::Regular, b"a/./b.md").contains("empty name"));
+        assert!(reason(EntryType::Regular, b"a\\b.md").contains("backslash"));
+        assert!(reason(EntryType::Regular, b"a\nb.md").contains("control character"));
+        assert!(reason(EntryType::Regular, b"a\xffb.md").contains("UTF-8"));
+        assert!(reason(EntryType::Regular, b"./").contains("no name"));
+    }
+
+    #[test]
+    fn the_title_of_a_plain_blob_is_checked_as_a_path_in_an_archive_is() {
+        for path in [
+            "../escape.md",
+            "/etc/passwd",
+            ".env",
+            "docs/.hidden/a.md",
+            "",
+        ] {
+            let blob = Layer::File {
+                path: path.to_owned(),
+                bytes: b"x".to_vec(),
+            };
+            let tree = of(vec![blob]);
+            assert_eq!(tree.files, [], "{path}");
+            assert_eq!(tree.refused.len(), 1, "{path}");
+        }
+    }
+
+    #[test]
+    fn a_refusal_names_the_path_as_the_archive_writes_it() {
+        let tree = of(vec![
+            Tar::new()
+                .entry(EntryType::Symlink, b"resources/link.md", b"")
+                .layer(),
+        ]);
+        assert_eq!(tree.refused[0].path, "resources/link.md");
+    }
+
+    #[test]
+    fn an_archive_that_ends_too_soon_is_an_error() {
+        let Layer::Archive(mut bytes) = Tar::new().file("a.md", &"long ".repeat(400)).layer()
+        else {
+            return;
+        };
+        bytes.truncate(700);
+        let broken = Artifact::new(Digest::of(b"invented"), vec![Layer::Archive(bytes)]);
+        assert_eq!(tree(&broken), Err(OciError::BadArchive { layer: 0 }));
+    }
+
+    #[test]
+    fn bytes_that_are_no_archive_are_an_error() {
+        let noise = Artifact::new(Digest::of(b"invented"), vec![Layer::Archive(vec![7; 2048])]);
+        assert_eq!(tree(&noise), Err(OciError::BadArchive { layer: 0 }));
+    }
+
+    #[test]
+    fn any_bytes_give_a_tree_or_an_error_and_never_a_path_that_leaves() {
+        // A small generator with a fixed start, so that the test is the same on every run.
+        let mut state = 0x2545_f491_4f6c_dd1d_u64;
+        let mut next = move || {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            state.to_le_bytes()[0]
+        };
+        let Layer::Archive(good) = Tar::new()
+            .file("resources/a.md", "a")
+            .file("b.md", "b")
+            .layer()
+        else {
+            return;
+        };
+        for _ in 0..2000 {
+            let mut bytes = good.clone();
+            for _ in 0..4 {
+                let at = usize::from(next()) * 4 % bytes.len();
+                bytes[at] = next();
+            }
+            let Ok(tree) = tree(&Artifact::new(
+                Digest::of(b"invented"),
+                vec![Layer::Archive(bytes)],
+            )) else {
+                continue;
+            };
+            for file in &tree.files {
+                let names: Vec<&str> = file.path.split('/').collect();
+                assert!(
+                    names
+                        .iter()
+                        .all(|name| !name.is_empty() && !name.starts_with('.')),
+                    "{}",
+                    file.path
+                );
+            }
+        }
+    }
+}
