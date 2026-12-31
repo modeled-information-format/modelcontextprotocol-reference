@@ -91,3 +91,6 @@ temporal:
 | [ADR-008](adr/ADR-008-script-sets-up-a-project.md) | A script sets up a generated project | Accepted |
 | [ADR-009](adr/ADR-009-platform-mounts-content.md) | The platform mounts the content, and the server never downloads it | Accepted |
 | [ADR-010](adr/ADR-010-stop-on-bad-content.md) | The server stops when content is bad | Accepted |
+| [ADR-011](adr/ADR-011-feature-loads-artifacts-named-by-argument.md) | An optional feature loads OCI artifacts named by argument | Accepted |
+| [ADR-012](adr/ADR-012-operator-maps-artifact-content.md) | The operator maps the content of an artifact | Accepted |
+| [ADR-013](adr/ADR-013-clients-mount-artifacts-at-run-time.md) | A client may mount an artifact at run time, within the operator's limits | Accepted |
