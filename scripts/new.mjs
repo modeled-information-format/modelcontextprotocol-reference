@@ -42,7 +42,9 @@ function create(path, content) {
   created.push(path);
 }
 
-function tool(prefix, snake) {
+// `prefix` is the project's name, which its own crates and tools carry. `kit` is the name that the
+// template's crates keep in every project.
+function tool(prefix, snake, kit) {
   if (snake === 'register') throw new Stop(2, "'register' is used by the list of tools", 'choose another name');
   const name = `${prefix.replaceAll('-', '_')}_${snake}`;
   if (name.length > 128) throw new Stop(2, `the tool's name would have ${name.length} characters`, 'use at most 128');
@@ -51,8 +53,8 @@ function tool(prefix, snake) {
   create(`crates/${prefix}-custom/src/${snake}.rs`, `
 //! The tool \`${name}\`.
 
-use ${prefix.replaceAll('-', '_')}_core::CallContext;
-use ${prefix.replaceAll('-', '_')}_tools::{ReadTool, Registry, Text, ToolError};
+use ${kit}_core::CallContext;
+use ${kit}_tools::{ReadTool, Registry, Text, ToolError};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -96,7 +98,7 @@ impl ReadTool for Tool {
 
 #[cfg(test)]
 mod tests {
-    use ${prefix.replaceAll('-', '_')}_core::Caller;
+    use ${kit}_core::Caller;
 
     use super::*;
 
@@ -123,9 +125,8 @@ mod tests {
   return `The tool is ${name}. Edit crates/${prefix}-custom/src/${snake}.rs, then run: just check`;
 }
 
-function event(prefix, snake) {
+function event(prefix, snake, kit) {
   if (snake === 'register') throw new Stop(2, "'register' is used by the list of events", 'choose another name');
-  const lib = prefix.replaceAll('-', '_');
   const list = `crates/${prefix}-custom-events/src/lib.rs`;
   if (!existsSync(list)) throw new Stop(4, 'this project was generated without events', 'generate it again with the feature events');
   create(`crates/${prefix}-custom-events/src/${snake}.rs`, `
@@ -133,8 +134,8 @@ function event(prefix, snake) {
 
 use std::sync::LazyLock;
 
-use ${lib}_core::Caller;
-use ${lib}_events::{Access, Event, Feed, Registry};
+use ${kit}_core::Caller;
+use ${kit}_events::{Access, Event, Feed, Registry};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -186,7 +187,7 @@ impl Event for Happened {
 
 #[cfg(test)]
 mod tests {
-    use ${lib}_events::Timestamp;
+    use ${kit}_events::Timestamp;
 
     use super::*;
 
@@ -223,16 +224,16 @@ mod tests {
   return `The event is ${snake}. Edit crates/${prefix}-custom-events/src/${snake}.rs, then run: just check`;
 }
 
-function feature(prefix, snake) {
+function feature(prefix, snake, kit) {
   const kebab = snake.replaceAll('_', '-');
   const lib = prefix.replaceAll('-', '_');
   const pascal = snake.split('_').map((part) => part[0].toUpperCase() + part.slice(1)).join('');
   // With this ending, no name is that of a type that the files use, such as Value.
   const type = `${pascal}Extension`;
   const root = `crates/${prefix}-${kebab}`;
-  const server = `crates/${prefix}-server`;
+  const server = `crates/${kit}-server`;
   if (existsSync(root)) throw new Stop(3, `${root} exists already`, 'choose another name');
-  const taken = /const TAKEN: [^=]+= \[([^\]]+)\]/.exec(read(`crates/${prefix}-core/src/server.rs`));
+  const taken = /const TAKEN: [^=]+= \[([^\]]+)\]/.exec(read(`crates/${kit}-core/src/server.rs`));
   if (!taken) throw new Stop(4, 'cannot find the list of protocol methods', 'put TAKEN back as the template has it');
   if (kebab === 'default' || taken[1].includes(`"${kebab}/"`) || taken[1].includes(`"${kebab}"`)) {
     throw new Stop(2, `'${kebab}' is used by the protocol or by Cargo`, 'choose another name');
@@ -258,7 +259,7 @@ publish = false
 workspace = true
 
 [dependencies]
-${prefix}-core.workspace = true
+${kit}-core.workspace = true
 rmcp.workspace = true
 serde_json.workspace = true
 
@@ -268,7 +269,7 @@ tokio = { workspace = true, features = ["macros"] }
   create(`${root}/src/lib.rs`, `
 //! The \`${kebab}\` extension, with one sample method.
 
-use ${lib}_core::{Answer, CallContext, ExtensionProvider};
+use ${kit}_core::{Answer, CallContext, ExtensionProvider};
 use rmcp::ErrorData;
 use rmcp::model::JsonObject;
 use serde_json::Value;
@@ -306,7 +307,7 @@ impl ExtensionProvider for ${type} {
 #[cfg(test)]
 mod ${snake} {
     use ${lib}_${snake}::${type};
-    use ${lib}_core::{CallContext, Caller, ExtensionProvider};
+    use ${kit}_core::{CallContext, Caller, ExtensionProvider};
     use serde_json::json;
 
     #[tokio::test]
@@ -327,7 +328,7 @@ mod ${snake} {
 use std::sync::Arc;
 
 use clap::ArgMatches;
-use ${lib}_core::ServerBuilder;
+use ${kit}_core::ServerBuilder;
 
 use crate::{Feature, StartError};
 
@@ -372,7 +373,10 @@ function main([kind, name, ...rest]) {
   read('Cargo.toml');
   const server = readdirSync('crates').find((folder) => folder.endsWith('-server') && existsSync(`crates/${folder}/src/about.rs`));
   if (!server) throw new Stop(4, 'cannot find the crate of the program', 'run this in the root folder of the project');
-  const done = make(server.slice(0, -'-server'.length), snake);
+  // The server keeps the template's name for its crate, and says what the project is called.
+  const own = /NAME: &str = "([^"]+)"/.exec(read(`crates/${server}/src/about.rs`))?.[1];
+  if (!own) throw new Stop(4, `cannot find NAME in crates/${server}/src/about.rs`, 'put it back as the template has it');
+  const done = make(own, snake, server.slice(0, -'-server'.length).replaceAll('-', '_'));
   // The formatter also wants the modules in order, so a list gets its new line in the right place.
   for (const [path, content] of changes) {
     if (path.endsWith('.rs') && !created.includes(path)) changes.set(path, rustfmt([], content));

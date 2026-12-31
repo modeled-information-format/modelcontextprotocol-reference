@@ -42,7 +42,7 @@ first". Write that test before the rule, and watch it fail.
 
 ## Phase 1: Decide
 
-- [ ] 1.1 The owner accepts ADR-014, or changes it. Its status becomes "accepted". No code changes before this.
+- [x] 1.1 The owner accepts ADR-014, or changes it. Its status becomes "accepted". No code changes before this.
 
 ## Phase 2: Fixed names
 
