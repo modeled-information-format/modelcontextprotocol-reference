@@ -113,19 +113,21 @@ impl Files {
         let Ok(name) = std::str::from_utf8(name) else {
             return;
         };
-        let name = name
-            .strip_prefix("./")
-            .unwrap_or(name)
-            .trim_end_matches('/');
-        let (folder, last) = name.rsplit_once('/').unwrap_or(("", name));
-        let place = match last.strip_prefix(".wh.") {
-            Some(".wh..opq") => folder.to_owned(),
-            Some(removed) if folder.is_empty() => removed.to_owned(),
-            Some(removed) => format!("{folder}/{removed}"),
-            None if name.is_empty() => return,
-            None => name.to_owned(),
+        // Every way to write a path counts here, also one that is refused as a path: an empty
+        // name and `.` are passed over wherever they stand.
+        let mut names: Vec<&str> = name
+            .split('/')
+            .filter(|name| !name.is_empty() && *name != ".")
+            .collect();
+        let Some(last) = names.pop() else {
+            return;
         };
-        self.remove(&place);
+        match last.strip_prefix(".wh.") {
+            Some(".wh..opq") => {},
+            Some(removed) => names.push(removed),
+            None => names.push(last),
+        }
+        self.remove(&names.join("/"));
     }
 }
 
