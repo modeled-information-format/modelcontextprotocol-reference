@@ -1078,7 +1078,9 @@ dependencies = [
  "mcpref-custom",
  "mcpref-custom-events",
  "mcpref-server",
+ "mcpref-testkit",
  "serde_json",
+ "tokio",
 ]
 
 [[package]]
@@ -1188,7 +1190,6 @@ name = "mcpref-custom"
 version = "0.1.0"
 dependencies = [
  "mcpref-core",
- "mcpref-testkit",
  "mcpref-tools",
  "schemars",
  "serde",

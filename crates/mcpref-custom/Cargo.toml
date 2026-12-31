@@ -21,5 +21,4 @@ schemars.workspace = true
 serde.workspace = true
 
 [dev-dependencies]
-mcpref-testkit.workspace = true
 tokio = { workspace = true, features = ["macros"] }
