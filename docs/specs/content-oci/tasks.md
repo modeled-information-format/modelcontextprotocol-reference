@@ -59,15 +59,16 @@ After this phase the crate can turn a local layout into files in memory. The ser
   folder (2.1 to 2.3, 2.6 to 2.8)
 - [ ] 1.4 The tree and its refusals, with one test for each: a symbolic link, a hard link, a device, a pipe, a
   hidden file, a path with `..`, and a path that starts with `/`. Tests with random input for the reader (2.4, 2.5)
-- [ ] 1.5 The limits on mounts, files, and size, with the options that raise them. A test with a small layer
-  that unpacks past the limit (6.1 to 6.3)
+- [ ] 1.5 The limits on mounts, files, and size in the crate, each with a test at the limit and above it. The
+  options that raise them come in task 2.1, with the option that names a mount. Task 1.3 has the test with a
+  small layer that unpacks past the limit (6.1 to 6.3)
 
 ## Phase 2: Mounts, mapping, and domains
 
 After this phase an operator can serve local layouts by argument, by variable, and by file.
 
-- [ ] 2.1 The mount model, its text reader, its TOML reader, and the one check. A test for each refusal (1.1,
-  1.3, 1.5, 1.6, 3.7, 3.8)
+- [ ] 2.1 The mount model, its text reader, its TOML reader, and the one check, with the options that raise the
+  limits of task 1.5. A test for each refusal (1.1, 1.3, 1.5, 1.6, 3.7, 3.8, 6.1, 6.2)
 - [ ] 2.2 `clap` with `env` in the workspace, the variables `MCPREF_MOUNT` and `MCPREF_MOUNTS_FILE`, and the help
   text. One test gives the same mounts in all three forms and compares what is served. A test shows that no
   earlier option reads a variable (1.2, 1.4, 1.7, 1.8)

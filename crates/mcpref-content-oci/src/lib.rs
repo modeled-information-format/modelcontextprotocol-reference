@@ -6,9 +6,11 @@
 mod digest;
 mod error;
 mod layout;
+mod limits;
 mod tree;
 
 pub use digest::Digest;
 pub use error::OciError;
 pub use layout::{Artifact, Layer, read};
+pub use limits::Limits;
 pub use tree::{Tree, tree};
