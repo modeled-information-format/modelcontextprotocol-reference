@@ -120,14 +120,23 @@ check() {
     cd - >/dev/null
 }
 
-# The crates of the template that a project compiled, lints, tests, or would build for its checks.
+# The crates of the template that a project compiled, lints, tests, or would build for its checks. The build
+# folder outlives a run, and Cargo prints no line for a crate that it built before. So the log names the crates
+# only on the first run. On every run, Cargo lists each crate that the lint uses, built now or before.
 built() {
-    local packages
+    local packages lint
     packages="$(sed -n 's/^    cargo test \(.*\) --all-features$/\1/p' "$work/$1/justfile")"
+    lint="$(sed -n 's/^    cargo clippy \(.*\) -- -D warnings$/\1/p' "$work/$1/justfile")"
+    [ -n "$packages" ] && [ -n "$lint" ] || fail "$1 has no test or no lint in its justfile"
     {
         # shellcheck disable=SC2086 # Each `-p NAME` is an argument of its own.
         (cd "$work/$1" && cargo tree --locked $packages --all-features -e normal,build,dev --prefix none --format '{p}') | cut -d' ' -f1
         sed -nE 's/^ *(Compiling|Checking|Documenting) ([^ ]+) .*/\2/p' "$work/check-$1.log"
+        # shellcheck disable=SC2086
+        (cd "$work/$1" && CARGO_TARGET_DIR="$builds/$1" cargo clippy --locked $lint --message-format=json -- -D warnings 2>"$work/log") |
+            grep -oE '"package_id":"path\+file://[^"#]*/crates/[^"#/]+#' | sed -E 's|.*/crates/([^#]+)#|\1|' >"$work/lint" || true
+        [ -s "$work/lint" ] || fail "Cargo listed no crate for the lint of $1: $(cat "$work/log")"
+        cat "$work/lint"
     } | grep '^mcpref-' | sort -u | xargs
 }
 
