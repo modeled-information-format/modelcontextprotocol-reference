@@ -115,4 +115,23 @@ mod errors {
             );
         }
     }
+
+    /// The options that were there before the mounts get no variable.
+    #[test]
+    fn no_option_reads_a_variable_but_those_of_the_mounts() {
+        let command = mcpref_server::command();
+        let options = command
+            .get_subcommands()
+            .flat_map(clap::Command::get_arguments);
+        let mut read: BTreeSet<&str> = options
+            .filter(|option| option.get_env().is_some())
+            .map(|option| option.get_id().as_str())
+            .collect();
+        // only: content-oci
+        if cfg!(feature = "content-oci") {
+            assert!(read.remove("mount") && read.remove("mounts"), "{read:?}");
+        }
+        // end: content-oci
+        assert_eq!(read.pop_first(), None);
+    }
 }

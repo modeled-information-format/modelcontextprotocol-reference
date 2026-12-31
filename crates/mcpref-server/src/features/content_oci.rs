@@ -3,6 +3,7 @@
 use std::fs;
 use std::path::PathBuf;
 
+use clap::parser::ValueSource;
 use clap::{ArgMatches, Args, Command, FromArgMatches};
 use mcpref_content_oci::{Limits, Mounts, OciError};
 use mcpref_core::ServerBuilder;
@@ -15,11 +16,22 @@ pub struct Artifacts;
 #[derive(Args)]
 struct MountOptions {
     /// Load the OCI artifact that this mount names, such as
-    /// type=oci,source=/layout@sha256:DIGEST,domain=handbook. Give the option once for each artifact.
-    #[arg(long, value_name = "MOUNT")]
+    /// type=oci,source=/layout@sha256:DIGEST,domain=handbook. Give the option once for each artifact. The
+    /// variable is read only without the option, and has ';' between its mounts.
+    #[arg(
+        long,
+        value_name = "MOUNT",
+        env = "MCPREF_MOUNT",
+        hide_env_values = true
+    )]
     mount: Vec<String>,
     /// Add the mounts of this TOML file, which has one [[mount]] table for each.
-    #[arg(long, value_name = "FILE")]
+    #[arg(
+        long,
+        value_name = "FILE",
+        env = "MCPREF_MOUNTS_FILE",
+        hide_env_values = true
+    )]
     mounts: Option<PathBuf>,
     /// The most artifacts at once.
     #[arg(long, value_name = "COUNT", default_value_t = Limits::DEFAULT.mounts)]
@@ -48,7 +60,7 @@ impl Feature for Artifacts {
             chosen.max_mount_files,
             chosen.max_mount_bytes,
         );
-        let mounts = chosen.read()?.check(&limits).map_err(|faults| {
+        let mounts = chosen.read(options)?.check(&limits).map_err(|faults| {
             let faults = faults.iter().map(ToString::to_string).collect();
             StartError::Mounts { faults }
         })?;
@@ -64,11 +76,17 @@ impl Feature for Artifacts {
 }
 
 impl MountOptions {
-    /// The mounts of every form: those of the arguments, and then those of the file.
-    fn read(&self) -> Result<Mounts, StartError> {
+    /// The mounts of every form: those of the arguments or of the variable, and then those of the file.
+    fn read(&self, options: &ArgMatches) -> Result<Mounts, StartError> {
         let mut mounts = Mounts::default();
+        // `clap` reads the variable only when the option is absent.
+        let is_variable = options.value_source("mount") == Some(ValueSource::EnvVariable);
         for text in &self.mount {
-            mounts.text(text);
+            if is_variable {
+                mounts.variable(text);
+            } else {
+                mounts.text(text);
+            }
         }
         if let Some(path) = &self.mounts {
             let text = fs::read_to_string(path).map_err(|error| {
