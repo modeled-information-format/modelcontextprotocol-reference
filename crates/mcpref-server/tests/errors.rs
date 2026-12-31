@@ -128,7 +128,8 @@ mod errors {
             .map(|option| option.get_id().as_str())
             .collect();
         // only: content-oci
-        if cfg!(feature = "content-oci") {
+        // A program with no transport has no command, and so no option.
+        if cfg!(feature = "content-oci") && command.has_subcommands() {
             assert!(read.remove("mount") && read.remove("mounts"), "{read:?}");
         }
         // end: content-oci
