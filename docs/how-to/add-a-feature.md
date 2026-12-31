@@ -80,6 +80,10 @@ For a tool, see [Add a tool](add-a-tool.md) instead.
 When both commands end without an error, the feature works by itself and with the others. It stays off until you name
 it in a build.
 
+In a project that was made from the template, the `justfile` names each crate that the checks build, with `-p`.
+`just new feature` adds the new crate there. If you make a crate by hand, add `-p` and its name to each of those
+lines yourself. Otherwise no check builds the crate, and its tests never run.
+
 To run the program with it:
 
 <!-- only: stdio -->

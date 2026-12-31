@@ -81,6 +81,9 @@ Do this when you start a new MCP server. You get a project of your own that hold
 
 When `just check` ends without an error, the project is ready for your own code.
 
+The checks build the crates that the project's `justfile` names with `-p`, and no other. `just new feature` adds
+its crate there. If you add a crate by hand, name it in each of those lines too. Otherwise its tests never run.
+
 ## Without questions
 
 Give every answer on the command line. `--allow-commands` agrees to the command in step 3:
