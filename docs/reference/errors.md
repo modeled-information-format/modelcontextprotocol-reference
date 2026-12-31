@@ -107,6 +107,10 @@ holds something else too, such as a private key or a damaged certificate.
 
 **Some of the content cannot be served.** The message names every bad file in the content folder, with
 the reason. If the reason is about the folder itself, `--skip-bad-content` does not help.
+<!-- only: content-oci -->
+
+For a mount, the message names the domain, each bad file by its path in the artifact, and the reason.
+<!-- end: content-oci -->
 
 | Status | Exit code | What to do |
 |---|---|---|
@@ -134,6 +138,16 @@ artifact holds more than a limit allows.
 | Status | Exit code | What to do |
 |---|---|---|
 | 400 | 4 | name the digest that the layout lists, build the artifact again, or raise a limit; --skip-bad-content does not help |
+
+## content-clash
+
+**Two sources give one name.** A mount gives a resource, a prompt, or a skill that the content folder or another
+part of the server gives too. The message names it. A mount puts its domain into each URI and each name, so a
+file in the content folder clashes only when its path or its name starts with that domain.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 400 | 2 | give the mount another domain, or rename the file in the content folder |
 
 <!-- end: content-oci -->
 ## audit-file-missing

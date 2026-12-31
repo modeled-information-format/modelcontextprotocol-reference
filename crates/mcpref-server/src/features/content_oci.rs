@@ -2,27 +2,44 @@
 
 use std::fs;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use clap::parser::ValueSource;
 use clap::{ArgMatches, Args, Command, FromArgMatches};
-use mcpref_content_oci::{Kind, Limits, Mounts, OciError, map};
-use mcpref_core::ServerBuilder;
+use mcpref_content::Refused;
+use mcpref_content_oci::{Domain, Domains, Kind, Limits, Make, Mounts, OciError};
+use mcpref_core::{BuildError, ServerBuilder};
 
-use crate::{Feature, StartError};
+use crate::{BadFile, Feature, StartError};
 
-/// The kinds of content that this program can serve from a mount.
-const BUILT: &[Kind] = &[
+/// The kinds of content that this program can serve from a mount, each with the crate that serves it.
+const MAKERS: &[(Kind, Make)] = &[
     // only: prompts
     #[cfg(feature = "prompts")]
-    Kind::Prompts,
+    (Kind::Prompts, |kind, files, _| {
+        let (found, refused) = mcpref_prompts::Prompts::new(kind, files);
+        (
+            mcpref_content_oci::Served::prompts(Arc::new(found)),
+            refused,
+        )
+    }),
     // end: prompts
     // only: resources
     #[cfg(feature = "resources")]
-    Kind::Resources,
+    (Kind::Resources, |kind, files, _| {
+        let (found, refused) = mcpref_resources::Resources::new(kind, files);
+        (
+            mcpref_content_oci::Served::resources(Arc::new(found)),
+            refused,
+        )
+    }),
     // end: resources
     // only: skills
     #[cfg(feature = "skills")]
-    Kind::Skills,
+    (Kind::Skills, |kind, files, lost| {
+        let (found, refused) = mcpref_skills::Skills::new(kind, &files, lost);
+        (mcpref_content_oci::Served::skills(Arc::new(found)), refused)
+    }),
     // end: skills
 ];
 
@@ -80,16 +97,49 @@ impl Feature for Artifacts {
             let faults = faults.iter().map(ToString::to_string).collect();
             StartError::Mounts { faults }
         })?;
+        if mounts.is_empty() {
+            return Ok(builder);
+        }
         let mut faults = Faults::default();
+        let domains = Arc::new(Domains::default());
         for mount in &mounts {
-            let mapped = limits.tree(mount).and_then(|tree| map(&tree, mount, BUILT));
-            if let Err(fault) = mapped {
+            let loaded = Domain::load(mount, &limits, MAKERS).and_then(|(domain, refused)| {
+                faults.refuse(&mount.domain, refused);
+                domains.add(&mount.domain, domain)
+            });
+            if let Err(fault) = loaded {
                 faults.add(&mount.domain, &fault);
             }
         }
         faults.settle()?;
-        Ok(builder)
+        join(builder, &domains)
     }
+}
+
+/// Adds every domain to the server, unless another source gives one of its names.
+fn join(builder: ServerBuilder, domains: &Arc<Domains>) -> Result<ServerBuilder, StartError> {
+    let serves = |kind| MAKERS.iter().any(|(built, _)| *built == kind);
+    let mut joined = builder.clone();
+    if serves(Kind::Resources) || serves(Kind::Skills) {
+        joined = joined.resources(Arc::clone(domains) as _);
+    }
+    if serves(Kind::Prompts) {
+        joined = joined.prompts(Arc::clone(domains) as _);
+    }
+    if serves(Kind::Skills) {
+        joined = joined.skills(Arc::clone(domains) as _);
+    }
+    // The core finds a name that two providers give. This feature is the last one, so every other
+    // provider is there. A fault that was there before the mounts is not theirs.
+    let before = builder.build().err();
+    let what = match joined.clone().build().err() {
+        after if after == before => return Ok(joined),
+        Some(BuildError::ResourceTwice { uri }) => format!("the resource '{uri}'"),
+        Some(BuildError::PromptTwice { name }) => format!("the prompt '{name}'"),
+        Some(BuildError::SkillTwice { uri }) => format!("the skill '{uri}'"),
+        _ => return Ok(joined),
+    };
+    Err(StartError::Clash { what })
 }
 
 impl MountOptions {
@@ -128,6 +178,8 @@ struct Faults {
     mounts: Vec<String>,
     /// An artifact is not what its digest names, or cannot be read.
     artifacts: Vec<String>,
+    /// Content that cannot be served.
+    files: Vec<BadFile>,
 }
 
 impl Faults {
@@ -142,6 +194,14 @@ impl Faults {
         }
     }
 
+    /// Keeps what a mount cannot serve, with its domain.
+    fn refuse(&mut self, domain: &str, refused: Vec<Refused>) {
+        self.files.extend(refused.into_iter().map(|file| BadFile {
+            path: format!("mount '{domain}': {}", file.path),
+            reason: file.reason,
+        }));
+    }
+
     /// Stops for a wrong mount first: the operator can correct it without a new artifact.
     fn settle(self) -> Result<(), StartError> {
         if !self.mounts.is_empty() {
@@ -153,6 +213,9 @@ impl Faults {
             return Err(StartError::Artifacts {
                 faults: self.artifacts,
             });
+        }
+        if !self.files.is_empty() {
+            return Err(StartError::MountContent { files: self.files });
         }
         Ok(())
     }

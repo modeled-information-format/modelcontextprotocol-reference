@@ -251,12 +251,15 @@ mod mounts {
             "{},path=docs,kind=resources",
             mount(&folder, &digest, "one")
         );
-        let other = mount(&folder, &digest, "two");
+        let other = format!(
+            "{},path=docs,kind=resources",
+            mount(&folder, &digest, "two")
+        );
         for output in three_forms(&folder, [&good, &other]) {
             assert_eq!(output.status.code(), Some(0), "{:?}", problem(&output));
         }
         // The second mount is read in every form, or its fault would not be found.
-        let nowhere = format!("{other},path=elsewhere");
+        let nowhere = format!("{},path=elsewhere", mount(&folder, &digest, "two"));
         let stopped = three_forms(&folder, [&good, &nowhere]).map(|output| problem(&output));
         assert_eq!(stopped[0].0, "mount-invalid");
         assert!(

@@ -85,6 +85,18 @@ pub enum StartError {
         /// Each fault, with its domain.
         faults: Vec<String>,
     },
+    /// Some of the content of a mount cannot be served.
+    #[error("cannot serve all of the content of the mounts:{}", list(files))]
+    MountContent {
+        /// Every bad file, with its mount.
+        files: Vec<BadFile>,
+    },
+    /// A mount gives a name or a URI that another source gives too.
+    #[error("a mount and another source both give {what}: one of them would hide the other")]
+    Clash {
+        /// What both give, such as a resource with its URI.
+        what: String,
+    },
     // end: content-oci
     /// Tools that write are on, with no place for the audit log.
     #[error("--allow-writes needs --audit-file, so that every change is recorded")]
@@ -289,7 +301,26 @@ const ON_OUTPUT: About = (
     "give --log-file or --audit-file a file of its own",
 );
 
+const CONTENT: About = (
+    "content-invalid",
+    "Some of the content cannot be served",
+    400,
+    4,
+    "correct each file, or add --skip-bad-content to start without them",
+);
+
 // only: content-oci
+/// A file of a mount is corrected as a file of the content folder is.
+const MOUNT_CONTENT: About = CONTENT;
+
+const CLASH: About = (
+    "content-clash",
+    "Two sources give one name",
+    400,
+    2,
+    "give the mount another domain, or rename the file in the content folder",
+);
+
 const MOUNTS: About = (
     "mount-invalid",
     "A mount cannot be used",
@@ -346,16 +377,12 @@ impl StartError {
                 4,
                 "give a PEM file that this user may read, with certificates and nothing else",
             ),
-            Self::Content { .. } => (
-                "content-invalid",
-                "Some of the content cannot be served",
-                400,
-                4,
-                "correct each file, or add --skip-bad-content to start without them",
-            ),
+            Self::Content { .. } => CONTENT,
             // only: content-oci
             Self::Mounts { .. } => MOUNTS,
             Self::Artifacts { .. } => ARTIFACTS,
+            Self::MountContent { .. } => MOUNT_CONTENT,
+            Self::Clash { .. } => CLASH,
             // end: content-oci
             Self::NoAuditFile => (
                 "audit-file-missing",

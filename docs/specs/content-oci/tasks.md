@@ -78,8 +78,9 @@ After this phase an operator can serve local layouts by argument, by variable, a
   `rmcp` treats a skill under a domain. A test shows that annotations in an artifact change nothing. Settled
   what a project gets that chose `content-oci` and none of `resources`, `prompts`, and `skills`: it refuses
   every mount and names the kind, and keeps an option `--content` that serves nothing (3.1 to 3.4, 3.9)
-- [ ] 2.4 The one provider for every domain, and the refusal of clashes: two mounts of one domain, and a URI or
-  a name that the folder option also gives (3.5, 3.6)
+- [x] 2.4 The one provider for every domain, and the refusal of clashes: two mounts of one domain, and a URI or
+  a name that the folder option also gives. One test gives the same mounts in all three forms and compares what
+  is served (1.4, 3.5, 3.6)
 - [ ] 2.5 Bad content, errors, and the log: the start error with domain, file, and reason, `--skip-bad-content`,
   the faults that it does not excuse, the stable error types, and the load event. A test reads the log of a load
   and finds no content (2.9, 2.10, 6.4 to 6.6)
