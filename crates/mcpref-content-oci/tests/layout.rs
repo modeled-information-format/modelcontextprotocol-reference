@@ -229,6 +229,41 @@ mod layout {
     }
 
     #[test]
+    fn a_folder_that_oras_pushed_with_another_media_type_is_an_archive() {
+        let layout = Layout::new("oras-folder-typed");
+        let folder = archive("pages/guide.md", b"an invented guide");
+        let title = r#"pages","io.deis.oras.content.unpack":"true"#;
+        let digest =
+            layout.manifest(&[("application/vnd.invented.docs", &gzip(&folder), Some(title))]);
+        layout.index(&[digest], "");
+        assert_eq!(
+            layout.read(&digest).unwrap().layers,
+            [Layer::Archive(folder)]
+        );
+    }
+
+    #[test]
+    fn an_index_whose_platforms_describe_one_blob_in_two_ways_is_refused() {
+        let layout = Layout::new("nested-index-titles");
+        let one = layout.manifest(&[(MARKDOWN, b"one blob", Some("guide.md"))]);
+        let other = layout.manifest(&[(MARKDOWN, b"one blob", Some("notes.md"))]);
+        let digest = layout.nested(&[(one, ARM), (other, AMD)]);
+        layout.index(&[digest], "");
+        let error = layout.read(&digest).unwrap_err().to_string();
+        assert!(error.contains("different layers"), "{error}");
+    }
+
+    #[test]
+    fn content_just_below_the_limit_is_read_with_its_manifest() {
+        let layout = Layout::new("near-limit");
+        let most = 64 << 10;
+        let content = vec![b'a'; (64 << 10) - 16];
+        let digest = layout.manifest(&[(MARKDOWN, &content, Some("a.md"))]);
+        layout.index(&[digest], "");
+        assert_eq!(read(&layout.0, &digest, most).unwrap().layers.len(), 1);
+    }
+
+    #[test]
     fn a_folder_that_oras_pushed_is_an_archive() {
         for (name, key) in [
             ("oras-folder", "land.oras.content.unpack"),
@@ -361,6 +396,7 @@ mod layout {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_folder_of_the_layout_that_is_a_link_is_refused() {
         let layout = Layout::new("linked-folder");
@@ -377,6 +413,7 @@ mod layout {
         );
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_layout_that_is_reached_through_a_link_is_read() {
         let layout = Layout::new("linked-layout");

@@ -58,8 +58,8 @@ impl FromStr for Digest {
             // With control characters escaped, because the text may come from an artifact.
             text: text
                 .chars()
-                .take(SHOWN)
                 .flat_map(char::escape_debug)
+                .take(SHOWN)
                 .collect(),
         };
         let digits = text.strip_prefix(START).ok_or_else(bad)?.as_bytes();

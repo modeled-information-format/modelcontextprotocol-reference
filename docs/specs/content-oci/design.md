@@ -2,7 +2,7 @@
 id: cd7d9c20-9c37-450a-b5bc-96fdc25ec7f0
 type: semantic
 created: '2026-12-31T06:30:00Z'
-modified: '2026-12-31T06:30:00Z'
+modified: '2026-12-31T15:20:00Z'
 namespace: specs/mcp-server
 title: "Design: OCI artifacts named by argument"
 description: "How the optional feature content-oci is built, what was checked in the source, and what is still open."
@@ -138,7 +138,7 @@ It reads `oci-layout`, `index.json`, the manifest, and the blobs.
    on. A blob is read whole into memory, hashed, and only then parsed. (2.2)
 3. It ignores `platform`. (2.7) The digest may name an index of manifests, as a build for several platforms
    makes one. Content has no platform, so the reader takes such an index only when all its manifests hold the
-   same layers, and refuses it otherwise. It passes over a manifest that only attests to another.
+   same layers, with the same media types and annotations, and refuses it otherwise. It passes over a manifest that only attests to another.
 4. It opens files for reading only. (2.8)
 
 The reader accepts two shapes of artifact. (2.6)
@@ -150,7 +150,8 @@ The reader accepts two shapes of artifact. (2.6)
 
 ORAS gives a file the media type of a tar layer unless it is told another one, so the title decides and not the
 media type. ORAS marks a folder that it packed with `land.oras.content.unpack`, or with
-`io.deis.oras.content.unpack` in older versions. Such a layer is read as a tar layer.
+`io.deis.oras.content.unpack`, which its library names as the key from before version 3. Such a layer is read
+as a tar layer packed with gzip, whatever its media type.
 
 The title annotation gives a file its path inside the artifact. That is a part of the artifact's content, like a
 name in a tar layer. It does not choose a domain, a kind, or a served name, so rule 3.1 holds.
@@ -161,7 +162,8 @@ Each entry passes one function before it enters the tree. It refuses a symbolic 
 pipe, a hidden file, a path with `..`, and a path that starts with `/`. The reasons use the words of
 `mcpref-content`, so an operator reads the same message for a folder and for an artifact. (2.4, 2.5)
 
-The limits are counted here. The gzip reader is wrapped in a reader that stops at the size limit, so a small
+The limits are counted here. The reader also counts the blobs as they are stored, manifests included, and
+stops at twice the size limit, so that an index cannot make it read one blob many times. The gzip reader is wrapped in a reader that stops at the size limit, so a small
 blob cannot unpack into a large one. (6.2, 6.3)
 
 ### The mapper

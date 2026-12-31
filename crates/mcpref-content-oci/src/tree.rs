@@ -37,9 +37,11 @@ pub fn tree(artifact: &Artifact, most: usize) -> Result<Tree, OciError> {
     let mut files = Files {
         found: BTreeMap::new(),
         most,
+        layer: 0,
     };
     let mut refused = Vec::new();
     for (at, layer) in artifact.layers.iter().enumerate() {
+        files.layer = at;
         match layer {
             Layer::Archive(bytes) => archive(bytes, at, &mut files, &mut refused)?,
             Layer::File { path, bytes } => match clean(path.as_bytes()) {
@@ -54,46 +56,53 @@ pub fn tree(artifact: &Artifact, most: usize) -> Result<Tree, OciError> {
     let files = files
         .found
         .into_iter()
-        .map(|(path, bytes)| File::new(path, bytes));
+        .map(|(path, (_, bytes))| File::new(path, bytes));
     Ok(Tree {
         files: files.collect(),
         refused,
     })
 }
 
-/// The files so far, by path.
+/// The files so far, by path, each with the number of the layer that gave it.
 struct Files {
-    found: BTreeMap<String, Vec<u8>>,
+    found: BTreeMap<String, (usize, Vec<u8>)>,
     most: usize,
+    layer: usize,
 }
 
 impl Files {
     /// Adds a file. It takes the place of an earlier file with the same path, of the files below
     /// that path, and of a file that stands where its path has a folder.
     fn add(&mut self, path: String, bytes: Vec<u8>) -> Result<(), OciError> {
-        self.remove(&path);
+        self.remove(&path, false);
         self.folder(&path);
         if self.found.len() >= self.most {
             return Err(OciError::TooManyFiles { most: self.most });
         }
-        self.found.insert(path, bytes);
+        self.found.insert(path, (self.layer, bytes));
         Ok(())
     }
 
-    /// Takes away the file at this path, and every file below it. An empty path is the top.
-    fn remove(&mut self, path: &str) {
+    /// Takes away the file at this path, and every file below it. An empty path is the top. With
+    /// `lower_only`, a file that this layer gave stays.
+    fn remove(&mut self, path: &str, lower_only: bool) {
+        let layer = self.layer;
+        let goes = |at: usize| !lower_only || at < layer;
         if path.is_empty() {
-            self.found.clear();
+            self.found.retain(|_, (at, _)| !goes(*at));
             return;
         }
-        self.found.remove(path);
         let below = format!("{path}/");
         let from = (Bound::Included(below.as_str()), Bound::Unbounded);
-        let names = self.found.range::<str, _>(from).map(|(name, _)| name);
-        let gone: Vec<String> = names
-            .take_while(|name| name.starts_with(&below))
-            .cloned()
+        let under = self.found.range::<str, _>(from);
+        let mut gone: Vec<String> = under
+            .take_while(|(name, _)| name.starts_with(&below))
+            .filter(|(_, (at, _))| goes(*at))
+            .map(|(name, _)| name.clone())
             .collect();
+        if self.found.get(path).is_some_and(|(at, _)| goes(*at)) {
+            gone.push(path.to_owned());
+        }
         for name in gone {
             self.found.remove(&name);
         }
@@ -107,8 +116,10 @@ impl Files {
     }
 
     /// Takes away what an entry that is refused stood for, so that nothing an earlier layer had
-    /// in its place is served. A whiteout stands for what it removes: `.wh.NAME` for `NAME`, and
-    /// `.wh..wh..opq` for all that its folder held.
+    /// in its place is served.
+    ///
+    /// A whiteout stands for what it removes from the layers below its own: `.wh.NAME` for
+    /// `NAME`, and `.wh..wh..opq` for all that its folder held.
     fn displace(&mut self, name: &[u8]) {
         let Ok(name) = std::str::from_utf8(name) else {
             return;
@@ -122,12 +133,20 @@ impl Files {
         let Some(last) = names.pop() else {
             return;
         };
-        match last.strip_prefix(".wh.") {
-            Some(".wh..opq") => {},
-            Some(removed) => names.push(removed),
-            None => names.push(last),
-        }
-        self.remove(&names.join("/"));
+        let is_whiteout = match last.strip_prefix(".wh.") {
+            // A whiteout without a name removes nothing.
+            Some("") => return,
+            Some(".wh..opq") => true,
+            Some(removed) => {
+                names.push(removed);
+                true
+            },
+            None => {
+                names.push(last);
+                false
+            },
+        };
+        self.remove(&names.join("/"), is_whiteout);
     }
 }
 

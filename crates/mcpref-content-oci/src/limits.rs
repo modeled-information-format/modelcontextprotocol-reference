@@ -13,7 +13,7 @@ pub struct Limits {
     /// The most files in one artifact.
     pub files: usize,
     /// The most bytes in one artifact: of each file in its layout, and of all its layers together
-    /// after they are unpacked.
+    /// after they are unpacked. All blobs together may hold twice as much as they are stored.
     pub bytes: u64,
 }
 

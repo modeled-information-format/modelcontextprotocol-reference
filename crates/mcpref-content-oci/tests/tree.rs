@@ -158,6 +158,54 @@ mod tree {
     }
 
     #[test]
+    fn a_whiteout_removes_only_what_the_layers_below_it_hold() {
+        let first = Tar::new()
+            .file("resources/old.md", "removed")
+            .file("top.md", "kept")
+            .layer();
+        let second = Tar::new()
+            .file("resources/-first.md", "of this layer")
+            .file("resources/.wh..wh..opq", "")
+            .file("resources/new.md", "of this layer")
+            .file(".wh.", "")
+            .layer();
+        let tree = of(vec![first, second]);
+        assert_eq!(
+            paths(&tree),
+            ["resources/-first.md", "resources/new.md", "top.md"]
+        );
+    }
+
+    #[test]
+    fn damaged_archives_give_a_tree_or_an_error_and_no_bad_path() {
+        let Layer::Archive(good) = Tar::new()
+            .file("resources/a.md", "a")
+            .file("b.md", "b")
+            .layer()
+        else {
+            return;
+        };
+        let mut state = 0x9e37_79b9_7f4a_7c15_u64;
+        let mut next = move |below: usize| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            usize::try_from(state % 65_536).unwrap() % below
+        };
+        for _ in 0..2000 {
+            let mut bytes = good.clone();
+            bytes[next(good.len())] = u8::try_from(next(256)).unwrap();
+            bytes.truncate(next(good.len()) + 1);
+            let changed = Artifact::new(Digest::of(b"invented"), vec![Layer::Archive(bytes)]);
+            let Ok(tree) = tree(&changed, MOST) else {
+                continue;
+            };
+            let names = tree.files.iter().flat_map(|file| file.path.split('/'));
+            assert!(names.clone().all(is_served_name), "{:?}", paths(&tree));
+        }
+    }
+
+    #[test]
     fn one_path_is_never_a_file_and_a_folder() {
         let below = Tar::new()
             .file("resources/a", "a file")
