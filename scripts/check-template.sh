@@ -109,8 +109,9 @@ check() {
     if git grep -nI 'modelcontextprotocol-reference' -- ':!README.md'; then fail "$name still points to the template"; fi
     if git grep -nIE '^(id|relationships):' -- docs; then fail "$name repeats an id of the template's documents"; fi
     # Generation takes the marks out of the server crate, and no other crate of the template has one. So every
-    # file is read.
-    if git grep -nIE "(only|end): (template|content|https|${known// /|})"; then fail "$name still has a mark"; fi
+    # file is read. A mark is a whole line of comment, as `template/setup.mjs` reads it: an error that says
+    # "serves only: prompts" is none.
+    if git grep -nIE "^[[:space:]]*(#|//|<!--) (only|end): (template|content|https|${known// /|})( -->)?\$"; then fail "$name still has a mark"; fi
     for gone in "$@"; do
         if search -nIE "$gone" | grep -vE "$listed"; then fail "$name still refers to $gone"; fi
     done
