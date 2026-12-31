@@ -75,9 +75,10 @@ for (const chosen of [[], ...features.map((f) => [f]), features]) {
   const held = new Set(tree.split('\n').map((line) => line.split(' ')[0]).filter((name) => own.has(name)));
   for (const name of held.difference(expected)) check(false, set, `the program holds ${name}`);
   for (const name of expected.difference(held)) check(false, set, `the program lacks ${name}`);
-  // Only the feature for OCI artifacts may bring code that reads archives.
+  // Only the feature for OCI artifacts may bring code that reads archives. A project without that feature
+  // decides for itself what it holds.
   const all = new Set(tree.split('\n').map((line) => line.split(' ')[0]));
-  if (!on.has('content-oci')) for (const name of ARCHIVES) check(!all.has(name), set, `the program holds ${name}, which reads archives`);
+  if (features.includes('content-oci') && !on.has('content-oci')) for (const name of ARCHIVES) check(!all.has(name), set, `the program holds ${name}, which reads archives`);
 
   if (test.status !== 0) continue;
   if (chosen.some((name) => transports.includes(name)) && on.has('stdio')) {
