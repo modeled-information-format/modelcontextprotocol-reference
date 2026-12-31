@@ -272,7 +272,8 @@ function setUp() {
   });
   // No file of a template crate changes, apart from the server's.
   const isTemplates = (file) => {
-    const crate = /^crates\/([^/]+)\//.exec(file)?.[1];
+    // `join` builds a path with the separator of the system, which is not `/` everywhere.
+    const crate = /^crates[\\/]([^\\/]+)[\\/]/.exec(file)?.[1];
     return crate !== undefined && crate !== SERVER && !OWN.includes(crate);
   };
   for (const file of files()) if (!isTemplates(file)) edit(file, (text) => rename(dropMarked(text, on)));
