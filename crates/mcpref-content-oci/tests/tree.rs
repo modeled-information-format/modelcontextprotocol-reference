@@ -315,43 +315,57 @@ mod tree {
         assert_eq!(tree(&noise, MOST), Err(OciError::BadArchive { layer: 0 }));
     }
 
+    /// A name that a served file may have: not empty, not hidden, and plain.
+    fn is_served_name(name: &str) -> bool {
+        !name.is_empty()
+            && !name.starts_with('.')
+            && !name.contains('\\')
+            && !name.contains(char::is_control)
+    }
+
+    /// A layer of six entries, each with a name made of parts that a path must not have.
+    fn invented(next: &mut impl FnMut(usize) -> usize) -> Layer {
+        const PARTS: [&[u8]; 12] = [
+            b"a", b"b.md", b"/", b"/", b"..", b".", b".env", b".wh.", b"\\", b"\n", b"\xff", b"./",
+        ];
+        const KINDS: [EntryType; 5] = [
+            EntryType::Regular,
+            EntryType::Regular,
+            EntryType::Directory,
+            EntryType::Symlink,
+            EntryType::Link,
+        ];
+        let mut tar = Tar::new();
+        for _ in 0..6 {
+            let parts = 0..=next(5);
+            let name: Vec<u8> = parts
+                .flat_map(|_| PARTS[next(PARTS.len())])
+                .copied()
+                .collect();
+            tar = tar.entry(KINDS[next(KINDS.len())], &name, b"invented");
+        }
+        tar.layer()
+    }
+
     #[test]
-    fn any_bytes_give_a_tree_or_an_error_and_never_a_path_that_leaves() {
+    fn invented_names_of_every_kind_never_give_a_path_that_leaves_or_is_hidden() {
         // A small generator with a fixed start, so that the test is the same on every run.
         let mut state = 0x2545_f491_4f6c_dd1d_u64;
-        let mut next = move || {
+        let mut next = move |below: usize| {
             state ^= state << 13;
             state ^= state >> 7;
             state ^= state << 17;
-            state.to_le_bytes()[0]
+            usize::try_from(state % 1024).unwrap() % below
         };
-        let Layer::Archive(good) = Tar::new()
-            .file("resources/a.md", "a")
-            .file("b.md", "b")
-            .layer()
-        else {
-            return;
-        };
-        for _ in 0..2000 {
-            let mut bytes = good.clone();
-            for _ in 0..4 {
-                let at = usize::from(next()) * 4 % bytes.len();
-                bytes[at] = next();
-            }
-            let changed = Artifact::new(Digest::of(b"invented"), vec![Layer::Archive(bytes)]);
-            let Ok(tree) = tree(&changed, MOST) else {
-                continue;
-            };
+        let mut served = 0;
+        for _ in 0..500 {
+            let tree = of(vec![invented(&mut next), invented(&mut next)]);
+            served += tree.files.len();
             for file in &tree.files {
-                let names: Vec<&str> = file.path.split('/').collect();
-                assert!(
-                    names
-                        .iter()
-                        .all(|name| !name.is_empty() && !name.starts_with('.')),
-                    "{}",
-                    file.path
-                );
+                assert!(file.path.split('/').all(is_served_name), "{:?}", file.path);
             }
         }
+        // The names are not all refused, so the test does look at served paths.
+        assert!(served > 100, "{served}");
     }
 }
