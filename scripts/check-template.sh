@@ -153,7 +153,8 @@ check my-small '(mcpref|my[-_]small)[-_](https|auth|example|content(-oci(-fetch)
 (
     cd "$work/my-small"
     # A feature of the template is not made a second time: neither one that is on, nor one that was left out.
-    for taken in tools example custom custom-events; do
+    # `tools` is not tried here: the older rule for the protocol's names refuses it first.
+    for taken in http example custom custom-events; do
         if just new feature "$taken" >"$work/log" 2>&1; then fail "'just new feature $taken' made a second $taken"; fi
         grep -qF "'$taken' is taken by a crate or a feature of the server" "$work/log" || fail "'just new feature $taken' gave: $(cat "$work/log")"
         [ -z "$(git status --porcelain | grep -v '^A ' || true)" ] || fail "'just new feature $taken' changed a file"
