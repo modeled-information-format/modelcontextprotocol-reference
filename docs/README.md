@@ -98,3 +98,4 @@ temporal:
 | [ADR-011](adr/ADR-011-feature-loads-artifacts-named-by-argument.md) | An optional feature loads OCI artifacts named by argument | Accepted |
 | [ADR-012](adr/ADR-012-operator-maps-artifact-content.md) | The operator maps the content of an artifact | Accepted |
 | [ADR-013](adr/ADR-013-clients-mount-artifacts-at-run-time.md) | A client may mount an artifact at run time, within the operator's limits | Accepted |
+| [ADR-014](adr/ADR-014-template-crates-are-immutable.md) | A project never edits the template's crates. It amends ADR-004 | Accepted |
