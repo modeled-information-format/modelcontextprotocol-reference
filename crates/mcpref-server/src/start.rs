@@ -14,7 +14,7 @@ use tokio_util::sync::CancellationToken;
 use tracing::level_filters::LevelFilter;
 
 use crate::cli::LogOptions;
-use crate::features::{FEATURES, TRANSPORTS};
+use crate::features::TRANSPORTS;
 use crate::place::{Place, is_between_messages};
 use crate::{App, BadFile, StartError, Transport};
 
@@ -109,7 +109,7 @@ fn server(
     // only: content-oci
     let mut mounted: Vec<BadFile> = Vec::new();
     // end: content-oci
-    for part in FEATURES {
+    for part in app.features() {
         let added = part
             .check(matches, transport)
             .and_then(|()| part.add(app, matches, builder.clone()));

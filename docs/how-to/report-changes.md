@@ -2,7 +2,7 @@
 id: 5eeb7d31-e07b-4685-8ab6-c9b1c8dfde6c
 type: procedural
 created: '2026-12-29T15:11:24Z'
-modified: '2026-12-30T03:33:55Z'
+modified: '2026-12-31T22:00:00Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to tell clients what changed"
@@ -113,7 +113,7 @@ while the server runs.
 
    Report a change **after** you have made it. Use `Change::Resources` when the list itself changed. For prompts,
    implement `PromptProvider`, and use `Change::Prompts`.
-3. In `crates/mcpref-server/src/features/forecasts.rs`, add the provider in place of the extension. For prompts, use
+3. In `crates/mcpref/src/forecasts.rs`, add the provider in place of the extension. For prompts, use
    `builder.prompts`:
 
    ```rust

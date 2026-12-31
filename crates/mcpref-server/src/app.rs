@@ -1,5 +1,6 @@
 //! The entry point for the crate that builds a program from this server.
 
+use std::fmt;
 use std::io::{IsTerminal, Write};
 use std::process::ExitCode;
 use std::sync::mpsc::channel;
@@ -8,7 +9,7 @@ use std::time::Duration;
 
 use clap::{ArgMatches, Command};
 
-use crate::{Problem, StartError, cli, start};
+use crate::{Feature, Problem, StartError, cli, start};
 
 /// How long the program waits for somebody to read why it stopped.
 const LAST_WORDS: Duration = Duration::from_secs(1);
@@ -32,7 +33,7 @@ const DESCRIPTION_LIMIT: usize = 100;
 /// let app = mcpref_server::App::new("com.example", "weather", "Forecasts for hikers", "1.0.0");
 /// assert_eq!(app.name(), "weather");
 /// ```
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct App {
     namespace: &'static str,
     name: &'static str,
@@ -46,6 +47,19 @@ pub struct App {
     /// The functions that add the project's own events.
     #[cfg(feature = "events")]
     pub(crate) events: Vec<fn(&mut mcpref_events::Registry)>,
+    /// The features that the project adds, after those of the template.
+    features: Vec<&'static dyn Feature>,
+}
+
+impl fmt::Debug for App {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("App")
+            .field("namespace", &self.namespace)
+            .field("name", &self.name)
+            .field("description", &self.description)
+            .field("version", &self.version)
+            .finish_non_exhaustive()
+    }
 }
 
 impl App {
@@ -67,6 +81,7 @@ impl App {
             tools: Vec::new(),
             #[cfg(feature = "events")]
             events: Vec::new(),
+            features: Vec::new(),
         }
     }
 
@@ -84,6 +99,20 @@ impl App {
     pub fn events(mut self, register: fn(&mut mcpref_events::Registry)) -> Self {
         self.events.push(register);
         self
+    }
+
+    /// Adds a feature of the project. It joins the server after the features of the template, in the
+    /// order in which the project adds them.
+    #[must_use]
+    pub fn feature(mut self, feature: &'static dyn Feature) -> Self {
+        self.features.push(feature);
+        self
+    }
+
+    /// Every feature that is built in: those of the template first, then the project's own.
+    pub(crate) fn features(&self) -> impl Iterator<Item = &'static dyn Feature> {
+        let own = self.features.iter();
+        crate::features::FEATURES.iter().chain(own).copied()
     }
 
     /// The namespace: a domain in reverse.

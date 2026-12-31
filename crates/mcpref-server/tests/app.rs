@@ -2,7 +2,28 @@
 
 #[cfg(test)]
 mod app {
-    use mcpref_server::{App, Problem, StartError};
+    use mcpref_server::{App, ArgMatches, Command, Feature, Problem, ServerBuilder, StartError};
+
+    /// A feature of a project, with an option of its own. It refuses to join the server.
+    struct Own;
+
+    impl Feature for Own {
+        fn options(&self, app: &App, command: Command) -> Command {
+            command.arg(clap::Arg::new("own").long("own").help(app.variable("OWN")))
+        }
+
+        fn add(
+            &self,
+            _: &App,
+            options: &ArgMatches,
+            _: ServerBuilder,
+        ) -> Result<ServerBuilder, StartError> {
+            let message = options.get_one::<String>("own").cloned();
+            Err(StartError::Usage {
+                message: message.unwrap_or_default(),
+            })
+        }
+    }
 
     /// Starts an app with these values, as far as its own check.
     fn start(namespace: &'static str, name: &'static str, description: &'static str) -> StartError {
@@ -51,6 +72,20 @@ mod app {
             "It's \"quick\" é 🦀",
         );
         assert!(!matches!(error, StartError::Identity { .. }), "{error}");
+    }
+
+    #[cfg(feature = "stdio")]
+    #[test]
+    fn a_feature_of_the_project_gets_its_options_and_joins_the_server() {
+        let app = App::new("com.example", "trail-notes", "Notes", "1.0.0").feature(&Own);
+        let line = ["x", "stdio", "--log-level", "off", "--own", "reached"];
+        let matches = app.command().try_get_matches_from(line).unwrap();
+        let error = app.run(&matches).unwrap_err();
+        assert_eq!(error.to_string(), "reached");
+        let mut command = app.command();
+        let stdio = command.find_subcommand_mut("stdio").unwrap();
+        let help = stdio.render_help().to_string();
+        assert!(help.contains("TRAIL_NOTES_OWN"), "{help}");
     }
 
     #[test]

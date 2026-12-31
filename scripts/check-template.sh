@@ -225,6 +225,10 @@ check by-auth 'events[-_]webhook' 'send-events'
 (
     cd "$work/by-auth"
     just new feature odd-jobs
+    # The new feature is the project's, so no crate of the template changes for it.
+    for crate in $template_crates; do
+        diff -r "$work/template/crates/$crate" "crates/$crate" >"$work/log" || fail "'just new feature' changed the crate $crate: $(cat "$work/log")"
+    done
     grep -oE -- '-p [a-z0-9-]+' justfile | cut -d' ' -f2 | sort -u | while read -r crate; do
         [ -d "crates/$crate" ] || fail "by-auth names the crate $crate in its justfile, and has none"
     done

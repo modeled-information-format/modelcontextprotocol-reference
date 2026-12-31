@@ -2,7 +2,7 @@
 id: 899656f3-234b-40fc-9a4c-daeb1b3e80f8
 type: semantic
 created: '2026-12-31T05:55:54Z'
-modified: '2026-12-31T05:55:54Z'
+modified: '2026-12-31T22:00:00Z'
 namespace: specs/mcp-server
 title: "Requirements: template crates that a project never edits"
 description: "What generation, the check, and the update must do so that a project takes fixes from the template without a merge."
@@ -62,7 +62,7 @@ replace them when the template changes.*
 - 2.6 THE checks of a project SHALL build and test the project's own crates and what those need, and SHALL NOT
   build a template crate that no chosen feature needs.
 - 2.7 WHEN a developer runs `just new` for a tool, an event, or a feature, THE script SHALL write only to the
-  project's crates and to the workspace `Cargo.toml`.
+  project's crates, to the workspace `Cargo.toml`, and to the `justfile`.
 - 2.8 THE program SHALL show the project's name in its help, in `server/discover`, and in the names of the
   project's own tools. A page SHALL list each place where the template's name stays.
 - 2.9 IF the entry point gets a name, a namespace, or a description that generation would refuse, THEN THE

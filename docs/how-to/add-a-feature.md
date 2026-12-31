@@ -2,7 +2,7 @@
 id: fcf87218-4008-450e-91ff-095676e1a464
 type: procedural
 created: '2026-12-29T13:22:31Z'
-modified: '2026-12-31T15:40:00Z'
+modified: '2026-12-31T22:00:00Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to add a feature"
@@ -58,18 +58,20 @@ For a tool, see [Add a tool](add-a-tool.md) instead.
    ```
 
    This makes the crate `crates/mcpref-odd-jobs`, with one sample method and a test. It also adds the
-   Cargo feature `odd-jobs`, which is off by default, and joins it to the program in
-   `crates/mcpref-server/src/features.rs`.
+   Cargo feature `odd-jobs`, which is off by default, to the program's crate, `crates/mcpref`. There the file
+   `src/odd_jobs.rs` joins the feature to the program, and the list `OWN` in `src/lib.rs` names it.
+   The command changes no crate of the template.
    The command refuses a name that a feature of the template has, also when your project left that feature out.
-2. Edit `crates/mcpref-odd-jobs/src/lib.rs`. Do not change `mcpref-core` or another feature's crate.
+2. Edit `crates/mcpref-odd-jobs/src/lib.rs`. Do not change `mcpref-core`, `mcpref-server`, or another feature's crate.
    [Why the server is built from small crates](../explanation/how-the-server-is-built.md#a-core-that-nobody-has-to-edit) says why.
    The name of an extension needs a prefix that you control, such as `com.example/odd-jobs`. Each part of the
    prefix starts with a letter. Otherwise the server does not start.
 3. If the feature has options for the command line, add them in
-   `crates/mcpref-server/src/features/odd_jobs.rs`, with the `options` function of the `Feature` trait.
+   `crates/mcpref/src/odd_jobs.rs`, with the `options` function of the `Feature` trait. For an option that can
+   also come from the environment, `App::variable` gives the name of the variable.
    [Command line](../reference/command-line.md) lists the options that exist already.
 4. If it needs another feature, name that one in its line under `[features]` in
-   `crates/mcpref-server/Cargo.toml`.
+   `crates/mcpref/Cargo.toml`.
 5. Check it with every other feature, and then by itself:
 
    ```bash
