@@ -11,9 +11,17 @@ mod mounts {
 
     /// Runs the program with these options, and with nothing to read.
     fn run(options: &[&str]) -> Output {
+        run_with(options, &[])
+    }
+
+    /// Runs the program with these options and these variables.
+    fn run_with(options: &[&str], variables: &[(&str, &str)]) -> Output {
         Command::new(env!("CARGO_BIN_EXE_mcpref"))
             .arg("stdio")
             .args(options)
+            .env_remove("MCPREF_MOUNT")
+            .env_remove("MCPREF_MOUNTS_FILE")
+            .envs(variables.iter().copied())
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -215,5 +223,101 @@ mod mounts {
         );
         let raised = run(&[many.as_slice(), &["--max-mounts", "17"]].concat());
         assert_eq!(raised.status.code(), Some(0), "{:?}", problem(&raised));
+    }
+
+    /// The same two mounts in each form: as arguments, in the variable, and in the file.
+    fn three_forms(folder: &Path, mounts: [&str; 2]) -> [Output; 3] {
+        let file = folder.join("three.toml");
+        let tables = mounts.map(|mount| {
+            let pairs = mount.split(',').map(|pair| pair.split_once('=').unwrap());
+            let lines: Vec<String> = pairs
+                .map(|(key, value)| format!("{key} = {value:?}"))
+                .collect();
+            format!("[[mount]]\n{}\n", lines.join("\n"))
+        });
+        fs::write(&file, tables.join("\n")).unwrap();
+        let file = file.to_str().unwrap();
+        [
+            run(&["--mount", mounts[0], "--mount", mounts[1]]),
+            run_with(&[], &[("MCPREF_MOUNT", &mounts.join(";"))]),
+            run_with(&[], &[("MCPREF_MOUNTS_FILE", file)]),
+        ]
+    }
+
+    #[test]
+    fn the_same_mounts_in_each_of_the_three_forms_are_read_the_same() {
+        let (folder, digest) = layout("forms", &[("docs/a.md", "a")]);
+        let good = format!(
+            "{},path=docs,kind=resources",
+            mount(&folder, &digest, "one")
+        );
+        let other = mount(&folder, &digest, "two");
+        for output in three_forms(&folder, [&good, &other]) {
+            assert_eq!(output.status.code(), Some(0), "{:?}", problem(&output));
+        }
+        // The second mount is read in every form, or its fault would not be found.
+        let nowhere = format!("{other},path=elsewhere");
+        let stopped = three_forms(&folder, [&good, &nowhere]).map(|output| problem(&output));
+        assert_eq!(stopped[0].0, "mount-invalid");
+        assert!(
+            stopped[0]
+                .1
+                .contains("'two' has nothing at the path 'elsewhere'"),
+            "{stopped:?}"
+        );
+        assert_eq!(stopped[0], stopped[1]);
+        assert_eq!(stopped[0], stopped[2]);
+        let twice = three_forms(&folder, [&good, &good]).map(|output| problem(&output));
+        assert!(
+            twice[0]
+                .1
+                .contains("mounts 1 and 2 both have the domain 'one'"),
+            "{twice:?}"
+        );
+        assert_eq!(twice[0], twice[1]);
+        assert_eq!(twice[0], twice[2]);
+    }
+
+    #[test]
+    fn the_variable_is_read_only_when_the_option_is_absent() {
+        let (folder, digest) = layout("wins", &[]);
+        let good = mount(&folder, &digest, "good");
+        let bad = [("MCPREF_MOUNT", "type=other")];
+        let variable = run_with(&[], &bad);
+        assert_eq!(problem(&variable).0, "mount-invalid");
+        let option = run_with(&["--mount", &good], &bad);
+        assert_eq!(option.status.code(), Some(0), "{:?}", problem(&option));
+        // The file is added to the mounts of the variable, and an option for the file wins over its variable.
+        let file = folder.join("mounts.toml");
+        fs::write(&file, "[[mount]]\ntype = \"other\"\n").unwrap();
+        let both = [
+            ("MCPREF_MOUNT", good.as_str()),
+            ("MCPREF_MOUNTS_FILE", file.to_str().unwrap()),
+        ];
+        assert_eq!(problem(&run_with(&[], &both)).0, "mount-invalid");
+        let empty = folder.join("empty.toml");
+        fs::write(&empty, "").unwrap();
+        let named = run_with(&["--mounts", empty.to_str().unwrap()], &both);
+        assert_eq!(named.status.code(), Some(0), "{:?}", problem(&named));
+        // A variable that is set to nothing names no mount, and cannot name a file.
+        let nothing = run_with(&[], &[("MCPREF_MOUNT", "")]);
+        assert_eq!(nothing.status.code(), Some(0), "{:?}", problem(&nothing));
+        let no_file = run_with(&[], &[("MCPREF_MOUNTS_FILE", "")]);
+        assert_eq!(problem(&no_file).0, "usage-invalid");
+    }
+
+    #[test]
+    fn the_help_names_each_variable_and_never_shows_its_value() {
+        let variables = [
+            ("MCPREF_MOUNT", "marked-value-7c1e"),
+            ("MCPREF_MOUNTS_FILE", "marked-file-7c1e"),
+        ];
+        let output = run_with(&["--help"], &variables);
+        assert_eq!(output.status.code(), Some(0));
+        let help = String::from_utf8(output.stdout).unwrap();
+        assert!(help.contains("[env: MCPREF_MOUNT]"), "{help}");
+        assert!(help.contains("[env: MCPREF_MOUNTS_FILE]"), "{help}");
+        assert!(!help.contains("7c1e"), "{help}");
+        assert_eq!(help.matches("[env: ").count(), 2, "{help}");
     }
 }

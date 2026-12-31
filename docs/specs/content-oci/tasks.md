@@ -71,9 +71,9 @@ After this phase an operator can serve local layouts by argument, by variable, a
   limits of task 1.5. A test for each refusal (1.1, 1.3, 1.5, 1.6, 3.7, 3.8, 6.1, 6.2)
   - [x] 2.1.1 One public function, `Limits::tree`, from a checked mount to its checked files, which the server
     calls for every mount. The owner asked for it on 2026-12-31, so that another crate can read a mount (8.9)
-- [ ] 2.2 `clap` with `env` in the workspace, the variables `MCPREF_MOUNT` and `MCPREF_MOUNTS_FILE`, and the help
-  text. One test gives the same mounts in all three forms and compares what is served. A test shows that no
-  earlier option reads a variable (1.2, 1.4, 1.7, 1.8)
+- [x] 2.2 `clap` with `env` in the workspace, the variables `MCPREF_MOUNT` and `MCPREF_MOUNTS_FILE`, and the help
+  text. One test gives the same mounts in all three forms and compares what is read. Task 2.4 compares what is
+  served, because nothing is served before it. A test shows that no earlier option reads a variable (1.2, 1.4, 1.7, 1.8)
 - [ ] 2.3 The mapper: `path`, `kind`, the default layout, and the domain in every URI and name. Settle how
   `rmcp` treats a skill under a domain. A test shows that annotations in an artifact change nothing. Settle
   what a project gets that chose `content-oci` and none of `resources`, `prompts`, and `skills`: until then it

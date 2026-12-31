@@ -18,6 +18,9 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - With `content-oci`, the options `--mount` and `--mounts FILE` name OCI artifacts in a local layout, and
   `--max-mounts`, `--max-mount-files`, and `--max-mount-bytes` raise the limits. One check reads the argument and the
   TOML file, and one start names every mount that breaks a rule. The artifacts are loaded and checked, and not served yet.
+- With `content-oci`, the variable `MCPREF_MOUNT` holds mounts with `;` between them and is read only without
+  `--mount`, and `MCPREF_MOUNTS_FILE` names the file of mounts. The help names both and never shows a value. A
+  generated project names them after itself. `clap` has the feature `env` for this. No other option reads a variable.
 - `mcpref-content-oci` has `Limits::tree`, which gives the checked files of a checked mount to any crate.
 - A reference page for the server card and the catalog. It shows the card of this server, or in a generated project the card of
   that project.

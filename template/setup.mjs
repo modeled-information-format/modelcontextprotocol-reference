@@ -269,12 +269,14 @@ function setUp() {
   for (const file of files('docs')) edit(file, dropIdentity);
   const snake = answers.name.replaceAll('-', '_');
   const fixed = fixedNames();
-  const rename = (text) => text.replace(TOKEN, (all, tail, at) => {
+  const names = (text) => text.replace(TOKEN, (all, tail, at) => {
     // An image is the project's, also when the rest of its name is that of a crate, as in `--tag mcpref-content`.
     if (isFixed(all, fixed) && !text.slice(0, at).endsWith('--tag ')) return all;
     const under = tail ? tail.startsWith('_') : text[at + all.length] === '_';
     return (under ? snake : answers.name) + tail;
   });
+  // An environment variable has the name of the project too, in upper case: `MCPREF_MOUNT` becomes `MY_SERVER_MOUNT`.
+  const rename = (text) => names(text).replaceAll(`${PREFIX.toUpperCase()}_`, `${snake.toUpperCase()}_`);
   // No file of a template crate changes, apart from the server's.
   const isTemplates = (file) => {
     // `join` builds a path with the separator of the system, which is not `/` everywhere.
