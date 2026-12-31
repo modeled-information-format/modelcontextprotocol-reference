@@ -13,6 +13,9 @@ use crate::{Digest, OciError};
 /// The annotation that gives a blob which is one plain file its path.
 const TITLE: &str = "org.opencontainers.image.title";
 
+/// The annotation that Docker gives an entry of an index which attests to another entry.
+const ATTESTATION: &str = "vnd.docker.reference.type";
+
 /// The media types of a tar layer: plain, packed with gzip by OCI and by Docker, and packed with zstd.
 const TAR: &str = "application/vnd.oci.image.layer.v1.tar";
 const GZIP: &str = "application/vnd.oci.image.layer.v1.tar+gzip";
@@ -49,6 +52,9 @@ pub struct Artifact {
 /// It reads at most `most` bytes: of each file in the layout, and of all layers together after
 /// they are unpacked. It never writes, and it ignores the platform of an entry in the index.
 ///
+/// The digest may name an index of manifests, as a build for several platforms makes one. All of
+/// its manifests then have to hold the same layers.
+///
 /// # Errors
 ///
 /// An [`OciError`] that names what is wrong. No byte of a blob is used before its digest is checked.
@@ -68,10 +74,10 @@ pub fn read(folder: &Path, digest: &Digest, most: u64) -> Result<Artifact, OciEr
     if !index.manifests.iter().any(|entry| entry.digest == wanted) {
         return Err(OciError::NoManifest { digest: *digest });
     }
-    let manifest: Manifest = parse(&blob(folder, digest, most)?, "the manifest")?;
+    let named = layers(folder, digest, most)?;
     let mut left = most;
-    let mut layers = Vec::with_capacity(manifest.layers.len());
-    for layer in manifest.layers {
+    let mut layers = Vec::with_capacity(named.len());
+    for layer in named {
         let named: Digest = layer.digest.parse()?;
         let bytes = blob(folder, &named, most)?;
         // The error names the limit of the artifact, not what is left of it.
@@ -109,10 +115,53 @@ struct Index {
     manifests: Vec<Descriptor>,
 }
 
-/// An image manifest. Its configuration is not read, because nothing in it is served.
+/// An image manifest, or an index that names manifests. The configuration of a manifest is not
+/// read, because nothing in it is served.
 #[derive(Deserialize)]
 struct Manifest {
-    layers: Vec<Descriptor>,
+    layers: Option<Vec<Descriptor>>,
+    manifests: Option<Vec<Descriptor>>,
+}
+
+/// The layers that the digest names: those of one manifest, or those of an index.
+///
+/// A build for several platforms makes an index with one manifest for each. Content has no
+/// platform, so such an index is read only when all its manifests hold the same layers. A manifest
+/// that only attests to another is passed over.
+fn layers(folder: &Path, digest: &Digest, most: u64) -> Result<Vec<Descriptor>, OciError> {
+    let bad = |file: &str, reason: &str| OciError::BadLayout {
+        file: file.to_owned(),
+        reason: reason.to_owned(),
+    };
+    let no_layers = || bad("the manifest", "it names no layers");
+    let named: Manifest = parse(&blob(folder, digest, most)?, "the manifest")?;
+    let Some(entries) = named.manifests else {
+        return named.layers.ok_or_else(no_layers);
+    };
+    let mut found: Option<Vec<Descriptor>> = None;
+    for entry in &entries {
+        if entry.annotations.contains_key(ATTESTATION) {
+            continue;
+        }
+        let manifest: Manifest =
+            parse(&blob(folder, &entry.digest.parse()?, most)?, "the manifest")?;
+        let layers = manifest.layers.ok_or_else(no_layers)?;
+        let Some(first) = &found else {
+            found = Some(layers);
+            continue;
+        };
+        if !first
+            .iter()
+            .map(|layer| &layer.digest)
+            .eq(layers.iter().map(|layer| &layer.digest))
+        {
+            return Err(bad(
+                "the index",
+                "its manifests hold different layers: name the digest of one manifest",
+            ));
+        }
+    }
+    found.ok_or_else(|| bad("the index", "it names no manifest with content"))
 }
 
 /// What names a blob.

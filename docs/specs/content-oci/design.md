@@ -136,7 +136,9 @@ It reads `oci-layout`, `index.json`, the manifest, and the blobs.
 1. It finds the manifest whose digest the source names. If the index has no such entry, the mount is refused. (1.5, 2.3)
 2. It reads each blob through a reader that hashes while it reads, and compares the result before any byte goes
    on. A blob is read whole into memory, hashed, and only then parsed. (2.2)
-3. It ignores `platform`. (2.7)
+3. It ignores `platform`. (2.7) The digest may name an index of manifests, as a build for several platforms
+   makes one. Content has no platform, so the reader takes such an index only when all its manifests hold the
+   same layers, and refuses it otherwise. It passes over a manifest that only attests to another.
 4. It opens files for reading only. (2.8)
 
 The reader accepts two shapes of artifact. (2.6)

@@ -64,6 +64,20 @@ mod layout {
             fs::write(self.0.join("index.json"), index).unwrap();
         }
 
+        /// Stores an index that names these manifests, as a build for several platforms makes
+        /// it. Each entry is a digest and what follows it in the entry.
+        fn nested(&self, manifests: &[(Digest, &str)]) -> Digest {
+            let entries: Vec<String> = manifests
+                .iter()
+                .map(|(digest, more)| format!(r#"{{"mediaType":"application/vnd.oci.image.manifest.v1+json","digest":"{digest}","size":1{more}}}"#))
+                .collect();
+            let index = format!(
+                r#"{{"schemaVersion":2,"mediaType":"application/vnd.oci.image.index.v1+json","manifests":[{}]}}"#,
+                entries.join(",")
+            );
+            self.blob(index.as_bytes())
+        }
+
         fn read(&self, digest: &Digest) -> Result<Artifact, OciError> {
             read(&self.0, digest, MOST)
         }
@@ -117,6 +131,66 @@ mod layout {
         assert_eq!(
             layout.read(&digest).unwrap().layers,
             [Layer::Archive(whole)]
+        );
+    }
+
+    const ARM: &str = r#","platform":{"architecture":"arm64","os":"linux"}"#;
+    const AMD: &str = r#","platform":{"architecture":"amd64","os":"linux"}"#;
+    const ATTESTATION: &str =
+        r#","annotations":{"vnd.docker.reference.type":"attestation-manifest"}"#;
+
+    #[test]
+    fn an_index_for_several_platforms_with_the_same_layers_is_read() {
+        let layout = Layout::new("nested-index");
+        let layer = archive("resources/guide.md", b"an invented guide");
+        let manifest = layout.manifest(&[(TAR, &layer, None)]);
+        let proof = layout.manifest(&[("application/vnd.in-toto+json", b"{}", None)]);
+        let digest = layout.nested(&[(manifest, ARM), (manifest, AMD), (proof, ATTESTATION)]);
+        layout.index(&[digest], "");
+        let artifact = layout.read(&digest).unwrap();
+        assert_eq!(artifact.digest, digest);
+        assert_eq!(artifact.layers, [Layer::Archive(layer)]);
+    }
+
+    #[test]
+    fn an_index_whose_platforms_hold_different_layers_is_refused() {
+        let layout = Layout::new("nested-index-differs");
+        let one = layout.manifest(&[(TAR, &archive("a.md", b"one"), None)]);
+        let other = layout.manifest(&[(TAR, &archive("a.md", b"other"), None)]);
+        let digest = layout.nested(&[(one, ARM), (other, AMD)]);
+        layout.index(&[digest], "");
+        let error = layout.read(&digest).unwrap_err().to_string();
+        assert_eq!(
+            error,
+            "the layout is not usable: 'the index': its manifests hold different layers: name the digest of one \
+             manifest"
+        );
+    }
+
+    #[test]
+    fn an_index_without_a_manifest_of_content_is_refused() {
+        let layout = Layout::new("nested-index-empty");
+        let proof = layout.manifest(&[("application/vnd.in-toto+json", b"{}", None)]);
+        let digest = layout.nested(&[(proof, ATTESTATION)]);
+        layout.index(&[digest], "");
+        let error = layout.read(&digest).unwrap_err().to_string();
+        assert_eq!(
+            error,
+            "the layout is not usable: 'the index': it names no manifest with content"
+        );
+    }
+
+    #[test]
+    fn an_index_inside_an_index_is_refused() {
+        let layout = Layout::new("nested-index-twice");
+        let manifest = layout.manifest(&[(TAR, &archive("a.md", b"one"), None)]);
+        let inner = layout.nested(&[(manifest, ARM)]);
+        let digest = layout.nested(&[(inner, ARM)]);
+        layout.index(&[digest], "");
+        let error = layout.read(&digest).unwrap_err().to_string();
+        assert_eq!(
+            error,
+            "the layout is not usable: 'the manifest': it names no layers"
         );
     }
 
