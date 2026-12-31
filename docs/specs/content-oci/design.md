@@ -68,8 +68,13 @@ Each takes `mcpref_content::File` values, which hold a path and bytes, and retur
 | The workspace names `aws-lc-rs` itself | `Cargo.toml` | Not so. It arrives only through `ureq`. The crate must name it |
 | `deny.toml` bans `openssl` | `deny.toml`, line 69 | Confirmed |
 
-Not checked yet: how `rmcp` validates a skill whose folder has a domain before its name, and how the core finds a
-clash between two providers. Both are in [Settled when built](#settled-when-built).
+| `rmcp` =3.17.1 accepts a skill under a domain | `src/model/skill.rs`: `skill_name_from_uri` takes the last part of the path before `SKILL.md`, and `Skill::validate` compares only that part with the name in the header | Confirmed. `skill://handbook/review-text/SKILL.md` is valid with the name `review-text` |
+| Two skills with one name may be in one list | `src/model/skill.rs`: `validate_skills` refuses a URI that is there twice, and never compares names. `src/handler/server.rs` line 346 calls it on the result of `skills/list` | Confirmed. The name needs no domain |
+| A file of a skill must be under the folder of its `SKILL.md` | `src/model/skill.rs`: `manifest_resource_key` | Confirmed. The domain is above that folder, so it changes nothing |
+| A prompt's name is the name of its file | `crates/mcpref-prompts/src/files.rs`, `read` | Confirmed. The header may repeat the name, and may not change it |
+
+Not checked yet: how the core finds a clash between two providers. It is in
+[Settled when built](#settled-when-built).
 
 ## Architecture
 
@@ -102,7 +107,7 @@ The crate has no code for a transport, and no code for the protocol.
 
 | Part | Where | Notes |
 |---|---|---|
-| `mcpref-content-oci` | `crates/mcpref-content-oci` | Depends on `mcpref-core`, `mcpref-content`, `mcpref-resources`, `mcpref-prompts`, `mcpref-skills`, and `mcpref-tools` |
+| `mcpref-content-oci` | `crates/mcpref-content-oci` | Depends on `mcpref-core` and `mcpref-content`. It does not depend on `mcpref-resources`, `mcpref-prompts`, or `mcpref-skills`: generation removes a crate that needs a crate that was not chosen, so the feature could not be chosen without all three. The joining file hands the crate each kind that is built in |
 | Cargo feature `content-oci` | `crates/mcpref-server/Cargo.toml` | Off by default. It needs `content` (8.1, 8.2) |
 | Cargo feature `content-oci-fetch` | The same file | Off by default. It turns on `content-oci` and the crate's feature `fetch` (8.1) |
 | The joining file | `crates/mcpref-server/src/features/content_oci.rs`, with two lines in `features.rs` | This is how every feature joins. No other crate changes (8.3) |
@@ -196,9 +201,24 @@ It takes the tree, the `path`, and the `kind` of a mount, and gives one list of 
   `mcpref_content::check` does for a folder.
 - Each path gets the domain in front: `guide.md` in the domain `handbook` becomes `handbook/guide.md`. The content
   crates then make `content:///handbook/guide.md` and `skill://handbook/review-text/SKILL.md` without a change. (3.4)
-- A prompt's name comes from its header. The crate wraps the provider of prompts and serves each one as
+- A prompt's name comes from the name of its file. The crate wraps the provider of prompts and serves each one as
   `DOMAIN_NAME`. A domain has no `_`, so the first `_` ends it. (3.4)
-- A kind whose feature is not built in is refused. (3.9)
+- A kind whose feature is not built in is refused, and the error names the kind. That holds for a `kind` that the
+  mount names, and for a folder `prompts`, `resources`, or `skills` that a mount without a `kind` holds. (3.9)
+
+Built in task 2.3, as `map(tree, mount, built)`:
+
+- The mapper takes the files that `Limits::tree` gives, which start below `path`. It returns one `Part` for each
+  kind, and what it refused, with paths as they are in the artifact.
+- A `SKILL.md` at the top of the skills of a mount is refused. With the domain before it, it would make one skill
+  of the whole mount, named after the domain.
+- `resources.toml` at the top of the resources stays the notes on the other files, as in a content folder (3.2).
+  The mapper writes the domain before each path in it, because the files have the domain before theirs. The
+  notes give a title, a description, a type, and templates. They cannot change a name, a kind, or a path, so
+  rule 3.1 holds.
+- A program that has `content-oci` and none of `prompts`, `resources`, and `skills` builds and starts. It refuses
+  every mount by rule 3.9, because it can serve no kind. Its option `--content` still serves nothing. The
+  template does not refuse this choice, because its check generates a project from each feature alone.
 
 ### The provider
 
@@ -298,8 +318,8 @@ Tests that need the real skopeo and a local registry run in `just gate`, not in 
 | Point | Task | What to find out |
 |---|---|---|
 | The tar and gzip crates | 1.3 | Which pure-Rust crates pass `cargo deny` and the lints |
-| A skill under a domain | 2.3 | Whether `rmcp` accepts `skill://DOMAIN/NAME/SKILL.md` when the name in the header is `NAME` |
-| Two skills with one name in two domains | 2.3 | Whether `skills/list` may hold both. If not, the name must carry the domain too |
+| A skill under a domain | 2.3 | Settled: `rmcp` accepts `skill://DOMAIN/NAME/SKILL.md` when the name in the header is `NAME`. See the table of what was checked |
+| Two skills with one name in two domains | 2.3 | Settled: `skills/list` may hold both, because `rmcp` compares URIs and not names |
 | How a clash is found | 2.4 | Whether the core reports two providers that own one URI, or the crate must compare |
 | `--skip-bad-content` | 2.5 | The option belongs to the content feature. The crate needs a way to read it without a change to that file |
 | The cosign format | 3.1 | What the current cosign writes into a layout, and what skopeo needs in `registries.d` |

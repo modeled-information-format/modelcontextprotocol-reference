@@ -21,6 +21,9 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 - With `content-oci`, the variable `MCPREF_MOUNT` holds mounts with `;` between them and is read only without
   `--mount`, and `MCPREF_MOUNTS_FILE` names the file of mounts. The help names both and never shows a value. A
   generated project names them after itself. `clap` has the feature `env` for this. No other option reads a variable.
+- `mcpref-content-oci` maps the files of a mount: `path` and `kind` decide what each file becomes, a mount without a
+  `kind` has the folders of a content folder, and each path gets the domain. Nothing inside an artifact decides it. A
+  mount that holds a kind whose feature is not built in stops the server, and the error names the kind.
 - `mcpref-content-oci` has `Limits::tree`, which gives the checked files of a checked mount to any crate.
 - A reference page for the server card and the catalog. It shows the card of this server, or in a generated project the card of
   that project.

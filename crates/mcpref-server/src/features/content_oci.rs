@@ -5,10 +5,26 @@ use std::path::PathBuf;
 
 use clap::parser::ValueSource;
 use clap::{ArgMatches, Args, Command, FromArgMatches};
-use mcpref_content_oci::{Limits, Mounts, OciError};
+use mcpref_content_oci::{Kind, Limits, Mounts, OciError, map};
 use mcpref_core::ServerBuilder;
 
 use crate::{Feature, StartError};
+
+/// The kinds of content that this program can serve from a mount.
+const BUILT: &[Kind] = &[
+    // only: prompts
+    #[cfg(feature = "prompts")]
+    Kind::Prompts,
+    // end: prompts
+    // only: resources
+    #[cfg(feature = "resources")]
+    Kind::Resources,
+    // end: resources
+    // only: skills
+    #[cfg(feature = "skills")]
+    Kind::Skills,
+    // end: skills
+];
 
 /// The artifacts that the operator names, each with a mount.
 pub struct Artifacts;
@@ -66,7 +82,8 @@ impl Feature for Artifacts {
         })?;
         let mut faults = Faults::default();
         for mount in &mounts {
-            if let Err(fault) = limits.tree(mount) {
+            let mapped = limits.tree(mount).and_then(|tree| map(&tree, mount, BUILT));
+            if let Err(fault) = mapped {
                 faults.add(&mount.domain, &fault);
             }
         }
@@ -116,7 +133,9 @@ struct Faults {
 impl Faults {
     fn add(&mut self, domain: &str, fault: &OciError) {
         match fault {
-            OciError::NoSuchPath { .. } => self.mounts.push(fault.to_string()),
+            OciError::NoSuchPath { .. } | OciError::KindNotBuilt { .. } => {
+                self.mounts.push(fault.to_string());
+            },
             _ => self
                 .artifacts
                 .push(format!("the domain '{domain}': {fault}")),
