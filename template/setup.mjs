@@ -265,7 +265,8 @@ function setUp() {
   const snake = answers.name.replaceAll('-', '_');
   const fixed = fixedNames();
   const rename = (text) => text.replace(TOKEN, (all, tail, at) => {
-    if (isFixed(all, fixed)) return all;
+    // An image is the project's, also when the rest of its name is that of a crate, as in `--tag mcpref-content`.
+    if (isFixed(all, fixed) && !text.slice(0, at).endsWith('--tag ')) return all;
     const under = tail ? tail.startsWith('_') : text[at + all.length] === '_';
     return (under ? snake : answers.name) + tail;
   });
