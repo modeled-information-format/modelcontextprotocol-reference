@@ -62,13 +62,18 @@ pub struct Artifact {
 ///
 /// An [`OciError`] that names what is wrong. No byte of a blob is used before its digest is checked.
 pub fn read(folder: &Path, digest: &Digest, most: u64) -> Result<Artifact, OciError> {
+    // The folder may be reached through a link. Below it, no name may be one.
+    let folder = &fs::canonicalize(folder).map_err(|error| OciError::BadLayout {
+        file: "oci-layout".to_owned(),
+        reason: unreadable(&error),
+    })?;
     let version: Version = parse(&file(&folder.join("oci-layout"), most)?, "oci-layout")?;
     if version.image_layout_version != "1.0.0" {
         return Err(OciError::BadLayout {
             file: "oci-layout".to_owned(),
             reason: format!(
                 "the layout has the version '{}', and only 1.0.0 is read",
-                version.image_layout_version
+                shown(&version.image_layout_version)
             ),
         });
     }
@@ -77,12 +82,16 @@ pub fn read(folder: &Path, digest: &Digest, most: u64) -> Result<Artifact, OciEr
     if !index.manifests.iter().any(|entry| entry.digest == wanted) {
         return Err(OciError::NoManifest { digest: *digest });
     }
-    let named = layers(folder, digest, most)?;
+    let mut blobs = Blobs {
+        folder,
+        most,
+        left: most,
+    };
+    let named = layers(&mut blobs, digest)?;
     let mut left = most;
     let mut layers = Vec::with_capacity(named.len());
     for layer in named {
-        let named: Digest = layer.digest.parse()?;
-        let bytes = blob(folder, &named, most)?;
+        let bytes = blobs.read(&layer.digest.parse()?)?;
         // The error names the limit of the artifact, not what is left of it.
         let layer = unpack(&layer, bytes, left).map_err(|error| match error {
             OciError::TooLarge { .. } => OciError::TooLarge { most },
@@ -131,13 +140,13 @@ struct Manifest {
 /// A build for several platforms makes an index with one manifest for each. Content has no
 /// platform, so such an index is read only when all its manifests hold the same layers. A manifest
 /// that only attests to another is passed over.
-fn layers(folder: &Path, digest: &Digest, most: u64) -> Result<Vec<Descriptor>, OciError> {
+fn layers(blobs: &mut Blobs<'_>, digest: &Digest) -> Result<Vec<Descriptor>, OciError> {
     let bad = |file: &str, reason: &str| OciError::BadLayout {
         file: file.to_owned(),
         reason: reason.to_owned(),
     };
     let no_layers = || bad("the manifest", "it names no layers");
-    let named: Manifest = parse(&blob(folder, digest, most)?, "the manifest")?;
+    let named: Manifest = parse(&blobs.read(digest)?, "the manifest")?;
     let Some(entries) = named.manifests else {
         return named.layers.ok_or_else(no_layers);
     };
@@ -146,8 +155,7 @@ fn layers(folder: &Path, digest: &Digest, most: u64) -> Result<Vec<Descriptor>, 
         if entry.annotations.contains_key(ATTESTATION) {
             continue;
         }
-        let manifest: Manifest =
-            parse(&blob(folder, &entry.digest.parse()?, most)?, "the manifest")?;
+        let manifest: Manifest = parse(&blobs.read(&entry.digest.parse()?)?, "the manifest")?;
         let layers = manifest.layers.ok_or_else(no_layers)?;
         let Some(first) = &found else {
             found = Some(layers);
@@ -235,17 +243,36 @@ fn unpack(layer: &Descriptor, bytes: Vec<u8>, most: u64) -> Result<Layer, OciErr
     })
 }
 
-/// Reads a blob, and checks it against the digest that names it.
-fn blob(folder: &Path, digest: &Digest, most: u64) -> Result<Vec<u8>, OciError> {
-    let bytes = file(
-        &folder.join("blobs").join("sha256").join(digest.hex()),
-        most,
-    )?;
-    digest.check(&bytes)?;
-    Ok(bytes)
+/// The blobs of a layout, and how many bytes of them may still be read.
+struct Blobs<'a> {
+    folder: &'a Path,
+    most: u64,
+    left: u64,
 }
 
-/// Reads a regular file of the layout. A link or a special file is refused, and never opened.
+impl Blobs<'_> {
+    /// Reads a blob, and checks it against the digest that names it.
+    ///
+    /// All blobs together may hold `most` bytes as they are stored, so that a manifest cannot
+    /// make the server read and hash one large blob many times.
+    fn read(&mut self, digest: &Digest) -> Result<Vec<u8>, OciError> {
+        let path = self.folder.join("blobs").join("sha256").join(digest.hex());
+        let most = self.most;
+        // The error names the limit of the artifact, not what is left of it.
+        let bytes = file(&path, self.left).map_err(|error| match error {
+            OciError::TooLarge { .. } => OciError::TooLarge { most },
+            other => other,
+        })?;
+        self.left = self.left.saturating_sub(size(&bytes));
+        digest.check(&bytes)?;
+        Ok(bytes)
+    }
+}
+
+/// Reads a regular file of the layout, and at most `most` bytes of it.
+///
+/// A link or a special file is refused before it is opened. A file that took its place since, or
+/// a link in a folder above it, is refused before a byte of it is used.
 fn file(path: &Path, most: u64) -> Result<Vec<u8>, OciError> {
     let name = || {
         path.file_name()
@@ -257,14 +284,48 @@ fn file(path: &Path, most: u64) -> Result<Vec<u8>, OciError> {
         file: name(),
         reason,
     };
-    let about = fs::symlink_metadata(path).map_err(|error| bad(unreadable(&error)))?;
+    let failed = |error: std::io::Error| bad(unreadable(&error));
+    let about = fs::symlink_metadata(path).map_err(failed)?;
     if !about.is_file() {
         return Err(bad("it is not a regular file".to_owned()));
     }
     if about.len() > most {
         return Err(OciError::TooLarge { most });
     }
-    fs::read(path).map_err(|error| bad(unreadable(&error)))
+    let file = fs::File::open(path).map_err(failed)?;
+    let opened = file.metadata().map_err(failed)?;
+    let is_direct = fs::canonicalize(path).map_err(failed)? == path;
+    if !is_direct || !opened.is_file() || !is_same(&opened, &about) {
+        return Err(bad(
+            "a link is in its path, or it was replaced while the server read it".to_owned(),
+        ));
+    }
+    // One more byte than is allowed shows that the file grew, without reading the rest.
+    let mut bytes = Vec::new();
+    file.take(most.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(failed)?;
+    if size(&bytes) > most {
+        return Err(OciError::TooLarge { most });
+    }
+    Ok(bytes)
+}
+
+#[cfg(unix)]
+fn is_same(one: &fs::Metadata, other: &fs::Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    (one.dev(), one.ino()) == (other.dev(), other.ino())
+}
+
+/// Other systems give no number for a file.
+#[cfg(not(unix))]
+fn is_same(_: &fs::Metadata, other: &fs::Metadata) -> bool {
+    other.is_file()
+}
+
+/// Text from the layout as an error shows it: short, and with no control character.
+fn shown(text: &str) -> String {
+    text.chars().take(20).flat_map(char::escape_debug).collect()
 }
 
 fn parse<'a, T: Deserialize<'a>>(bytes: &'a [u8], file: &str) -> Result<T, OciError> {
