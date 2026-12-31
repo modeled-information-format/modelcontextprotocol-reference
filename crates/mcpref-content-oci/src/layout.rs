@@ -8,6 +8,7 @@ use std::path::Path;
 use flate2::read::MultiGzDecoder;
 use serde::Deserialize;
 
+use crate::digest::shown;
 use crate::{Digest, OciError};
 
 /// The annotation that gives a blob which is one plain file its path.
@@ -74,7 +75,7 @@ pub fn read(folder: &Path, digest: &Digest, most: u64) -> Result<Artifact, OciEr
             file: "oci-layout".to_owned(),
             reason: format!(
                 "the layout has the version '{}', and only 1.0.0 is read",
-                shown(&version.image_layout_version)
+                shown(&version.image_layout_version, 20)
             ),
         });
     }
@@ -170,8 +171,12 @@ fn layers(blobs: &mut Blobs<'_>, digest: &Digest) -> Result<Vec<Descriptor>, Oci
             found = Some(layers);
             continue;
         };
-        // The media type and the annotations count too: they decide what a blob becomes.
-        if *first != layers {
+        // What decides what a blob becomes has to be the same. Other annotations may differ.
+        if !first
+            .iter()
+            .map(Descriptor::meaning)
+            .eq(layers.iter().map(Descriptor::meaning))
+        {
             return Err(bad(
                 "the index",
                 "its manifests hold different layers: name the digest of one manifest",
@@ -182,7 +187,7 @@ fn layers(blobs: &mut Blobs<'_>, digest: &Digest) -> Result<Vec<Descriptor>, Oci
 }
 
 /// What names a blob.
-#[derive(Deserialize, PartialEq, Eq)]
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Descriptor {
     #[serde(default)]
@@ -190,6 +195,27 @@ struct Descriptor {
     digest: String,
     #[serde(default)]
     annotations: BTreeMap<String, String>,
+}
+
+impl Descriptor {
+    /// Whether ORAS marks the blob as a folder that it packed.
+    fn is_folder(&self) -> bool {
+        UNPACK.iter().any(|key| {
+            self.annotations
+                .get(*key)
+                .is_some_and(|value| value == "true")
+        })
+    }
+
+    /// All that decides what the blob becomes.
+    fn meaning(&self) -> (&str, &str, Option<&String>, bool) {
+        (
+            &self.digest,
+            &self.media_type,
+            self.annotations.get(TITLE),
+            self.is_folder(),
+        )
+    }
 }
 
 /// Turns the bytes of a layer into what they hold.
@@ -200,12 +226,7 @@ struct Descriptor {
 fn unpack(layer: &Descriptor, bytes: Vec<u8>, most: u64) -> Result<Layer, OciError> {
     let kind = layer.media_type.as_str();
     let too_large = || OciError::TooLarge { most };
-    let is_folder = UNPACK.iter().any(|key| {
-        layer
-            .annotations
-            .get(*key)
-            .is_some_and(|value| value == "true")
-    });
+    let is_folder = layer.is_folder();
     if let Some(path) = layer.annotations.get(TITLE).filter(|_| !is_folder) {
         if size(&bytes) > most {
             return Err(too_large());
@@ -216,7 +237,8 @@ fn unpack(layer: &Descriptor, bytes: Vec<u8>, most: u64) -> Result<Layer, OciErr
         });
     }
     // ORAS packs a folder with gzip, whatever media type it is told to write.
-    if is_folder || matches!(kind, GZIP | DOCKER_GZIP) {
+    let is_packed = is_folder && bytes.starts_with(&[0x1f, 0x8b]);
+    if is_packed || matches!(kind, GZIP | DOCKER_GZIP) {
         // One more byte than is allowed shows that there is more, without unpacking the rest.
         let mut unpacked = Vec::new();
         // A gzip file may hold several members, and all of them are the layer.
@@ -225,7 +247,7 @@ fn unpack(layer: &Descriptor, bytes: Vec<u8>, most: u64) -> Result<Layer, OciErr
             .read_to_end(&mut unpacked);
         read.map_err(|_| OciError::BadLayer {
             digest: layer.digest.clone(),
-            reason: "it is not gzip, or bytes follow its last member".to_owned(),
+            reason: "it is not gzip that can be read to its end".to_owned(),
         })?;
         if size(&unpacked) > most {
             return Err(too_large());
@@ -235,7 +257,7 @@ fn unpack(layer: &Descriptor, bytes: Vec<u8>, most: u64) -> Result<Layer, OciErr
     if size(&bytes) > most {
         return Err(too_large());
     }
-    if kind == TAR {
+    if kind == TAR || (is_folder && kind != ZSTD) {
         return Ok(Layer::Archive(bytes));
     }
     if kind == ZSTD {
@@ -266,7 +288,8 @@ impl Blobs<'_> {
         let path = self.folder.join("blobs").join("sha256").join(digest.hex());
         let most = self.most;
         // The error names the limit of the artifact, not what is left of it.
-        let bytes = file(&path, self.left).map_err(|error| match error {
+        // No blob may hold more than the limit, whatever is left of the larger one for all.
+        let bytes = file(&path, self.left.min(most)).map_err(|error| match error {
             OciError::TooLarge { .. } => OciError::TooLarge { most },
             other => other,
         })?;
@@ -328,11 +351,6 @@ fn is_same(one: &fs::Metadata, other: &fs::Metadata) -> bool {
 #[cfg(not(unix))]
 fn is_same(_: &fs::Metadata, other: &fs::Metadata) -> bool {
     other.is_file()
-}
-
-/// Text from the layout as an error shows it: short, and with no control character.
-fn shown(text: &str) -> String {
-    text.chars().flat_map(char::escape_debug).take(20).collect()
 }
 
 fn parse<'a, T: Deserialize<'a>>(bytes: &'a [u8], file: &str) -> Result<T, OciError> {

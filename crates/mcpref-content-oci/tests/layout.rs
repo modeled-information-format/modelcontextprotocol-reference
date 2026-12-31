@@ -264,6 +264,60 @@ mod layout {
     }
 
     #[test]
+    fn a_folder_with_the_tar_media_type_that_is_not_packed_is_an_archive() {
+        let layout = Layout::new("oras-folder-plain");
+        let folder = archive("pages/guide.md", b"an invented guide");
+        let title = r#"pages","land.oras.content.unpack":"true"#;
+        let digest = layout.manifest(&[(TAR, &folder, Some(title))]);
+        layout.index(&[digest], "");
+        assert_eq!(
+            layout.read(&digest).unwrap().layers,
+            [Layer::Archive(folder)]
+        );
+    }
+
+    #[test]
+    fn an_index_whose_platforms_differ_in_a_note_only_is_read() {
+        let layout = Layout::new("nested-index-notes");
+        let one = layout.manifest(&[(MARKDOWN, b"one blob", Some("guide.md"))]);
+        let noted = r#"guide.md","org.invented.note":"for arm"#;
+        let other = layout.manifest(&[(MARKDOWN, b"one blob", Some(noted))]);
+        let digest = layout.nested(&[(one, ARM), (other, AMD)]);
+        layout.index(&[digest], "");
+        assert_eq!(layout.read(&digest).unwrap().layers.len(), 1);
+    }
+
+    #[test]
+    fn one_blob_past_the_limit_is_not_read_although_more_is_left_for_all() {
+        let layout = Layout::new("one-large-blob");
+        let most = 64 << 10;
+        let large = vec![b'a'; (64 << 10) + 1];
+        let digest = layout.manifest(&[(MARKDOWN, &large, Some("a.md"))]);
+        layout.index(&[digest], "");
+        // Other bytes of the same size: the file is refused by its size, before its digest.
+        let blob = layout.0.join("blobs/sha256").join(Digest::of(&large).hex());
+        fs::write(&blob, vec![b'b'; large.len()]).unwrap();
+        assert_eq!(
+            read(&layout.0, &digest, most),
+            Err(OciError::TooLarge { most })
+        );
+    }
+
+    #[test]
+    fn an_error_about_text_of_control_characters_stays_short() {
+        let layout = Layout::new("version-escapes");
+        let digest = layout.manifest(&[(MARKDOWN, b"x", Some("a.md"))]);
+        layout.index(&[digest], "");
+        let version = format!(r#"{{"imageLayoutVersion":"{}"}}"#, "\\u001b".repeat(500));
+        fs::write(layout.0.join("oci-layout"), version).unwrap();
+        let error = layout.read(&digest).unwrap_err().to_string();
+        assert!(error.len() < 150, "{error}");
+        let text = format!("sha256:{}", "\u{1b}".repeat(500));
+        let error = text.parse::<Digest>().unwrap_err().to_string();
+        assert!(error.len() < 200 && !error.contains("\\'"), "{error}");
+    }
+
+    #[test]
     fn a_folder_that_oras_pushed_is_an_archive() {
         for (name, key) in [
             ("oras-folder", "land.oras.content.unpack"),
@@ -557,6 +611,7 @@ mod layout {
     }
 
     /// Every path under a folder, sorted.
+    #[cfg(unix)]
     fn names(folder: &Path) -> Vec<PathBuf> {
         let mut found = vec![folder.to_owned()];
         let mut at = 0;

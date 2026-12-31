@@ -56,11 +56,7 @@ impl FromStr for Digest {
     fn from_str(text: &str) -> Result<Self, OciError> {
         let bad = || OciError::BadDigest {
             // With control characters escaped, because the text may come from an artifact.
-            text: text
-                .chars()
-                .flat_map(char::escape_debug)
-                .take(SHOWN)
-                .collect(),
+            text: shown(text, SHOWN),
         };
         let digits = text.strip_prefix(START).ok_or_else(bad)?.as_bytes();
         let mut bytes = [0; 32];
@@ -93,4 +89,18 @@ const fn digit(character: u8) -> Option<u8> {
         b'a'..=b'f' => Some(character - b'a' + 10),
         _ => None,
     }
+}
+
+/// Text from outside as an error shows it: at most `most` bytes, with control characters
+/// escaped, and no escape cut in two.
+pub(crate) fn shown(text: &str, most: usize) -> String {
+    let mut short = String::new();
+    for character in text.chars() {
+        let escaped: String = character.escape_debug().collect();
+        if short.len() + escaped.len() > most {
+            break;
+        }
+        short.push_str(&escaped);
+    }
+    short
 }
