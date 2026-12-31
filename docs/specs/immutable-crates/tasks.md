@@ -46,16 +46,18 @@ first". Write that test before the rule, and watch it fail.
 
 ## Phase 2: Fixed names
 
-- [ ] 2.1 `template/setup.mjs` no longer renames a template crate, edits one, removes one, or formats one. It
+- [x] 2.1 `template/setup.mjs` no longer renames a template crate, edits one, or formats one. It removes only
+  `mcpref-conformance`, which only the template uses, and a custom crate whose feature was not chosen. It
   still renames the program and the two custom crates. `template/hook.rhai` needs no change. (1.1, 1.3, 1.4)
-- [ ] 2.2 `checkAnswers` refuses a project name that starts with `mcpref`. (1.5)
+- [x] 2.2 `checkAnswers` refuses a project name that starts with `mcpref`. (1.5)
   - Fails first: a line in `scripts/check-template.sh` that expects the refusal of the name `mcpref-core`.
-- [ ] 2.3 `scripts/check-template.sh` allows the crate names, expects every template crate to be present, and
+- [x] 2.3 `scripts/check-template.sh` allows the crate names, expects every template crate to be present, and
   compares each of their files with the template's. (1.1, 1.2)
   - Fails first: the comparison, run before task 2.1 is merged into the branch. It has to name `mcpref-server`.
-- [ ] 2.4 The `justfile` of a project builds, lints, tests, and measures only the project's crates and the
-  template crates that a chosen feature needs. Show with
-  `cargo tree` and the build log that the smallest project compiles no crate that was not chosen. (2.4, 2.6, 1.6)
+- [x] 2.4 The `justfile` of a project builds, lints, tests, and measures only the project's crates and the
+  template crates that a chosen feature needs. Show with `cargo tree`, the build log, and Cargo's list of the
+  crates that the lint uses that the smallest project compiles no crate that was not chosen. The log names
+  crates only on a first run, and the list on every run. (2.4, 2.6, 1.6)
   - Fails first: the same proof with `--workspace`, which has to show a crate that was not chosen.
   - If `-p` cannot do this, stop and report. ADR-014 names the way back.
 
