@@ -76,10 +76,14 @@ function checkAnswers({ name, description, namespace, features }, known) {
   if (!TRANSPORTS.some((feature) => on.has(feature))) {
     throw new Stop(2, 'no transport was chosen, so no client could connect', 'add the feature stdio or http');
   }
+  // The template's crates keep their names, and the project's own crates must not look like one of them.
+  if (name.startsWith(PREFIX)) {
+    throw new Stop(2, `the project name '${name}' starts with '${PREFIX}', as the crates of the template do`, 'choose another name');
+  }
   const lock = new Set([...read('Cargo.lock').matchAll(/^name = "([^"]+)"/gm)].map((m) => m[1].replaceAll('_', '-')));
   // The program takes the name itself, and each crate of the project starts with it.
   for (const crate of [name, ...OWN.map((folder) => folder.replace(PREFIX, name))]) {
-    if (name !== PREFIX && lock.has(crate)) throw new Stop(2, `the crate ${crate} would have the name of a library that the server uses`, 'choose another project name');
+    if (lock.has(crate)) throw new Stop(2, `the crate ${crate} would have the name of a library that the server uses`, 'choose another project name');
   }
 }
 

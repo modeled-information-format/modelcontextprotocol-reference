@@ -48,6 +48,7 @@ offered="$(sed -n 's/^choices = \[\(.*\)\]/\1/p' cargo-generate.toml | tr -d '" 
 
 refuse "cannot be used for Rust crates" "a-$(printf 'x%.0s' $(seq 1 40))" "A server" com.example stdio
 refuse "name of a library" serde "A server" com.example stdio
+refuse "as the crates of the template do" mcpref-core "A server" com.example stdio
 refuse "no transport was chosen" weather "A server" com.example tools
 refuse "" weather "$(printf 'x%.0s' $(seq 1 101))" com.example stdio
 refuse "" weather "" com.example stdio
