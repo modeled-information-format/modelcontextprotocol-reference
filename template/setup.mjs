@@ -160,7 +160,7 @@ function removeFeatures(chosen, known) {
   const removed = new Set(OWN.filter((crate) => gone.has(crate)));
   for (const crate of removed) remove(`crates/${crate}`);
   for (const [crate, { tests }] of crates) {
-    if (!OWN.includes(crate) || removed.has(crate)) continue;
+    if (gone.has(crate) || crate === basename(server)) continue;
     const lost = tests.find((need) => gone.has(need));
     if (lost) throw new Stop(4, `the tests of ${crate} need ${lost}, which was not chosen`, 'report this fault in the template');
   }
@@ -192,7 +192,8 @@ function removeFeatures(chosen, known) {
       const name = /^([\w-]+) =/.exec(line)?.[1];
       return !name || used.has(name);
     }).join('\n')));
-  return on;
+  // The crates of the template that are in the project and that no chosen feature needs.
+  return { on, unbuilt: new Set([...gone].filter((crate) => !removed.has(crate))) };
 }
 
 function files(folder = '.') {
@@ -245,7 +246,7 @@ function setUp() {
   edit(`crates/${SERVER}/Cargo.toml`, (text) => text.replace('["content", "skills", "stdio"]', '["content", "stdio"]'));
   // First, because it needs crates that may be removed.
   remove(`crates/${PREFIX}-conformance`);
-  const on = removeFeatures(answers.features, known);
+  const { on, unbuilt } = removeFeatures(answers.features, known);
   for (const file of files('template/project')) {
     const path = file.slice('template/project/'.length);
     writeFileSync(path, read(file));
@@ -281,6 +282,14 @@ function setUp() {
   for (const file of files()) if (!isTemplates(file)) edit(file, (text) => rename(dropMarked(text, on)));
   const own = OWN.filter((folder) => existsSync(`crates/${folder}`)).map((folder) => folder.replace(PREFIX, answers.name));
   for (const crate of own) renameSync(`crates/${crate.replace(answers.name, PREFIX)}`, `crates/${crate}`);
+  // The checks name the crates that a chosen feature needs, so that no other crate is ever built. Only the
+  // project's own code is formatted.
+  const named = (crates) => crates.map((crate) => `-p ${crate}`).join(' ');
+  const checked = named([SERVER, ...own, ...readdirSync('crates').filter((crate) => crate !== SERVER && !own.includes(crate) && !unbuilt.has(crate))]);
+  edit('justfile', (text) => {
+    if (!text.includes('--workspace') || !text.includes('cargo fmt --all')) throw new Stop(4, 'the justfile does not name the whole workspace', 'report this fault in the template');
+    return text.replaceAll('--workspace', checked).replaceAll('cargo fmt --all', `cargo fmt ${named([SERVER, ...own])}`);
+  });
 
   // Last, so that nothing above changes the developer's own words.
   const rust = (text) => text.replaceAll('\\', '\\\\').replaceAll('"', '\\"');

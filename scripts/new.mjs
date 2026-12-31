@@ -342,6 +342,9 @@ impl Feature for ${type} {
 }
 `);
   insert('Cargo.toml', /^members = \[\n(?: {4}"[^"]+",\n)*/m, `    "${root}",\n`, 'the list of crates');
+  // A project's checks name its own crates. The template's checks take the whole workspace.
+  const checked = `-p ${kit}-server`;
+  if (text('justfile').includes(checked)) changes.set('justfile', text('justfile').replaceAll(checked, `${checked} -p ${prefix}-${kebab}`));
   insert('Cargo.toml', /^\[workspace\.dependencies\]\n(?:[^\n]+\n)+/m, `\n[workspace.dependencies.${prefix}-${kebab}]\npath = "${root}"\nversion = "${version()}"\n`, 'the dependencies');
   insert(`${server}/Cargo.toml`, /^\[features\]\n(?:[^\n]+\n)*/m, `${kebab} = ["dep:${prefix}-${kebab}"]\n`, 'the features');
   insert(`${server}/Cargo.toml`, /^\[dependencies\]\n/m, `${prefix}-${kebab} = { workspace = true, optional = true }\n`, 'the dependencies');

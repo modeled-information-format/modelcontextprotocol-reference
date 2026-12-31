@@ -63,7 +63,7 @@ Do this when you start a new MCP server. You get a project of your own that hold
    | Features | What the server can do. [Features](../reference/features.md) explains each one |
 
    Choose every feature that you may need. The crates of the others stay in the project, but the server leaves them
-   out, and no command adds them later. A feature that you have can be left out of each build.
+   out and never builds them, and no command adds them later. A feature that you have can be left out of each build.
    [Why the server is built from small crates](../explanation/how-the-server-is-built.md#features-are-chosen-when-you-build) says why.
 
 3. Agree to the command `node template/setup.mjs`. It gives the program and your own crates the project's name,

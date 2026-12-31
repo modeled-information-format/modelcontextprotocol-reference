@@ -111,14 +111,27 @@ check() {
     done
     # Cargo is not to change the lock file: the image is built with it as it is.
     cargo metadata --locked --format-version 1 >/dev/null
-    just check
+    just check 2>&1 | tee "$work/check-$name.log"
     cd - >/dev/null
 }
 
+# The crates of the template that a project compiled, lints, tests, or would build for its checks.
+built() {
+    local packages
+    packages="$(sed -n 's/^    cargo test \(.*\) --all-features$/\1/p' "$work/$1/justfile")"
+    {
+        # shellcheck disable=SC2086 # Each `-p NAME` is an argument of its own.
+        (cd "$work/$1" && cargo tree --locked $packages --all-features -e normal,build,dev --prefix none --format '{p}') | cut -d' ' -f1
+        sed -nE 's/^ *(Compiling|Checking|Documenting) ([^ ]+) .*/\2/p' "$work/check-$1.log"
+    } | grep '^mcpref-' | sort -u | xargs
+}
 
 generate my-smallest "A server" com.example stdio || fail "$(cat "$work/log")"
 check my-smallest '(mcpref|my[-_]smallest)[-_](https?|auth|tools|custom(-events)?|example|testkit|content|resources|prompts|skills|completion|input|tasks|apps|subscriptions|events|server-card|telemetry)' \
     'feature = "(https?|auth|tools|example|content|resources|prompts|skills|completion|input|tasks|apps|subscriptions|events(-webhook)?|server-card|telemetry)"' 'mount-content|content\.Dockerfile|ask-the-user|run-long-work|show-a-page|publish-a-card|publish-events|send-events|report-changes|serve-over-http|check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
+# A crate that was not chosen is in the project, and nothing there builds it.
+[ "$(built my-smallest)" = "mcpref-core mcpref-server mcpref-stdio" ] || fail "my-smallest builds: $(built my-smallest)"
+
 generate my-small "A server" org.example.tools-team stdio,http,tools,tasks || fail "$(cat "$work/log")"
 check my-small '(mcpref|my[-_]small)[-_](https|auth|example|content|resources|prompts|skills|completion|input|apps|subscriptions|events|server-card|telemetry)' 'feature = "(https|auth|example|content|resources|prompts|skills|completion|input|apps|subscriptions|events(-webhook)?|server-card|telemetry)"' 'publish-a-card|publish-events|send-events|check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
 (
