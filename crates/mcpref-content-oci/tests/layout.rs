@@ -362,6 +362,63 @@ mod layout {
     }
 
     #[test]
+    fn a_folder_of_the_layout_that_is_a_link_is_refused() {
+        let layout = Layout::new("linked-folder");
+        let digest = layout.manifest(&[(MARKDOWN, b"linked", Some("a.md"))]);
+        layout.index(&[digest], "");
+        let blobs = layout.0.join("blobs/sha256");
+        let elsewhere = layout.0.join("elsewhere");
+        fs::rename(&blobs, &elsewhere).unwrap();
+        std::os::unix::fs::symlink(&elsewhere, &blobs).unwrap();
+        let error = layout.read(&digest).unwrap_err();
+        assert!(
+            matches!(&error, OciError::BadLayout { reason, .. } if reason.contains("a link")),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_layout_that_is_reached_through_a_link_is_read() {
+        let layout = Layout::new("linked-layout");
+        let digest = layout.manifest(&[(MARKDOWN, b"reached", Some("a.md"))]);
+        layout.index(&[digest], "");
+        let link = layout.0.with_file_name("linked-layout-link");
+        let _ = fs::remove_file(&link);
+        std::os::unix::fs::symlink(&layout.0, &link).unwrap();
+        assert_eq!(read(&link, &digest, MOST).unwrap().layers.len(), 1);
+    }
+
+    #[test]
+    fn blobs_that_are_too_large_together_as_they_are_stored_are_refused() {
+        let layout = Layout::new("large-stored");
+        let manifest = layout.manifest(&[(TAR, &archive("a.md", b"small"), None)]);
+        // Each blob is far below the limit. An index that names one manifest many times would
+        // still make the server read and hash it each time.
+        let digest = layout.nested(&[(manifest, ARM); 40]);
+        layout.index(&[digest], "");
+        let most = 8 << 10;
+        assert_eq!(
+            read(&layout.0, &digest, most),
+            Err(OciError::TooLarge { most })
+        );
+        assert!(read(&layout.0, &digest, MOST).is_ok());
+    }
+
+    #[test]
+    fn an_error_about_the_version_shows_no_control_character_and_is_short() {
+        let layout = Layout::new("version-text");
+        let digest = layout.manifest(&[(MARKDOWN, b"x", Some("a.md"))]);
+        layout.index(&[digest], "");
+        let version = format!(
+            r#"{{"imageLayoutVersion":"\u001b[31m{}"}}"#,
+            "9".repeat(500)
+        );
+        fs::write(layout.0.join("oci-layout"), version).unwrap();
+        let error = layout.read(&digest).unwrap_err().to_string();
+        assert!(!error.contains('\u{1b}') && error.len() < 200, "{error}");
+    }
+
+    #[test]
     fn a_layout_without_its_files_is_refused() {
         let layout = Layout::new("no-index");
         let digest = layout.manifest(&[(MARKDOWN, b"x", Some("a.md"))]);
