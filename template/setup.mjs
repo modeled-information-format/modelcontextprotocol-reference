@@ -298,7 +298,7 @@ function setUp() {
 
   // Last, so that nothing above changes the developer's own words.
   const rust = (text) => text.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
-  edit(`crates/${SERVER}/src/about.rs`, (source) => source
+  edit(`crates/${SERVER}/src/main.rs`, (source) => source
     .replace(/(NAMESPACE: &str = )"[^"]*"/, (_, start) => `${start}"${answers.namespace}"`)
     .replace(/(DESCRIPTION: &str = )"[^"]*"/, (_, start) => `${start}"${rust(answers.description)}"`));
   // The page shows the card of the project, and not that of the template.

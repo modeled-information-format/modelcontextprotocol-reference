@@ -16,7 +16,7 @@ use super::TOOLS;
 use crate::cli::LogOptions;
 use crate::place::{Place, is_between_messages, is_same};
 use crate::start::append;
-use crate::{Feature, StartError, Transport};
+use crate::{App, Feature, StartError, Transport};
 
 /// The tools.
 pub struct Tools;
@@ -49,7 +49,7 @@ struct ToolOptions {
 }
 
 impl Feature for Tools {
-    fn options(&self, command: Command) -> Command {
+    fn options(&self, _: &App, command: Command) -> Command {
         ToolOptions::augment_args(command)
     }
 
@@ -62,6 +62,7 @@ impl Feature for Tools {
 
     fn add(
         &self,
+        app: &App,
         options: &ArgMatches,
         builder: ServerBuilder,
     ) -> Result<ServerBuilder, StartError> {
@@ -84,7 +85,9 @@ impl Feature for Tools {
             characters: options.max_result_characters,
             calls: options.max_calls,
         };
-        let tools = registry().offer(limits, audit).map_err(StartError::parts)?;
+        let tools = registry(app)
+            .offer(limits, audit)
+            .map_err(StartError::parts)?;
         Ok(builder.tools(Arc::new(tools)))
     }
 }
@@ -103,10 +106,10 @@ fn private() -> OpenOptions {
     OpenOptions::new()
 }
 
-/// Every tool that is built in, on or off.
-pub fn registry() -> Registry {
+/// Every tool that is built in, on or off: the project's own first, then the template's.
+pub(crate) fn registry(app: &App) -> Registry {
     let mut registry = Registry::new();
-    for register in TOOLS {
+    for register in app.tools.iter().chain(TOOLS) {
         register(&mut registry);
     }
     registry

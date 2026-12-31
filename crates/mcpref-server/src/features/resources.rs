@@ -6,7 +6,7 @@ use clap::ArgMatches;
 use mcpref_core::ServerBuilder;
 
 use super::content::load;
-use crate::{Feature, StartError};
+use crate::{App, Feature, StartError};
 
 /// The files in the folder `resources`.
 pub struct Resources;
@@ -14,6 +14,7 @@ pub struct Resources;
 impl Feature for Resources {
     fn add(
         &self,
+        _: &App,
         options: &ArgMatches,
         builder: ServerBuilder,
     ) -> Result<ServerBuilder, StartError> {

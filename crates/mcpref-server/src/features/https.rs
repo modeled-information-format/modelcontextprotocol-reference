@@ -6,7 +6,7 @@ use clap::{ArgMatches, Args, Command, FromArgMatches};
 use mcpref_core::ServerBuilder;
 use mcpref_https::{CertificateError, Https};
 
-use crate::{Feature, StartError};
+use crate::{App, Feature, StartError};
 
 /// The option for the certificates. Each feature that makes requests gets its client from [`client`].
 pub struct Certificates;
@@ -19,13 +19,14 @@ struct HttpsOptions {
 }
 
 impl Feature for Certificates {
-    fn options(&self, command: Command) -> Command {
+    fn options(&self, _: &App, command: Command) -> Command {
         HttpsOptions::augment_args(command)
     }
 
     /// Refuses a bad file even if nothing uses it yet.
     fn add(
         &self,
+        _: &App,
         options: &ArgMatches,
         builder: ServerBuilder,
     ) -> Result<ServerBuilder, StartError> {

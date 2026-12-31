@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use clap::{Args, Command};
 use tracing::level_filters::LevelFilter;
 
-use crate::about;
+use crate::App;
 use crate::features::{FEATURES, TRANSPORTS};
 
 /// What every transport accepts, whichever features are built in.
@@ -20,17 +20,17 @@ pub struct LogOptions {
 }
 
 /// The command line, with one command for each transport that is built in.
-pub fn command() -> Command {
-    let start = Command::new(about::NAME)
-        .version(env!("CARGO_PKG_VERSION"))
-        .about(about::DESCRIPTION)
+pub(crate) fn command(app: &App) -> Command {
+    let start = Command::new(app.name())
+        .version(app.version())
+        .about(app.description())
         .disable_help_subcommand(true)
         .subcommand_required(!TRANSPORTS.is_empty());
     TRANSPORTS.iter().fold(start, |command, transport| {
         let own = LogOptions::augment_args(Command::new(transport.name()));
         let own = FEATURES
             .iter()
-            .fold(transport.options(own), |own, part| part.options(own));
+            .fold(transport.options(own), |own, part| part.options(app, own));
         // Last, because clap also takes a description from the comment of each set of options.
         command.subcommand(own.about(transport.about()).long_about(None))
     })

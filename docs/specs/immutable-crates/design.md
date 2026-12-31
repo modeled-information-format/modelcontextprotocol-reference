@@ -2,7 +2,7 @@
 id: c09f56a5-f125-459a-929a-e02db9b4f37e
 type: semantic
 created: '2026-12-31T05:55:54Z'
-modified: '2026-12-31T05:55:54Z'
+modified: '2026-12-31T18:00:00Z'
 namespace: specs/mcp-server
 title: "Design: template crates that a project never edits"
 description: "How generation, the program's crate, the record, the check, and the update are built, with what was checked in the source and what was not."
@@ -114,8 +114,18 @@ Today `mcpref_server::command` and `mcpref_server::run` take no name. The values
 - A new type `App` holds the namespace, the name, the description, the version, and the functions that
   register the project's tools and events. `command` and `run` become its methods, and `main` does what
   `src/main.rs` does today: it reads the command line, runs, and reports why it stopped. (2.2)
-- `App::new` checks its values by the rules of `checkAnswers` in `template/setup.mjs`. A wrong value is a
+- `App` checks its values by the rules of `checkAnswers` in `template/setup.mjs`. A wrong value is a
   `StartError`, so the program reports it as every other start error. (2.9)
+- **Built in task 3.1.** `App::new` only keeps the values, so that the program's crate needs no line for an
+  error. `App::run` and `App::main` check them before anything else, and stop with the problem
+  `identity-invalid`, which names the value. Three rules of `checkAnswers` are about the names of crates and
+  not about what clients see, so `App` leaves them out: the names that Cargo keeps for its folders, a name
+  that starts with `mcpref`, and a name from the lock file. The template's own program has the name `mcpref`.
+  Rust has no list of the characters that Unicode has not given a meaning yet, so `App` does not refuse those
+  in a description.
+- Each feature gets the `App` in `Feature::options` and `Feature::add`. That is how the tools, the events,
+  and the tracer learn what the project gave. `App::variable` gives the name of an environment variable that
+  starts with the project's name, for a feature whose option can also come from the environment.
 - `src/about.rs` goes. The version comes from the program's crate, because `env!("CARGO_PKG_VERSION")` in
   `src/cli.rs` would otherwise give the version of the template.
 - `mcpref-server` keeps a program of its own for the template's tests, with the sample values of today.

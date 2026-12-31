@@ -114,6 +114,16 @@ pub enum StartError {
         /// The cause, from the transport.
         source: Box<dyn Error + Send + Sync>,
     },
+    /// The program's crate gave a name, a namespace, or a description that cannot be used.
+    #[error("the {value} '{given}' of this program cannot be used: {reason}")]
+    Identity {
+        /// Which value: the name, the namespace, or the description.
+        value: &'static str,
+        /// What the program's crate gave.
+        given: String,
+        /// The rule that it breaks.
+        reason: &'static str,
+    },
     /// The program was built with no transport.
     #[error("this program was built with no transport, so no client can connect")]
     NoTransport,
@@ -338,6 +348,14 @@ const ARTIFACTS: About = (
 );
 // end: content-oci
 
+const IDENTITY: About = (
+    "identity-invalid",
+    "The program's own name cannot be used",
+    500,
+    70,
+    "correct the name, the namespace, or the description in the program's crate",
+);
+
 impl StartError {
     const fn about(&self) -> About {
         match self {
@@ -406,6 +424,7 @@ impl StartError {
                 70,
                 "build the program with a transport, such as the Cargo feature `stdio` or `http`",
             ),
+            Self::Identity { .. } => IDENTITY,
             Self::Connection { .. } => (
                 "connection-failed",
                 "The connection failed",

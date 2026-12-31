@@ -2,7 +2,7 @@
 id: ca00aabe-9a07-4822-b6ec-092daf881e69
 type: procedural
 created: '2026-12-31T05:55:54Z'
-modified: '2026-12-31T15:40:00Z'
+modified: '2026-12-31T18:00:00Z'
 namespace: specs/mcp-server
 title: "Tasks: template crates that a project never edits"
 description: "Six phases, each with a gate, from the decision record to the pages."
@@ -66,8 +66,8 @@ exception, and task 3.3 removes the exception.
 
 ## Phase 3: Move the owner's choices out of the server crate
 
-- [ ] 3.1 `mcpref-server` gets the type `App`, with `new`, `tools`, `events`, `command`, `run`, and `main`.
-  `src/about.rs` goes. `App::new` refuses a value that generation would refuse. (2.2, 2.9)
+- [x] 3.1 `mcpref-server` gets the type `App`, with `new`, `tools`, `events`, `command`, `run`, and `main`.
+  `src/about.rs` goes. `App` refuses a value that generation would refuse, when it runs. (2.2, 2.9)
   - Fails first: a test in `mcpref-server` that starts an `App` with the namespace `not a domain`.
 - [ ] 3.2 A new crate, `crates/mcpref`, is the program. It holds the name, the namespace, the description, the
   version, the features, and the registration. `mcpref-server` no longer depends on `mcpref-custom` or

@@ -71,9 +71,9 @@ Every field is always present:
 | Field | Type | Rules | Value comes from |
 |---|---|---|---|
 | `$schema` | Text | Fixed | The published schema of version 1 |
-| `name` | Text | 3 to 200 characters, with one `/` | `NAMESPACE` and `NAME` in `crates/mcpref-server/src/about.rs` |
+| `name` | Text | 3 to 200 characters, with one `/` | `NAMESPACE` and `NAME` in `crates/mcpref-server/src/main.rs` |
 | `version` | Text | 1 to 255 characters | `version` in the main `Cargo.toml` |
-| `description` | Text | 1 to 100 characters | `DESCRIPTION` in `crates/mcpref-server/src/about.rs` |
+| `description` | Text | 1 to 100 characters | `DESCRIPTION` in `crates/mcpref-server/src/main.rs` |
 | `remotes` | List | One entry | The next three rows |
 | `remotes[0].type` | Text | Fixed | The only HTTP transport of the server |
 | `remotes[0].url` | Text | `https`, or `http` on this computer | `--public-url` |

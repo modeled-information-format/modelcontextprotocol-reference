@@ -162,9 +162,9 @@ check my-small '(mcpref|my[-_]small)[-_](https|auth|example|content(-oci(-fetch)
         [ -z "$(git status --porcelain | grep -v '^A ' || true)" ] || fail "'just new feature $taken' changed a file"
     done
     # The developer may change the name that clients see. What is added later still gets the project's name.
-    sed -i.bak 's/^pub const NAME: &str = "my-small";$/pub const NAME: \&str = "small-tools";/' crates/mcpref-server/src/about.rs
-    rm crates/mcpref-server/src/about.rs.bak
-    grep -q '^pub const NAME: &str = "small-tools";$' crates/mcpref-server/src/about.rs || fail "the name of my-small is not where it was"
+    sed -i.bak 's/^const NAME: &str = "my-small";$/const NAME: \&str = "small-tools";/' crates/mcpref-server/src/main.rs
+    rm crates/mcpref-server/src/main.rs.bak
+    grep -q '^const NAME: &str = "small-tools";$' crates/mcpref-server/src/main.rs || fail "the name of my-small is not where it was"
     just new tool say_hello
     [ -f crates/my-small-custom/src/say_hello.rs ] || fail "the new tool is not in the project's own crate"
     # The code in the tutorial has to pass the checks too.

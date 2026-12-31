@@ -8,7 +8,7 @@ use jiff::Timestamp;
 use mcpref_core::ServerBuilder;
 use mcpref_events::Registry;
 
-use crate::{Feature, StartError};
+use crate::{App, Feature, StartError};
 
 /// Tells clients what happens in other systems.
 pub struct Events;
@@ -26,18 +26,21 @@ struct EventOptions {
 }
 
 impl Feature for Events {
-    fn options(&self, command: Command) -> Command {
+    fn options(&self, _: &App, command: Command) -> Command {
         EventOptions::augment_args(command)
     }
 
     fn add(
         &self,
+        app: &App,
         matches: &ArgMatches,
         builder: ServerBuilder,
     ) -> Result<ServerBuilder, StartError> {
         let options = EventOptions::from_arg_matches(matches).map_err(StartError::parts)?;
         let mut registry = Registry::new();
-        mcpref_custom_events::register(&mut registry);
+        for register in &app.events {
+            register(&mut registry);
+        }
         let events = registry.offer(options.max_event_streams, Timestamp::now);
         let events = events.map_err(StartError::parts)?;
         // only: events-webhook

@@ -7,7 +7,7 @@ use mcpref_core::ServerBuilder;
 use mcpref_core::log::{self, Event};
 use mcpref_telemetry::{Collector, Metrics, MetricsError, Telemetry as Signals, Traces};
 
-use crate::{Feature, NetworkFault, StartError, about};
+use crate::{App, Feature, NetworkFault, StartError};
 
 /// Sends signals to whoever runs the platform. Nothing leaves the program until an option says so.
 pub struct Telemetry;
@@ -37,12 +37,13 @@ fn problem(error: MetricsError) -> StartError {
 }
 
 impl Feature for Telemetry {
-    fn options(&self, command: Command) -> Command {
+    fn options(&self, _: &App, command: Command) -> Command {
         TelemetryOptions::augment_args(command)
     }
 
     fn add(
         &self,
+        app: &App,
         options: &ArgMatches,
         builder: ServerBuilder,
     ) -> Result<ServerBuilder, StartError> {
@@ -52,8 +53,7 @@ impl Feature for Telemetry {
         let metrics = metrics.transpose().map_err(problem)?;
         let traces = chosen.trace_export.map(|collector| {
             let https = super::https::client(options)?;
-            let version = env!("CARGO_PKG_VERSION");
-            Traces::new(&collector, https, about::NAME, version).map_err(|error| {
+            Traces::new(&collector, https, app.name(), app.version()).map_err(|error| {
                 StartError::Network {
                     kind: NetworkFault::Traces,
                     source: Box::new(error),

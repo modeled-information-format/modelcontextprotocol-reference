@@ -5,9 +5,13 @@ mod events_webhook {
     use std::io::Write;
     use std::process::{Command, Stdio};
 
-    use mcpref_server::command;
+    use mcpref_server::App;
     use mcpref_server::features::events_webhook::delivery;
     use serde_json::{Value, json};
+
+    fn command() -> clap::Command {
+        App::new("com.example", "mcpref", "A sample", "1.0.0").command()
+    }
 
     fn is_offered(options: &[&str]) -> bool {
         let all = std::iter::once(&"mcpref").chain(options);

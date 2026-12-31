@@ -7,8 +7,8 @@ mod auth {
     use std::process::{Command, Stdio};
 
     use mcpref_core::{Identity, ServerBuilder};
-    use mcpref_server::Feature;
     use mcpref_server::features::auth::Extensions;
+    use mcpref_server::{App, Feature};
     use rmcp::ServerHandler;
     use serde_json::Value;
 
@@ -74,11 +74,12 @@ mod auth {
 
     /// The extensions that a server with these options lists.
     fn listed(options: &[&str]) -> Vec<String> {
-        let matches = mcpref_server::command().try_get_matches_from(options);
+        let app = App::new("com.example", "mcpref", "A sample", "1.0.0");
+        let matches = app.command().try_get_matches_from(options);
         let matches = matches.unwrap();
         let (_, matches) = matches.subcommand().unwrap();
         let identity = Identity::new("com.example", "test", "1.0.0", "A test").unwrap();
-        let builder = Extensions.add(matches, ServerBuilder::new(identity));
+        let builder = Extensions.add(&app, matches, ServerBuilder::new(identity));
         let info = builder.unwrap().build().unwrap().get_info();
         let found = info.capabilities.extensions.unwrap_or_default();
         found.into_keys().collect()

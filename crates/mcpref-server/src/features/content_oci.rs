@@ -12,7 +12,7 @@ use mcpref_core::log::Event;
 use mcpref_core::{BuildError, ServerBuilder};
 use tracing::Level;
 
-use crate::{BadFile, Feature, StartError};
+use crate::{App, BadFile, Feature, StartError};
 
 /// The kinds of content that this program can serve from a mount, each with the crate that serves it.
 const MAKERS: &[(Kind, Make)] = &[
@@ -89,7 +89,7 @@ struct MountOptions {
 }
 
 impl Feature for Artifacts {
-    fn options(&self, command: Command) -> Command {
+    fn options(&self, _: &App, command: Command) -> Command {
         // The option of the content folder is for the content of a mount too. It asked for a folder, and now
         // asks for a folder or a mount. The content feature comes first, so the option is there.
         let skip = Arg::new(SKIP)
@@ -107,6 +107,7 @@ impl Feature for Artifacts {
 
     fn add(
         &self,
+        _: &App,
         options: &ArgMatches,
         builder: ServerBuilder,
     ) -> Result<ServerBuilder, StartError> {

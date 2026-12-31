@@ -244,8 +244,8 @@ function feature(prefix, snake, kit) {
   if (['custom', 'custom-events'].includes(kebab) || existsSync(`crates/${kit}-${kebab}`) || features.includes(`\n${kebab} = `)) {
     throw new Stop(3, `'${kebab}' is taken by a crate or a feature of the server`, 'choose another name');
   }
-  const namespace = /NAMESPACE: &str = "([^"]+)"/.exec(read(`${server}/src/about.rs`))?.[1];
-  if (!namespace) throw new Stop(4, `cannot find NAMESPACE in ${server}/src/about.rs`, 'put it back as the template has it');
+  const namespace = /NAMESPACE: &str = "([^"]+)"/.exec(read(`${server}/src/main.rs`))?.[1];
+  if (!namespace) throw new Stop(4, `cannot find NAMESPACE in ${server}/src/main.rs`, 'put it back as the template has it');
 
   create(`${root}/Cargo.toml`, `
 [package]
@@ -381,7 +381,7 @@ function main([kind, name, ...rest]) {
   if (['main', 'std'].includes(snake)) throw new Stop(2, `'${name}' has a meaning for Cargo or Rust`, 'choose another name');
   if (KEYWORDS.has(snake)) throw new Stop(2, `'${name}' is a word of the Rust language`, 'choose another name');
   read('Cargo.toml');
-  const server = readdirSync('crates').find((folder) => folder.endsWith('-server') && existsSync(`crates/${folder}/src/about.rs`));
+  const server = readdirSync('crates').find((folder) => folder.endsWith('-server') && existsSync(`crates/${folder}/src/main.rs`));
   if (!server) throw new Stop(4, 'cannot find the crate of the program', 'run this in the root folder of the project');
   // The server keeps the template's name for its crate. Its program has the name that the project got when it
   // was generated, and so do the project's own crates. The name in `about.rs` is the developer's to change.
