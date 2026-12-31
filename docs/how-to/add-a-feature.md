@@ -2,7 +2,7 @@
 id: fcf87218-4008-450e-91ff-095676e1a464
 type: procedural
 created: '2026-12-29T13:22:31Z'
-modified: '2026-12-30T03:33:55Z'
+modified: '2026-12-31T15:40:00Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to add a feature"
