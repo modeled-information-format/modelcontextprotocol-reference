@@ -57,17 +57,17 @@ Do this when you start a new MCP server. You get a project of your own that hold
 
    | Question | Give |
    |---|---|
-   | Project name | At most 40 lower-case letters, digits, and single hyphens, with a letter first. It becomes the name of the program and the start of each crate's name. `build`, `deps`, `examples`, `incremental`, and names that clash with a library are refused |
+   | Project name | At most 40 lower-case letters, digits, and single hyphens, with a letter first. It becomes the name of the program, and the start of the names of the two crates for your own tools and events. The crates of the template keep their names, which start with `mcpref`. `build`, `deps`, `examples`, `incremental`, and names that clash with a library are refused |
    | Description | 1 to 100 characters |
    | Namespace | A domain that you control, in reverse, such as `com.example`, with at most 100 characters. Start each part with a letter |
    | Features | What the server can do. [Features](../reference/features.md) explains each one |
 
-   Choose every feature that you may need. The code of the others is left out, and no command adds it later. A feature
-   that you have can be left out of each build.
+   Choose every feature that you may need. The crates of the others stay in the project, but the server leaves them
+   out, and no command adds them later. A feature that you have can be left out of each build.
    [Why the server is built from small crates](../explanation/how-the-server-is-built.md#features-are-chosen-when-you-build) says why.
 
-3. Agree to the command `node template/setup.mjs`. It renames the crates and removes what you did not
-   choose. Read it first if you like: it is in the template's `template` folder.
+3. Agree to the command `node template/setup.mjs`. It gives the program and your own crates the project's name,
+   and takes what you did not choose out of the server. It changes no other crate of the template. Read it first if you like: it is in the template's `template` folder.
    `cargo-generate` then lists every file as `Skipped`. That is expected.
 
    If an answer cannot be used, the script says why. Delete the empty folder that `cargo-generate` leaves

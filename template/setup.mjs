@@ -1,5 +1,9 @@
-// Turns a copy of the template into a project: checks the answers, removes what was not chosen, renames
-// the crates, and formats the result. `cargo generate` runs it through `hook.rhai`, in a temporary copy.
+// Turns a copy of the template into a project: checks the answers, removes what was not chosen, gives the
+// project's own crates its name, and formats them. `cargo generate` runs it through `hook.rhai`, in a
+// temporary copy.
+//
+// The template's crates keep their names and their files (ADR-014). Until the owner's choices move out of the
+// server crate, that crate is still edited here, and it is the one exception.
 //
 // exit: 0 ok, 2 an answer cannot be used, 4 a file is not as expected, 5 Cargo failed
 import { spawnSync } from 'node:child_process';
@@ -7,6 +11,11 @@ import { existsSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSyn
 import { basename, join } from 'node:path';
 
 const PREFIX = 'mcpref';
+// The crates that hold the project's own code. They take the project's name.
+const OWN = [`${PREFIX}-custom`, `${PREFIX}-custom-events`];
+const SERVER = `${PREFIX}-server`;
+// A name that starts with the template's, such as that of a crate, a sample tool, or a metric.
+const TOKEN = new RegExp(`${PREFIX}((?:[-_][a-z0-9]+)*)`, 'g');
 const TRANSPORTS = ['stdio', 'http'];
 // The kinds of content, each with a folder of its own in `content` and a feature of the same name.
 const KINDS = ['prompts', 'resources', 'skills'];
@@ -68,8 +77,8 @@ function checkAnswers({ name, description, namespace, features }, known) {
     throw new Stop(2, 'no transport was chosen, so no client could connect', 'add the feature stdio or http');
   }
   const lock = new Set([...read('Cargo.lock').matchAll(/^name = "([^"]+)"/gm)].map((m) => m[1].replaceAll('_', '-')));
-  for (const folder of readdirSync('crates')) {
-    const crate = folder.replace(PREFIX, name);
+  // The program takes the name itself, and each crate of the project starts with it.
+  for (const crate of [name, ...OWN.map((folder) => folder.replace(PREFIX, name))]) {
     if (name !== PREFIX && lock.has(crate)) throw new Stop(2, `the crate ${crate} would have the name of a library that the server uses`, 'choose another project name');
   }
 }
@@ -136,16 +145,18 @@ function removeFeatures(chosen, known) {
   const on = closure(chosen, known);
   const off = [...known.keys()].filter((feature) => !on.has(feature));
   const crates = readCrates();
-  const server = `crates/${PREFIX}-server`;
+  const server = `crates/${SERVER}`;
   const optional = [...known.values()].flat().filter((need) => need.startsWith('dep:'));
   const gone = new Set(optional.filter((need) => !on.has(need)).map((need) => need.slice(4)));
   for (let before = -1; before !== gone.size;) {
     before = gone.size;
     for (const [crate, { needs }] of crates) if (crate !== basename(server) && needs.some((need) => gone.has(need))) gone.add(crate);
   }
-  for (const crate of gone) remove(`crates/${crate}`);
+  // A crate of the template stays, also when no chosen feature needs it. Nothing builds it then.
+  const removed = new Set(OWN.filter((crate) => gone.has(crate)));
+  for (const crate of removed) remove(`crates/${crate}`);
   for (const [crate, { tests }] of crates) {
-    if (gone.has(crate) || crate === basename(server)) continue;
+    if (!OWN.includes(crate) || removed.has(crate)) continue;
     const lost = tests.find((need) => gone.has(need));
     if (lost) throw new Stop(4, `the tests of ${crate} need ${lost}, which was not chosen`, 'report this fault in the template');
   }
@@ -171,7 +182,7 @@ function removeFeatures(chosen, known) {
     return [...keys(section(toml, 'dependencies')), ...keys(section(toml, 'dev-dependencies'))];
   }));
   edit('Cargo.toml', (toml) => toml
-    .replace(/^ {4}"crates\/([\w-]+)",\n/gm, (line, crate) => (gone.has(crate) ? '' : line))
+    .replace(/^ {4}"crates\/([\w-]+)",\n/gm, (line, crate) => (removed.has(crate) ? '' : line))
     .replace(/^\[workspace\.dependencies\.([\w-]+)\]\n(?:[^\n]+\n)+\n/gm, (block, crate) => (used.has(crate) ? block : ''))
     .replace(/^\[workspace\.dependencies\]\n(?:[^\n]+\n)+/m, (block) => block.split('\n').filter((line) => {
       const name = /^([\w-]+) =/.exec(line)?.[1];
@@ -188,13 +199,37 @@ function files(folder = '.') {
   });
 }
 
+// The names that the template's crates hold, with `_` for each `-`. A project keeps them as they are.
+function fixedNames() {
+  const names = new Set();
+  for (const folder of readdirSync('crates')) {
+    if (OWN.includes(folder)) continue;
+    names.add(folder.replaceAll('-', '_'));
+    // The server still holds the name of the program and of the project's crates.
+    if (folder === SERVER) continue;
+    for (const file of files(`crates/${folder}`)) {
+      for (const [name] of read(file).matchAll(TOKEN)) names.add(name.replaceAll('-', '_'));
+    }
+  }
+  for (const own of OWN) names.delete(own.replaceAll('-', '_'));
+  names.delete(PREFIX);
+  return names;
+}
+
+// Whether a name is one of the fixed ones, or starts with one, as `mcpref-core/src` does.
+function isFixed(name, fixed) {
+  const parts = name.replaceAll('-', '_').split('_');
+  for (let count = parts.length; count > 1; count -= 1) if (fixed.has(parts.slice(0, count).join('_'))) return true;
+  return false;
+}
+
 function cargo(...args) {
   const run = spawnSync('cargo', args, { encoding: 'utf8' });
   return { ok: run.status === 0, why: run.stderr || String(run.error) };
 }
 
 function setUp() {
-  const toml = read(`crates/${PREFIX}-server/Cargo.toml`);
+  const toml = read(`crates/${SERVER}/Cargo.toml`);
   const features = section(toml, 'features').matchAll(/^([\w-]+) = \[([^\]]*)\]/gm);
   const known = new Map([...features].map(([, name, needs]) => [name, [...needs.matchAll(/"([^"]+)"/g)].map((m) => m[1])]));
   known.delete('default');
@@ -203,7 +238,7 @@ function setUp() {
 
   // The samples include a skill, so the template tests them only with that feature. A project keeps only the
   // folders that it can serve.
-  edit(`crates/${PREFIX}-server/Cargo.toml`, (text) => text.replace('["content", "skills", "stdio"]', '["content", "stdio"]'));
+  edit(`crates/${SERVER}/Cargo.toml`, (text) => text.replace('["content", "skills", "stdio"]', '["content", "stdio"]'));
   // First, because it needs crates that may be removed.
   remove(`crates/${PREFIX}-conformance`);
   const on = removeFeatures(answers.features, known);
@@ -228,13 +263,24 @@ function setUp() {
 
   for (const file of files('docs')) edit(file, dropIdentity);
   const snake = answers.name.replaceAll('-', '_');
-  const rename = (text) => text.replace(new RegExp(`${PREFIX}(_?)`, 'g'), (_, under) => (under ? `${snake}_` : answers.name));
-  for (const file of files()) edit(file, (text) => rename(dropMarked(text, on)));
-  for (const folder of readdirSync('crates')) renameSync(`crates/${folder}`, `crates/${rename(folder)}`);
+  const fixed = fixedNames();
+  const rename = (text) => text.replace(TOKEN, (all, tail, at) => {
+    if (isFixed(all, fixed)) return all;
+    const under = tail ? tail.startsWith('_') : text[at + all.length] === '_';
+    return (under ? snake : answers.name) + tail;
+  });
+  // No file of a template crate changes, apart from the server's.
+  const isTemplates = (file) => {
+    const crate = /^crates\/([^/]+)\//.exec(file)?.[1];
+    return crate !== undefined && crate !== SERVER && !OWN.includes(crate);
+  };
+  for (const file of files()) if (!isTemplates(file)) edit(file, (text) => rename(dropMarked(text, on)));
+  const own = OWN.filter((folder) => existsSync(`crates/${folder}`)).map((folder) => folder.replace(PREFIX, answers.name));
+  for (const crate of own) renameSync(`crates/${crate.replace(answers.name, PREFIX)}`, `crates/${crate}`);
 
   // Last, so that nothing above changes the developer's own words.
   const rust = (text) => text.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
-  edit(`crates/${answers.name}-server/src/about.rs`, (source) => source
+  edit(`crates/${SERVER}/src/about.rs`, (source) => source
     .replace(/(NAMESPACE: &str = )"[^"]*"/, (_, start) => `${start}"${answers.namespace}"`)
     .replace(/(DESCRIPTION: &str = )"[^"]*"/, (_, start) => `${start}"${rust(answers.description)}"`));
   // The page shows the card of the project, and not that of the template.
@@ -250,7 +296,7 @@ function setUp() {
   let lock = cargo('update', '--workspace', '--offline');
   if (!lock.ok) lock = cargo('update', '--workspace');
   if (!lock.ok) throw new Stop(5, `Cargo could not read the new project: ${lock.why}`, 'install a current stable Rust and try again');
-  const format = cargo('fmt', '--all');
+  const format = cargo('fmt', ...[SERVER, ...own].flatMap((crate) => ['-p', crate]));
   if (!format.ok) throw new Stop(5, `Cargo could not format the new project: ${format.why}`, 'install rustfmt and try again');
 }
 
