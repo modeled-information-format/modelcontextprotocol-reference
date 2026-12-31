@@ -264,6 +264,7 @@ function setUp() {
   if (!on.has('events')) remove('docs/how-to/publish-events.md');
   if (!on.has('events-webhook')) remove('docs/how-to/send-events-to-webhooks.md');
   if (!on.has('content')) ['content', 'content.Dockerfile', 'docs/how-to/mount-content.md', 'docs/explanation/content-in-an-image.md'].forEach(remove);
+  if (!on.has('content-oci')) ['how-to/serve-a-local-layout.md', 'reference/mounts.md'].forEach((page) => remove(`docs/${page}`));
   KINDS.filter((kind) => !on.has(kind)).forEach((kind) => remove(`content/${kind}`));
 
   for (const file of files('docs')) edit(file, dropIdentity);

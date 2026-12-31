@@ -84,7 +84,7 @@ After this phase an operator can serve local layouts by argument, by variable, a
 - [x] 2.5 Bad content, errors, and the log: the start error with domain, file, and reason, `--skip-bad-content`,
   the faults that it does not excuse, the stable error types, and the load event. A test reads the log of a load
   and finds no content (2.9, 2.10, 6.4 to 6.6)
-- [ ] 2.6 A test in `just gate` runs the program in the `scratch` image as user 65532 with a read-only root and a
+- [x] 2.6 A test in `just gate` runs the program in the `scratch` image as user 65532 with a read-only root and a
   layout. The how-to page for a local layout and the reference page of mounts (8.5, 9.1, 9.2)
 
 ## Phase 3: Signatures and the registry

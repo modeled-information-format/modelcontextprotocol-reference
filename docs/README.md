@@ -58,6 +58,7 @@ temporal:
 | [Let a company decide](how-to/let-a-company-decide.md) | Accept the people that a company's identity provider allows |
 | [Watch the server](how-to/watch-the-server.md) | Send traces, and serve metrics |
 | [Mount content](how-to/mount-content.md) | Serve files from an image of their own |
+| [Serve a local layout](how-to/serve-a-local-layout.md) | Serve an OCI artifact from a folder, pinned by its digest |
 | [Ask the user](how-to/ask-the-user.md) | Let a tool ask a question before it goes on |
 | [Run long work as a task](how-to/run-long-work.md) | Answer at once, and let the client fetch the result later |
 | [Show a result as a page](how-to/show-a-page.md) | Link a tool to a page, such as a chart |
@@ -81,6 +82,7 @@ temporal:
 |---|---|
 | [Features](reference/features.md) | What each feature adds, and what it needs |
 | [Command line](reference/command-line.md) | Options, defaults, and exit codes |
+| [Mounts](reference/mounts.md) | Every key of a mount, its forms, and its limits |
 | [Errors](reference/errors.md) | Each problem that stops the program, and what to do |
 | [Logs](reference/logs.md) | The fields of the log and the audit log |
 | [Server card](reference/server-card.md) | What a client can read before it connects, with the card of this server |

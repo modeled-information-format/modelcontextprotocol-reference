@@ -39,6 +39,9 @@ description: Where to find each page about this server.
 <!-- only: content -->
 - [Mount content](how-to/mount-content.md): serve files from an image of their own
 <!-- end: content -->
+<!-- only: content-oci -->
+- [Serve a local layout](how-to/serve-a-local-layout.md): serve an OCI artifact from a folder, pinned by its digest
+<!-- end: content-oci -->
 <!-- only: subscriptions -->
 - [Tell clients what changed](how-to/report-changes.md): report a change while the server runs
 <!-- end: subscriptions -->
@@ -60,6 +63,9 @@ description: Where to find each page about this server.
 ## Reference
 
 - [Command line](reference/command-line.md): options, defaults, and exit codes
+<!-- only: content-oci -->
+- [Mounts](reference/mounts.md): every key of a mount, its forms, and its limits
+<!-- end: content-oci -->
 - [Errors](reference/errors.md): each problem that stops the program, and what to do
 - [Logs](reference/logs.md): the fields of each log
 <!-- only: server-card -->

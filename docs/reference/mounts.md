@@ -1,0 +1,147 @@
+---
+id: a6b43b9c-bf0a-4893-babe-72cb3af1ed6d
+type: semantic
+created: '2026-12-31T19:00:00Z'
+modified: '2026-12-31T19:00:00Z'
+namespace: reference/mcp-server
+diataxis_type: reference
+title: "Mounts"
+description: "Every key of a mount, its three forms, its defaults, and its limits."
+tags:
+  - reference
+  - mcp
+  - mounts
+  - oci
+temporal:
+  '@type': TemporalMetadata
+  validFrom: '2026-12-31T19:00:00Z'
+  recordedAt: '2026-12-31T19:00:00Z'
+relationships:
+  - type: relates-to
+    target: /how-to/serve-a-local-layout.md
+  - type: relates-to
+    target: /how-to/mount-content.md
+  - type: relates-to
+    target: /reference/errors.md
+  - type: relates-to
+    target: /reference/logs.md
+  - type: relates-to
+    target: /reference/command-line.md
+ontology:
+  '@type': OntologyReference
+  id: mif-docs
+  version: 1.0.0
+  uri: https://mif-spec.dev/ontologies/mif-docs
+entity:
+  name: "Mounts"
+  entity_type: reference-document
+---
+
+# Mounts
+
+A mount names one OCI artifact in a layout folder, and says what the server serves from it. The server reads its
+mounts once, when it starts. The feature `content-oci` adds them.
+
+Guide: [Serve a local layout](../how-to/serve-a-local-layout.md).
+
+## Synopsis
+
+```text
+mcpref TRANSPORT --mount type=oci,source=FOLDER@sha256:DIGEST,domain=DOMAIN[,path=PATH][,kind=KIND]
+mcpref TRANSPORT --mounts FILE
+```
+
+## Keys
+
+| Key | Required | Default | Rules | Meaning |
+|---|---|---|---|---|
+| `type` | Yes | None | `oci` | The type of the source |
+| `source` | Yes | None | A folder, then `@sha256:`, then 64 hexadecimal digits in lower case. The folder is a full path, or starts with `./` or `../` | The layout folder, and the digest of the manifest of the artifact |
+| `domain` | Yes | None | 1 to 63 lower-case letters, digits, and hyphens. No other mount has the same one | The name that every URI and every name from this mount carries |
+| `path` | No | The top of the artifact | No `..`. The artifact holds something below it | A folder inside the artifact. Only what is below it is served |
+| `kind` | No | None | `prompts`, `resources`, or `skills`. The feature of that name is built in | What everything below `path` is |
+| `key` | No | None | Refused in this version | A file with the public key that a signature must match |
+
+A source that is not a folder is refused. This version does not fetch from a registry.
+
+## Forms
+
+| Form | Where | Syntax | Rules |
+|---|---|---|---|
+| Argument | `--mount MOUNT` | `key=value` pairs with `,` between them | Can be repeated. A value holds no `,` |
+| Variable | `MCPREF_MOUNT` | The syntax of the argument, with `;` between mounts | Read only when `--mount` is absent. A value holds no `,` and no `;` |
+| File | `--mounts FILE`, or `MCPREF_MOUNTS_FILE` | TOML with one `[[mount]]` table for each mount. Each key is a text | The option wins over the variable. Any other name in the file is refused |
+
+The mounts of the file are added to those of the argument or of the variable. The help names both variables, and
+does not show their values.
+
+A message about a mount names it by number, counted from 1: first the mounts of the argument or of the variable,
+then those of the file.
+
+## What a mount serves
+
+Without a `kind`, the folder at `path` holds only the folders `prompts`, `resources`, and `skills`. Each one
+holds what [the same folder of the content folder](../how-to/mount-content.md#prepare-the-folder) holds. With a
+`kind`, everything below `path` is content of that kind.
+
+| Kind | File below the folder of the kind | Served as |
+|---|---|---|
+| `resources` | `guides/start.md` | The resource `content:///DOMAIN/guides/start.md` |
+| `resources` | `resources.toml` | Titles, descriptions, types, and templates for the other files. Its paths do not hold the domain |
+| `prompts` | `summarize.md` | The prompt `DOMAIN_summarize` |
+| `skills` | `review-text/SKILL.md` | The skill `skill://DOMAIN/review-text/SKILL.md`, with the name `review-text` |
+| `skills` | `review-text/references/style.md` | The resource `skill://DOMAIN/review-text/references/style.md` |
+| `skills` | `SKILL.md` | Refused: a skill needs a folder of its own |
+
+Annotations of the artifact are not read.
+
+## Limits
+
+| Limit | Default | Option |
+|---|---|---|
+| Mounts | 16 | `--max-mounts COUNT` |
+| Files in one artifact | 10,000 | `--max-mount-files COUNT` |
+| Bytes in one artifact, after it is unpacked | 67,108,864 (64 MiB) | `--max-mount-bytes BYTES` |
+
+The limits have no variable.
+
+## Errors and events
+
+| Fault | Error | `--skip-bad-content` |
+|---|---|---|
+| A mount breaks a rule of this page | [`mount-invalid`](errors.md#mount-invalid) | Does not help |
+| The layout, the manifest, or a digest is wrong, or a limit is passed | [`artifact-invalid`](errors.md#artifact-invalid) | Does not help |
+| A file cannot be served | [`content-invalid`](errors.md#content-invalid) | The server starts without the file |
+| Another source gives the same URI or name | [`content-clash`](errors.md#content-clash) | Does not help |
+
+Each mount that is loaded writes the event [`mount_loaded`](logs.md#events-of-the-log) to the log.
+
+The other options are on the page of the [command line](command-line.md).
+
+## In Rust
+
+The crate `mcpref-content-oci` gives the checked files of a mount to any other crate.
+
+| Item | Signature | Result |
+|---|---|---|
+| `Mounts::check` | `fn check(self, limits: &Limits) -> Result<Vec<Mount>, Vec<OciError>>` | The mounts that follow the rules of this page, or every fault |
+| `Limits::tree` | `fn tree(&self, mount: &Mount) -> Result<Tree, OciError>` | The files below `path`, each checked against its digest, within the limits. The mapping to a URI or a name is not applied |
+
+## Examples
+
+One artifact with the folders of a content folder:
+
+```text
+--mount type=oci,source=/layouts/handbook@sha256:9b6bc28c0374d81610cdc3931160920d5d59c1288280b665ba135dfa39592826,domain=handbook
+```
+
+A folder of documents as resources, in a file:
+
+```toml
+[[mount]]
+type = "oci"
+source = "/layouts/manuals@sha256:9b6bc28c0374d81610cdc3931160920d5d59c1288280b665ba135dfa39592826"
+domain = "manuals"
+path = "docs"
+kind = "resources"
+```
