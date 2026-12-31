@@ -53,7 +53,8 @@ first". Write that test before the rule, and watch it fail.
 - [ ] 2.3 `scripts/check-template.sh` allows the crate names, expects every template crate to be present, and
   compares each of their files with the template's. (1.1, 1.2)
   - Fails first: the comparison, run before task 2.1 is merged into the branch. It has to name `mcpref-server`.
-- [ ] 2.4 The `justfile` of a project builds, lints, tests, and measures only the project's crates. Show with
+- [ ] 2.4 The `justfile` of a project builds, lints, tests, and measures only the project's crates and the
+  template crates that a chosen feature needs. Show with
   `cargo tree` and the build log that the smallest project compiles no crate that was not chosen. (2.4, 2.6, 1.6)
   - Fails first: the same proof with `--workspace`, which has to show a crate that was not chosen.
   - If `-p` cannot do this, stop and report. ADR-014 names the way back.

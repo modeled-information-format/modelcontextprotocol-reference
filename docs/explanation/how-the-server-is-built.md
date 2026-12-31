@@ -85,7 +85,8 @@ turns on `resources`.
 <!-- end: skills -->
 
 A project that was made from the template goes one step further: the server there does not know the features that nobody chose.
-Their crates are still in the project, with the names and the files that the template gave them. The price is that a feature cannot be added later by a command. To get one, you make a new project with it, and
+Their crates are still in the project, with the names and the files that the template gave them, but its checks build only what
+the server uses. The price is that a feature cannot be added later by a command. To get one, you make a new project with it, and
 move your own crates there.
 
 <!-- only: template -->
