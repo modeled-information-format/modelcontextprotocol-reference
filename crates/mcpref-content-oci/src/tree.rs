@@ -83,6 +83,10 @@ enum Stop {
 /// The path and the content of an entry that is a file, and nothing for a folder.
 fn serve(entry: &mut Entry<'_, &[u8]>, name: &[u8]) -> Result<Option<(String, Vec<u8>)>, Stop> {
     let kind = entry.header().entry_type();
+    // A header for the whole archive holds settings, and is no file. `git archive` writes one.
+    if kind == EntryType::XGlobalHeader {
+        return Ok(None);
+    }
     let reason = match kind {
         EntryType::Regular | EntryType::Directory => None,
         EntryType::Symlink => Some("it is a symbolic link; put the file itself here"),
