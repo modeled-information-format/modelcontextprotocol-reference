@@ -34,6 +34,14 @@ pub enum OciError {
         /// What is wrong with it.
         reason: String,
     },
+    /// A layer is not a tar archive that can be read to its end.
+    #[error(
+        "layer {layer} of the artifact is not a tar archive that can be read to its end: build the artifact again"
+    )]
+    BadArchive {
+        /// Which layer of the manifest, counted from 0.
+        layer: usize,
+    },
     /// The artifact holds more than the limit allows.
     #[error("the artifact holds more than {most} bytes: make it smaller, or raise the limit")]
     TooLarge {
