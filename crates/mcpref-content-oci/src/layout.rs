@@ -106,6 +106,13 @@ pub fn read(folder: &Path, digest: &Digest, most: u64) -> Result<Artifact, OciEr
     })
 }
 
+impl Artifact {
+    /// An artifact with these layers, for a caller that has checked them itself, and for a test.
+    pub const fn new(digest: Digest, layers: Vec<Layer>) -> Self {
+        Self { digest, layers }
+    }
+}
+
 impl Layer {
     /// How many bytes it holds.
     fn size(&self) -> u64 {
