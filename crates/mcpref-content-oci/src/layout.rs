@@ -5,7 +5,7 @@ use std::fs;
 use std::io::{ErrorKind, Read};
 use std::path::Path;
 
-use flate2::read::GzDecoder;
+use flate2::read::MultiGzDecoder;
 use serde::Deserialize;
 
 use crate::{Digest, OciError};
@@ -133,7 +133,8 @@ fn unpack(layer: &Descriptor, bytes: Vec<u8>, most: u64) -> Result<Layer, OciErr
     if matches!(kind, GZIP | DOCKER_GZIP) {
         // One more byte than is allowed shows that there is more, without unpacking the rest.
         let mut unpacked = Vec::new();
-        let read = GzDecoder::new(bytes.as_slice())
+        // A gzip file may hold several members, and all of them are the layer.
+        let read = MultiGzDecoder::new(bytes.as_slice())
             .take(most.saturating_add(1))
             .read_to_end(&mut unpacked);
         read.map_err(|_| OciError::BadLayer {

@@ -107,6 +107,20 @@ mod layout {
     }
 
     #[test]
+    fn a_gzip_layer_in_several_members_is_read_to_its_end() {
+        let layout = Layout::new("gzip-members");
+        let whole = archive("resources/guide.md", &[b'a'; 3000]);
+        let (first, second) = whole.split_at(1024);
+        let packed = [gzip(first), gzip(second)].concat();
+        let digest = layout.manifest(&[(GZIP, &packed, None)]);
+        layout.index(&[digest], "");
+        assert_eq!(
+            layout.read(&digest).unwrap().layers,
+            [Layer::Archive(whole)]
+        );
+    }
+
+    #[test]
     fn a_blob_that_is_one_file_is_read_with_its_title() {
         let layout = Layout::new("plain-blob");
         let digest = layout.manifest(&[(MARKDOWN, b"# An invented page", Some("docs/page.md"))]);
