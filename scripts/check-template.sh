@@ -184,6 +184,20 @@ grep -q -- '--tag web-only-content ' "$work/web-only/content.Dockerfile" || fail
 # The first feature turns a transport on, so no other is needed.
 generate by-auth "A server" org.example.tools-team auth,apps,server-card,events || fail "$(cat "$work/log")"
 check by-auth 'events[-_]webhook' 'send-events'
+# A new feature is named after the server in each check, and the crate `mcpref-server-card` keeps its name.
+(
+    cd "$work/by-auth"
+    just new feature odd-jobs
+    grep -oE -- '-p [a-z0-9-]+' justfile | cut -d' ' -f2 | sort -u | while read -r crate; do
+        [ -d "crates/$crate" ] || fail "by-auth names the crate $crate in its justfile, and has none"
+    done
+    for recipe in 'cargo test' 'cargo llvm-cov' 'cargo fmt' 'cargo clippy' 'cargo doc' 'cargo +1.95 check'; do
+        if grep -F -- "$recipe -p " justfile | grep -qvF -- '-p mcpref-server -p by-auth-odd-jobs '; then fail "by-auth does not name the new crate for: $recipe"; fi
+    done
+    grep -qF -- '-p mcpref-server-card ' justfile || fail "by-auth no longer names the crate mcpref-server-card"
+    git add -A
+    just check
+)
 
 # None of this may run, and all of it has to come back as it was.
 # shellcheck disable=SC2016
