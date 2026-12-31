@@ -145,7 +145,7 @@ The reader accepts two shapes of artifact. (2.6)
 
 | Shape | How it is known | What becomes the tree |
 |---|---|---|
-| A content image | Layers with a tar media type, with or without gzip, and no title | The entries of the layers, in order. A later layer replaces a file of an earlier one. A whiteout entry is refused |
+| A content image | Layers with a tar media type, with or without gzip, and no title | The entries of the layers, in order. A later layer replaces a file of an earlier one. A whiteout entry is refused, and what it removes is not served. An entry that is refused takes away the file that an earlier layer had at its path. No path is a file and a folder at once: the later entry decides |
 | A plain artifact | Layers with the annotation `org.opencontainers.image.title`, whatever their media type | Each blob is one file, at the path in the annotation |
 
 ORAS gives a file the media type of a tar layer unless it is told another one, so the title decides and not the

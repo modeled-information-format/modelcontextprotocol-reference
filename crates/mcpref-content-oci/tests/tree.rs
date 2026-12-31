@@ -96,6 +96,74 @@ mod tree {
     }
 
     #[test]
+    fn what_a_later_layer_removes_is_not_served() {
+        let first = Tar::new()
+            .file("resources/secret.md", "removed later")
+            .file("resources/old/a.md", "removed later")
+            .file("resources/kept.md", "kept")
+            .layer();
+        let second = Tar::new()
+            .file("resources/.wh.secret.md", "")
+            .file("resources/.wh.old", "")
+            .layer();
+        let tree = of(vec![first, second]);
+        assert_eq!(paths(&tree), ["resources/kept.md"]);
+        assert_eq!(tree.refused.len(), 2);
+    }
+
+    #[test]
+    fn a_folder_that_a_later_layer_empties_keeps_only_what_that_layer_adds() {
+        let first = Tar::new()
+            .file("resources/a.md", "removed later")
+            .file("resources/sub/b.md", "removed later")
+            .file("other.md", "kept")
+            .layer();
+        let second = Tar::new()
+            .file("resources/.wh..wh..opq", "")
+            .file("resources/new.md", "new")
+            .layer();
+        let tree = of(vec![first, second]);
+        assert_eq!(paths(&tree), ["other.md", "resources/new.md"]);
+        assert_eq!(tree.refused.len(), 1);
+    }
+
+    #[test]
+    fn an_entry_that_is_refused_takes_the_place_of_an_earlier_file() {
+        let first = Tar::new()
+            .file("resources/x.md", "replaced by a link")
+            .layer();
+        let second = Tar::new()
+            .entry(EntryType::Symlink, b"resources/x.md", b"")
+            .layer();
+        let tree = of(vec![first, second]);
+        assert_eq!(paths(&tree), [""; 0]);
+        assert_eq!(tree.refused.len(), 1);
+    }
+
+    #[test]
+    fn one_path_is_never_a_file_and_a_folder() {
+        let below = Tar::new()
+            .file("resources/a", "a file")
+            .file("resources/a/b", "below")
+            .layer();
+        assert_eq!(paths(&of(vec![below])), ["resources/a/b"]);
+        let above = Tar::new().file("a/b", "below").file("a", "a file").layer();
+        assert_eq!(paths(&of(vec![above])), ["a"]);
+        let first = Tar::new().file("a", "a file").layer();
+        let folder = Tar::new().entry(EntryType::Directory, b"a/", b"").layer();
+        assert_eq!(paths(&of(vec![first, folder])), [""; 0]);
+    }
+
+    #[test]
+    fn a_folder_that_an_old_archive_writes_as_a_file_is_no_file() {
+        let layer = Tar::new()
+            .file("resources/dir/", "")
+            .file("resources/dir/a.md", "a")
+            .layer();
+        assert_eq!(paths(&of(vec![layer])), ["resources/dir/a.md"]);
+    }
+
+    #[test]
     fn a_later_layer_replaces_a_file_of_an_earlier_one() {
         let first = Tar::new()
             .file("a.md", "first")
@@ -193,7 +261,12 @@ mod tree {
         assert!(reason(EntryType::Regular, b"a\\b.md").contains("backslash"));
         assert!(reason(EntryType::Regular, b"a\nb.md").contains("control character"));
         assert!(reason(EntryType::Regular, b"a\xffb.md").contains("UTF-8"));
-        assert!(reason(EntryType::Regular, b"./").contains("no name"));
+        // In an archive, `./` is the top folder. As the title of a blob, it names nothing.
+        let blob = Layer::File {
+            path: "./".to_owned(),
+            bytes: Vec::new(),
+        };
+        assert!(of(vec![blob]).refused[0].reason.contains("no name"));
     }
 
     #[test]

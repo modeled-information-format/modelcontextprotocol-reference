@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::io::Read;
+use std::ops::Bound;
 
 use mcpref_content::{File, Refused};
 use tar::{Archive, Entry, EntryType};
@@ -18,8 +19,11 @@ pub struct Tree {
     pub refused: Vec<Refused>,
 }
 
-/// Makes the tree of an artifact. A file of a later layer takes the place of one with the same
-/// path in an earlier layer.
+/// Makes the tree of an artifact, in which a later layer decides.
+///
+/// A file of a later layer takes the place of one with the same path in an earlier layer, and
+/// what a later layer removes or refuses is not served from an earlier one. No path is a file and
+/// a folder at once.
 ///
 /// An entry that is a link, a special file, or a hidden file is refused and never served, and so is
 /// one whose path leaves the artifact. The caller gets every refusal and decides whether to stop.
@@ -40,7 +44,10 @@ pub fn tree(artifact: &Artifact, most: usize) -> Result<Tree, OciError> {
             Layer::Archive(bytes) => archive(bytes, at, &mut files, &mut refused)?,
             Layer::File { path, bytes } => match clean(path.as_bytes()) {
                 Ok(path) => files.add(path, bytes.clone())?,
-                Err(reason) => refused.push(Refused::new(path, reason)),
+                Err(reason) => {
+                    files.displace(path.as_bytes());
+                    refused.push(Refused::new(path, reason));
+                },
             },
         }
     }
@@ -61,13 +68,64 @@ struct Files {
 }
 
 impl Files {
-    /// Adds a file, or puts it in the place of an earlier one with the same path.
+    /// Adds a file. It takes the place of an earlier file with the same path, of the files below
+    /// that path, and of a file that stands where its path has a folder.
     fn add(&mut self, path: String, bytes: Vec<u8>) -> Result<(), OciError> {
-        if self.found.len() >= self.most && !self.found.contains_key(&path) {
+        self.remove(&path);
+        self.folder(&path);
+        if self.found.len() >= self.most {
             return Err(OciError::TooManyFiles { most: self.most });
         }
         self.found.insert(path, bytes);
         Ok(())
+    }
+
+    /// Takes away the file at this path, and every file below it. An empty path is the top.
+    fn remove(&mut self, path: &str) {
+        if path.is_empty() {
+            self.found.clear();
+            return;
+        }
+        self.found.remove(path);
+        let below = format!("{path}/");
+        let from = (Bound::Included(below.as_str()), Bound::Unbounded);
+        let names = self.found.range::<str, _>(from).map(|(name, _)| name);
+        let gone: Vec<String> = names
+            .take_while(|name| name.starts_with(&below))
+            .cloned()
+            .collect();
+        for name in gone {
+            self.found.remove(&name);
+        }
+    }
+
+    /// Takes away each file that stands where this path has a folder.
+    fn folder(&mut self, path: &str) {
+        for (at, _) in path.match_indices('/') {
+            self.found.remove(&path[..at]);
+        }
+    }
+
+    /// Takes away what an entry that is refused stood for, so that nothing an earlier layer had
+    /// in its place is served. A whiteout stands for what it removes: `.wh.NAME` for `NAME`, and
+    /// `.wh..wh..opq` for all that its folder held.
+    fn displace(&mut self, name: &[u8]) {
+        let Ok(name) = std::str::from_utf8(name) else {
+            return;
+        };
+        let name = name
+            .strip_prefix("./")
+            .unwrap_or(name)
+            .trim_end_matches('/');
+        let (folder, last) = name.rsplit_once('/').unwrap_or(("", name));
+        let place = match last.strip_prefix(".wh.") {
+            Some(".wh..opq") => folder.to_owned(),
+            Some(removed) if folder.is_empty() => removed.to_owned(),
+            Some(removed) => format!("{folder}/{removed}"),
+            None if name.is_empty() => return,
+            None => name.to_owned(),
+        };
+        self.remove(&place);
     }
 }
 
@@ -84,15 +142,30 @@ fn archive(
         let mut entry = entry.map_err(bad)?;
         let name = entry.path_bytes().into_owned();
         match serve(&mut entry, &name) {
-            Ok(Some((path, bytes))) => files.add(path, bytes)?,
-            Ok(None) => {},
+            Ok(Found::File(path, bytes)) => files.add(path, bytes)?,
+            Ok(Found::Folder(path)) => {
+                files.found.remove(&path);
+                files.folder(&path);
+            },
+            Ok(Found::Nothing) => {},
             Err(Stop::Refuse(reason)) => {
+                files.displace(&name);
                 refused.push(Refused::new(String::from_utf8_lossy(&name), reason));
             },
             Err(Stop::Broken) => return Err(OciError::BadArchive { layer: at }),
         }
     }
     Ok(())
+}
+
+/// What an entry is.
+enum Found {
+    /// A file, with its path and its content.
+    File(String, Vec<u8>),
+    /// A folder, with its path.
+    Folder(String),
+    /// Nothing that has a path.
+    Nothing,
 }
 
 /// Why an entry gives no file.
@@ -103,12 +176,12 @@ enum Stop {
     Broken,
 }
 
-/// The path and the content of an entry that is a file, and nothing for a folder.
-fn serve(entry: &mut Entry<'_, &[u8]>, name: &[u8]) -> Result<Option<(String, Vec<u8>)>, Stop> {
+/// What an entry is, with its path as the server uses it.
+fn serve(entry: &mut Entry<'_, &[u8]>, name: &[u8]) -> Result<Found, Stop> {
     let kind = entry.header().entry_type();
     // A header for the whole archive holds settings, and is no file. `git archive` writes one.
     if kind == EntryType::XGlobalHeader {
-        return Ok(None);
+        return Ok(Found::Nothing);
     }
     let reason = match kind {
         EntryType::Regular | EntryType::Directory => None,
@@ -119,18 +192,20 @@ fn serve(entry: &mut Entry<'_, &[u8]>, name: &[u8]) -> Result<Option<(String, Ve
     if let Some(reason) = reason {
         return Err(Stop::Refuse(reason));
     }
+    // An old archive writes a folder as a file whose name ends with `/`.
+    let is_folder = kind == EntryType::Directory || name.ends_with(b"/");
     // Tar writes the top folder as `./`, which is no name at all.
-    if kind == EntryType::Directory && matches!(name, b"./" | b".") {
-        return Ok(None);
+    if is_folder && matches!(name, b"./" | b".") {
+        return Ok(Found::Nothing);
     }
     let path = clean(name).map_err(Stop::Refuse)?;
-    if kind == EntryType::Directory {
-        return Ok(None);
+    if is_folder {
+        return Ok(Found::Folder(path));
     }
     // The archive is in memory, so an entry cannot hold more than the archive does.
     let mut bytes = Vec::new();
     entry.read_to_end(&mut bytes).map_err(|_| Stop::Broken)?;
-    Ok(Some((path, bytes)))
+    Ok(Found::File(path, bytes))
 }
 
 /// The path of an entry as the server uses it: names with `/` between them. `./` at the start and
