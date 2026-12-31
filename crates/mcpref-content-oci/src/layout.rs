@@ -1,0 +1,226 @@
+//! Reads an OCI layout folder: its index, one manifest, and the blobs that the manifest names.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::io::{ErrorKind, Read};
+use std::path::Path;
+
+use flate2::read::GzDecoder;
+use serde::Deserialize;
+
+use crate::{Digest, OciError};
+
+/// The annotation that gives a blob which is one plain file its path.
+const TITLE: &str = "org.opencontainers.image.title";
+
+/// The media types of a tar layer: plain, packed with gzip by OCI and by Docker, and packed with zstd.
+const TAR: &str = "application/vnd.oci.image.layer.v1.tar";
+const GZIP: &str = "application/vnd.oci.image.layer.v1.tar+gzip";
+const DOCKER_GZIP: &str = "application/vnd.docker.image.rootfs.diff.tar.gzip";
+const ZSTD: &str = "application/vnd.oci.image.layer.v1.tar+zstd";
+
+/// One layer of an artifact, after its digest was checked.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Layer {
+    /// A tar archive, unpacked from gzip where it was packed.
+    Archive(Vec<u8>),
+    /// One file.
+    File {
+        /// Its path, as the title annotation of the layer gives it. It is not checked yet.
+        path: String,
+        /// All of its content.
+        bytes: Vec<u8>,
+    },
+}
+
+/// What a manifest names, with every blob checked against its digest.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Artifact {
+    /// The digest of the manifest.
+    pub digest: Digest,
+    /// The layers, in the order of the manifest.
+    pub layers: Vec<Layer>,
+}
+
+/// Reads the artifact that `digest` names from the layout in `folder`.
+///
+/// It reads at most `most` bytes: of each file in the layout, and of all layers together after
+/// they are unpacked. It never writes, and it ignores the platform of an entry in the index.
+///
+/// # Errors
+///
+/// An [`OciError`] that names what is wrong. No byte of a blob is used before its digest is checked.
+pub fn read(folder: &Path, digest: &Digest, most: u64) -> Result<Artifact, OciError> {
+    let version: Version = parse(&file(&folder.join("oci-layout"), most)?, "oci-layout")?;
+    if version.image_layout_version != "1.0.0" {
+        return Err(OciError::BadLayout {
+            file: "oci-layout".to_owned(),
+            reason: format!(
+                "the layout has the version '{}', and only 1.0.0 is read",
+                version.image_layout_version
+            ),
+        });
+    }
+    let index: Index = parse(&file(&folder.join("index.json"), most)?, "index.json")?;
+    let wanted = digest.to_string();
+    if !index.manifests.iter().any(|entry| entry.digest == wanted) {
+        return Err(OciError::NoManifest { digest: *digest });
+    }
+    let manifest: Manifest = parse(&blob(folder, digest, most)?, "the manifest")?;
+    let mut left = most;
+    let mut layers = Vec::with_capacity(manifest.layers.len());
+    for layer in manifest.layers {
+        let named: Digest = layer.digest.parse()?;
+        let bytes = blob(folder, &named, most)?;
+        // The error names the limit of the artifact, not what is left of it.
+        let layer = unpack(&layer, bytes, left).map_err(|error| match error {
+            OciError::TooLarge { .. } => OciError::TooLarge { most },
+            other => other,
+        })?;
+        left = left.saturating_sub(layer.size());
+        layers.push(layer);
+    }
+    Ok(Artifact {
+        digest: *digest,
+        layers,
+    })
+}
+
+impl Layer {
+    /// How many bytes it holds.
+    fn size(&self) -> u64 {
+        let (Self::Archive(bytes) | Self::File { bytes, .. }) = self;
+        u64::try_from(bytes.len()).unwrap_or(u64::MAX)
+    }
+}
+
+/// The file `oci-layout`.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Version {
+    image_layout_version: String,
+}
+
+/// The file `index.json`. Only the digests are read: content has no platform.
+#[derive(Deserialize)]
+struct Index {
+    manifests: Vec<Descriptor>,
+}
+
+/// An image manifest. Its configuration is not read, because nothing in it is served.
+#[derive(Deserialize)]
+struct Manifest {
+    layers: Vec<Descriptor>,
+}
+
+/// What names a blob.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Descriptor {
+    #[serde(default)]
+    media_type: String,
+    digest: String,
+    #[serde(default)]
+    annotations: BTreeMap<String, String>,
+}
+
+/// Turns the bytes of a layer into what they hold, by the media type of the layer.
+fn unpack(layer: &Descriptor, bytes: Vec<u8>, most: u64) -> Result<Layer, OciError> {
+    let kind = layer.media_type.as_str();
+    let too_large = || OciError::TooLarge { most };
+    if matches!(kind, GZIP | DOCKER_GZIP) {
+        // One more byte than is allowed shows that there is more, without unpacking the rest.
+        let mut unpacked = Vec::new();
+        let read = GzDecoder::new(bytes.as_slice())
+            .take(most.saturating_add(1))
+            .read_to_end(&mut unpacked);
+        read.map_err(|_| OciError::BadLayer {
+            digest: layer.digest.clone(),
+            reason: "it is not gzip".to_owned(),
+        })?;
+        if size(&unpacked) > most {
+            return Err(too_large());
+        }
+        return Ok(Layer::Archive(unpacked));
+    }
+    if size(&bytes) > most {
+        return Err(too_large());
+    }
+    if kind == TAR {
+        return Ok(Layer::Archive(bytes));
+    }
+    if kind == ZSTD {
+        return Err(OciError::BadLayer {
+            digest: layer.digest.clone(),
+            reason: "it is packed with zstd: pack it with gzip, or not at all".to_owned(),
+        });
+    }
+    let Some(path) = layer.annotations.get(TITLE) else {
+        return Err(OciError::BadLayer {
+            digest: layer.digest.clone(),
+            reason: format!("it is not a tar layer, and has no annotation '{TITLE}' for its path"),
+        });
+    };
+    Ok(Layer::File {
+        path: path.clone(),
+        bytes,
+    })
+}
+
+/// Reads a blob, and checks it against the digest that names it.
+fn blob(folder: &Path, digest: &Digest, most: u64) -> Result<Vec<u8>, OciError> {
+    let bytes = file(
+        &folder.join("blobs").join("sha256").join(digest.hex()),
+        most,
+    )?;
+    digest.check(&bytes)?;
+    Ok(bytes)
+}
+
+/// Reads a regular file of the layout. A link or a special file is refused, and never opened.
+fn file(path: &Path, most: u64) -> Result<Vec<u8>, OciError> {
+    let name = || {
+        path.file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned()
+    };
+    let bad = |reason: String| OciError::BadLayout {
+        file: name(),
+        reason,
+    };
+    let about = fs::symlink_metadata(path).map_err(|error| bad(unreadable(&error)))?;
+    if !about.is_file() {
+        return Err(bad("it is not a regular file".to_owned()));
+    }
+    if about.len() > most {
+        return Err(OciError::TooLarge { most });
+    }
+    fs::read(path).map_err(|error| bad(unreadable(&error)))
+}
+
+fn parse<'a, T: Deserialize<'a>>(bytes: &'a [u8], file: &str) -> Result<T, OciError> {
+    serde_json::from_slice(bytes).map_err(|error| OciError::BadLayout {
+        file: file.to_owned(),
+        // The category and the place, without the text of the file.
+        reason: format!(
+            "it is not the JSON that OCI describes, at line {} and column {}",
+            error.line(),
+            error.column()
+        ),
+    })
+}
+
+fn unreadable(error: &std::io::Error) -> String {
+    match error.kind() {
+        ErrorKind::NotFound => "it does not exist".to_owned(),
+        ErrorKind::PermissionDenied => "the server may not read it".to_owned(),
+        _ => "it cannot be read".to_owned(),
+    }
+}
+
+fn size(bytes: &[u8]) -> u64 {
+    u64::try_from(bytes.len()).unwrap_or(u64::MAX)
+}
