@@ -141,6 +141,23 @@ mod tree {
     }
 
     #[test]
+    fn a_refused_entry_takes_away_a_file_however_its_path_is_written() {
+        for name in [
+            &b"././docs/x.md"[..],
+            b"docs//x.md",
+            b"docs/./x.md",
+            b"./docs/x.md/",
+        ] {
+            let first = Tar::new().file("docs/x.md", "replaced by a link").layer();
+            let second = Tar::new().entry(EntryType::Symlink, name, b"").layer();
+            assert_eq!(paths(&of(vec![first, second])), [""; 0], "{name:?}");
+        }
+        let first = Tar::new().file("docs/x.md", "removed later").layer();
+        let second = Tar::new().file("././docs/.wh.x.md", "").layer();
+        assert_eq!(paths(&of(vec![first, second])), [""; 0]);
+    }
+
+    #[test]
     fn one_path_is_never_a_file_and_a_folder() {
         let below = Tar::new()
             .file("resources/a", "a file")
