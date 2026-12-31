@@ -145,8 +145,12 @@ The reader accepts two shapes of artifact. (2.6)
 
 | Shape | How it is known | What becomes the tree |
 |---|---|---|
-| A content image | Layers with a tar media type, with or without gzip | The entries of the layers, in order. A later layer replaces a file of an earlier one. A whiteout entry is refused |
-| A plain artifact | Layers with another media type, and the annotation `org.opencontainers.image.title` | Each blob is one file, at the path in the annotation |
+| A content image | Layers with a tar media type, with or without gzip, and no title | The entries of the layers, in order. A later layer replaces a file of an earlier one. A whiteout entry is refused |
+| A plain artifact | Layers with the annotation `org.opencontainers.image.title`, whatever their media type | Each blob is one file, at the path in the annotation |
+
+ORAS gives a file the media type of a tar layer unless it is told another one, so the title decides and not the
+media type. ORAS marks a folder that it packed with `land.oras.content.unpack`, or with
+`io.deis.oras.content.unpack` in older versions. Such a layer is read as a tar layer.
 
 The title annotation gives a file its path inside the artifact. That is a part of the artifact's content, like a
 name in a tar layer. It does not choose a domain, a kind, or a served name, so rule 3.1 holds.
