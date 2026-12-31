@@ -2,7 +2,7 @@
 id: 59b73ab6-6bbf-45fa-942d-5f0e8afadc43
 type: semantic
 created: '2026-12-30T01:25:03Z'
-modified: '2026-12-30T04:09:07Z'
+modified: '2026-12-31T18:00:00Z'
 namespace: reference/mcp-server
 diataxis_type: reference
 title: "Features"
@@ -48,6 +48,8 @@ relationships:
     target: /explanation/how-the-server-is-built.md
   - type: relates-to
     target: /reference/server-card.md
+  - type: relates-to
+    target: /adr/ADR-011-feature-loads-artifacts-named-by-argument.md
 ontology:
   '@type': OntologyReference
   id: mif-docs
