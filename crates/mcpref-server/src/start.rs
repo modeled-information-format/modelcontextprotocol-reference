@@ -98,6 +98,9 @@ fn server(matches: &ArgMatches, transport: &dyn Transport) -> Result<Server, Sta
     let mut builder = ServerBuilder::new(identity);
     let mut bad: Option<(PathBuf, Vec<BadFile>)> = None;
     let mut other = None;
+    // only: content-oci
+    let mut mounted: Vec<BadFile> = Vec::new();
+    // end: content-oci
     for part in FEATURES {
         let added = part
             .check(matches, transport)
@@ -108,11 +111,22 @@ fn server(matches: &ArgMatches, transport: &dyn Transport) -> Result<Server, Sta
             Err(StartError::Content { folder, files }) => {
                 bad.get_or_insert((folder, Vec::new())).1.extend(files);
             },
+            // only: content-oci
+            Err(StartError::MountContent { files }) => mounted.extend(files),
+            // end: content-oci
             Err(error) => {
                 other.get_or_insert(error);
             },
         }
     }
+    // only: content-oci
+    // The bad files of the mounts go with those of the folder, so that one start names them all.
+    match &mut bad {
+        Some((_, files)) => files.append(&mut mounted),
+        None if !mounted.is_empty() => return Err(StartError::MountContent { files: mounted }),
+        None => {},
+    }
+    // end: content-oci
     if let Some((folder, files)) = bad {
         return Err(StartError::Content { folder, files });
     }

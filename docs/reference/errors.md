@@ -109,7 +109,8 @@ holds something else too, such as a private key or a damaged certificate.
 the reason. If the reason is about the folder itself, `--skip-bad-content` does not help.
 <!-- only: content-oci -->
 
-For a mount, the message names the domain, each bad file by its path in the artifact, and the reason.
+For a mount, the message names the domain, each bad file by its path in the artifact, and the reason. One start
+names the bad files of the content folder and of every mount.
 <!-- end: content-oci -->
 
 | Status | Exit code | What to do |

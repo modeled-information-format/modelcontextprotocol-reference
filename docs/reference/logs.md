@@ -64,6 +64,10 @@ ones after that are lost, and the server goes on.
 | `status` | The HTTP status |
 | `port` | The port that the server listens on |
 | `file`, `line` | Where the code failed |
+<!-- only: content-oci -->
+| `domain`, `digest` | The domain of a mount, and the digest of the manifest of its artifact |
+| `prompts`, `resources`, `skills` | How many files of that kind a mount holds |
+<!-- end: content-oci -->
 
 ### Events of the log
 
@@ -75,6 +79,9 @@ An event appears only if the feature that it belongs to is built in. No event ha
 | `http_listening` | `info` | The server takes connections on `port` |
 | `http_refused` | `info` | A request over HTTP got an error `status`, such as 403 for a `Host` or `Origin` that is not allowed, or 404 for a method or path that does not exist. If it reached the server, it also has a `request_finished` |
 | `content_skipped` | `warn` | The server started without some of the content. `count` says how many problems it passed over |
+<!-- only: content-oci -->
+| `mount_loaded` | `info` | The server serves the artifact of a mount. The event has the `domain`, the `digest`, and the counts `prompts`, `resources`, and `skills`. It holds no path and no content. With `--skip-bad-content`, the `content_skipped` of all mounts has the `subject` `mounts` |
+<!-- end: content-oci -->
 | `request_finished` | `info` | A request was answered |
 | `request_refused` | `info` | An older client sent `initialize` or `ping`, which this version of the protocol does not have |
 | `tool_finished` | `info` | A tool call was answered. `refused` means that the tool did not run, that the client cannot show its question, or that the tool ran and its task was not started. `input_required` means that it asked the user first, and `task` that the work goes on as a task |
