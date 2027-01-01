@@ -57,6 +57,30 @@ mod runtime {
         }
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn a_backslash_is_a_part_of_a_name_where_it_separates_nothing() {
+        let allowed = sources(&["/srv/packs"]).unwrap();
+        // The folder `packs\x` is beside the folder `packs`, and not in it.
+        for source in [
+            format!("/srv/packs\\x/layout@{DIGEST}"),
+            format!("/srv/packs\\@{DIGEST}"),
+        ] {
+            let found = allowed.allow(&source);
+            assert!(
+                matches!(found, Err(OciError::SourceNotAllowed { .. })),
+                "{source}: {found:?}"
+            );
+        }
+        // A backslash at the end of an allowed source stays a part of its last name.
+        let allowed = sources(&["/srv/packs\\"]).unwrap();
+        let found = allowed.allow(&format!("/srv/packs/review@{DIGEST}"));
+        assert!(
+            matches!(found, Err(OciError::SourceNotAllowed { .. })),
+            "{found:?}"
+        );
+    }
+
     #[test]
     fn a_source_off_the_list_is_refused() {
         let allowed = sources(&["/srv/packs"]).unwrap();

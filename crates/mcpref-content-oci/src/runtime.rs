@@ -13,6 +13,10 @@ use crate::{Digest, Domain, Domains, Kind, Limits, Make, Mounts, OciError, Writt
 /// The most files that the refusal of a request names.
 const NAMED: usize = 10;
 
+/// What separates the names of a path on this system. Elsewhere than on Windows, a backslash is a
+/// part of a name.
+const SEPARATORS: &[char] = if cfg!(windows) { &['/', '\\'] } else { &['/'] };
+
 /// The most characters of a source that a fault repeats.
 const SHOWN: usize = 80;
 
@@ -38,7 +42,7 @@ impl Sources {
                 text: shown(text, SHOWN),
                 reason,
             };
-            let start = text.trim().trim_end_matches(['/', '\\']);
+            let start = text.trim().trim_end_matches(SEPARATORS);
             if start.is_empty() {
                 return Err(bad("it names nothing, which would allow every source"));
             }
@@ -60,7 +64,7 @@ impl Sources {
         let place = source.rsplit_once('@').map_or(source, |(place, _)| place);
         let is_under = |start: &String| {
             let rest = place.strip_prefix(start.as_str());
-            rest.is_some_and(|rest| rest.is_empty() || rest.starts_with(['/', '\\']))
+            rest.is_some_and(|rest| rest.is_empty() || rest.starts_with(SEPARATORS))
         };
         if leaves(place) || !self.0.iter().any(is_under) {
             return Err(OciError::SourceNotAllowed {
