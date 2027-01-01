@@ -1163,6 +1163,7 @@ dependencies = [
  "mcpref-content",
  "mcpref-core",
  "rmcp",
+ "schemars",
  "serde",
  "serde_json",
  "sha2",

@@ -2,7 +2,7 @@
 id: a6b43b9c-bf0a-4893-babe-72cb3af1ed6d
 type: semantic
 created: '2026-12-31T19:00:00Z'
-modified: '2026-12-31T21:00:00Z'
+modified: '2026-12-31T22:00:00Z'
 namespace: reference/mcp-server
 diataxis_type: reference
 title: "Mounts"
@@ -135,6 +135,7 @@ default.
 |---|---|---|---|
 | `--allow-runtime-mounts` | Off | Needs `--runtime-source` and `--allow-writes`. Not with the transport `http` | Let a client mount and unmount artifacts while the server runs |
 | `--runtime-source PREFIX` | None | Needs `--allow-runtime-mounts`. Give it once for each source | A folder that holds layouts. A client may mount a layout that is this folder or is below it |
+| `--runtime-key FILE` | None | Needs `--allow-runtime-mounts` | Require a signature under this public key on every artifact that a client mounts. This version cannot check a signature, so with this option it refuses every mount of a client |
 
 The options have no variable.
 
@@ -147,6 +148,37 @@ source. The server then does not start, with the error
 [`runtime-mounts-refused`](errors.md#runtime-mounts-refused). It also does not start with that error when
 several copies of the program can serve one client, as over `http`: a mount at run time lives in one copy only.
 
+### The tools
+
+With the switch, the server lists two tools. Without it, it lists neither, and a call of one is a call of a
+tool that does not exist. Both are tools that write: each call gets two records in the audit log.
+
+| Tool | Arguments | Does |
+|---|---|---|
+| `mount_artifact` | `source`, `domain`, and optionally `path` and `kind`, with the rules of a [mount](#keys) | Adds the prompts, resources, and skills of the artifact under a new domain |
+| `unmount_artifact` | `domain` | Removes a domain that `mount_artifact` added |
+
+A request has no `key`. Only the operator names a key, with `--runtime-key`.
+
+A mount of a client passes every check that a mount of the start passes: the digest in the source, the digest
+of every file, the limits, and the rules for content. It is lost when the server stops.
+
+The server refuses a request, and then serves exactly what it served before, in each of these cases. The
+result of the call has `isError` and says which case it is.
+
+| Case | Tool |
+|---|---|
+| The source is not under a `--runtime-source` | `mount_artifact` |
+| The operator gave `--runtime-key` | `mount_artifact` |
+| The source, the domain, the path, or the kind breaks a rule of a mount. A registry as the source is such a case in this version | `mount_artifact` |
+| There is a domain with this name already | `mount_artifact` |
+| There would be more mounts than `--max-mounts` | `mount_artifact` |
+| The artifact cannot be read, or breaks a limit | `mount_artifact` |
+| A file of the artifact cannot be served, and the operator did not give `--skip-bad-content` | `mount_artifact` |
+| A resource, a prompt, or a skill of the artifact has a URI or a name that another source of the server gives | `mount_artifact` |
+| There is no domain with this name | `unmount_artifact` |
+| The operator gave the domain when the server started | `unmount_artifact` |
+
 ## In Rust
 
 The crate `mcpref-content-oci` gives the checked files of a mount to any other crate.
@@ -157,6 +189,9 @@ The crate `mcpref-content-oci` gives the checked files of a mount to any other c
 | `Limits::tree` | `fn tree(&self, mount: &Mount) -> Result<Tree, OciError>` | The files below `path`, each checked against its digest, within the limits. The mapping to a URI or a name is not applied |
 | `Sources::new` | `fn new(written: &[String]) -> Result<Sources, OciError>` | The sources that the operator allows for run time, or why one cannot be allowed |
 | `Sources::allow` | `fn allow(&self, source: &str) -> Result<(), OciError>` | Whether the source of a request is under an allowed one |
+| `Runtime::new` | `const fn new(domains: Arc<Domains>, limits: Limits, makers: &'static [(Kind, Make)], sources: Sources) -> Runtime` | What mounts and unmounts while the server runs |
+| `Runtime::mount` | `fn mount(&self, request: &MountRequest, check: &dyn Fn(&Arc<Domains>) -> Result<(), OciError>) -> Result<Mounted, OciError>` | Mounts what a request names, after every check. `check` gets the new domain alone and can still refuse it |
+| `Runtime::unmount` | `fn unmount(&self, request: &UnmountRequest) -> Result<Digest, OciError>` | Removes a domain that a request added |
 
 ## Examples
 

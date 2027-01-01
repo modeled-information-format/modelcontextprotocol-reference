@@ -2,7 +2,19 @@
 
 #[cfg(test)]
 mod runtime {
-    use mcpref_content_oci::{OciError, Sources};
+    use std::collections::BTreeMap;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+    use std::sync::Arc;
+
+    use mcpref_content::{File, Refused};
+    use mcpref_content_oci::{
+        Digest, Domain, Domains, Kind, Limits, Make, MountRequest, Mounts, OciError, Runtime,
+        Served, Sources, UnmountRequest,
+    };
+    use mcpref_core::{Answer, CallContext, PromptProvider};
+    use rmcp::ErrorData;
+    use rmcp::model::{GetPromptRequestParams, GetPromptResponse, Prompt};
 
     const DIGEST: &str = "sha256:0000000000000000000000000000000000000000000000000000000000000000";
 
@@ -76,5 +88,342 @@ mod runtime {
         let fault = allowed.allow(&source).unwrap_err().to_string();
         assert!(!fault.contains('\u{1b}'), "{fault}");
         assert!(fault.len() < 300, "{fault}");
+    }
+
+    /// Serves a prompt for each name.
+    struct Named(Vec<String>);
+
+    impl PromptProvider for Named {
+        fn prompts(&self) -> Vec<Prompt> {
+            let names = self.0.iter();
+            names
+                .map(|name| Prompt::new(name.clone(), None::<String>, None))
+                .collect()
+        }
+
+        fn get(&self, _: GetPromptRequestParams, _: CallContext) -> Answer<'_, GetPromptResponse> {
+            Box::pin(async { Err(ErrorData::invalid_params("not in this test", None)) })
+        }
+
+        fn values(&self, _: &str, _: &str, _: &BTreeMap<String, String>) -> Option<Vec<String>> {
+            None
+        }
+    }
+
+    /// Makes a prompt of each file but `bad.md`, which it refuses.
+    fn prompts(kind: &str, files: Vec<File>, _: &[Refused]) -> (Served, Vec<Refused>) {
+        let (bad, good): (Vec<_>, Vec<_>) =
+            files.into_iter().partition(|file| file.path == "bad.md");
+        let names = good
+            .iter()
+            .map(|file| file.path.trim_end_matches(".md").to_owned());
+        let refused = bad
+            .iter()
+            .map(|file| Refused::new(format!("{kind}/{}", file.path), "it is bad"));
+        (
+            Served::prompts(Arc::new(Named(names.collect()))),
+            refused.collect(),
+        )
+    }
+
+    const MAKERS: &[(Kind, Make)] = &[(Kind::Prompts, prompts)];
+
+    /// A folder for one test, with a folder `allowed` in it.
+    fn root(name: &str) -> PathBuf {
+        let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("runtime-{name}"));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("allowed")).unwrap();
+        root
+    }
+
+    /// A layout in this folder with one manifest, whose layers are plain files with these paths.
+    fn layout(folder: &Path, paths: &[&str]) -> Digest {
+        let blobs = folder.join("blobs/sha256");
+        fs::create_dir_all(&blobs).unwrap();
+        let store = |bytes: &[u8]| {
+            let digest = Digest::of(bytes);
+            fs::write(blobs.join(digest.hex()), bytes).unwrap();
+            digest
+        };
+        let text = store(b"text");
+        let layers: Vec<String> = paths
+            .iter()
+            .map(|path| {
+                format!(
+                    r#"{{"mediaType":"text/markdown","digest":"{text}","annotations":{{"org.opencontainers.image.title":"{path}"}}}}"#
+                )
+            })
+            .collect();
+        let manifest =
+            store(format!(r#"{{"schemaVersion":2,"layers":[{}]}}"#, layers.join(",")).as_bytes());
+        fs::write(
+            folder.join("oci-layout"),
+            r#"{"imageLayoutVersion":"1.0.0"}"#,
+        )
+        .unwrap();
+        let index = format!(r#"{{"manifests":[{{"digest":"{manifest}"}}]}}"#);
+        fs::write(folder.join("index.json"), index).unwrap();
+        manifest
+    }
+
+    /// What mounts from the folder `allowed` of this root, onto these domains.
+    fn runtime(root: &Path, domains: &Arc<Domains>, limits: Limits) -> Runtime {
+        let allowed = root.join("allowed").to_str().unwrap().to_owned();
+        let sources = Sources::new(&[allowed]).unwrap();
+        Runtime::new(Arc::clone(domains), limits, MAKERS, sources)
+    }
+
+    fn request(folder: &Path, digest: &Digest, domain: &str) -> MountRequest {
+        MountRequest {
+            source: format!("{}@{digest}", folder.display()),
+            domain: domain.to_owned(),
+            path: None,
+            kind: Some("prompts".to_owned()),
+        }
+    }
+
+    /// The names of the prompts that the domains serve.
+    fn served(domains: &Domains) -> Vec<String> {
+        let prompts = PromptProvider::prompts(domains);
+        prompts.into_iter().map(|prompt| prompt.name).collect()
+    }
+
+    /// Domains with one domain of the start, named `fixed`.
+    fn with_a_start_up_domain(root: &Path) -> Arc<Domains> {
+        let folder = root.join("fixed");
+        let digest = layout(&folder, &["first.md"]);
+        let mut mounts = Mounts::default();
+        mounts.text(&format!(
+            "type=oci,source={}@{digest},domain=fixed,kind=prompts",
+            folder.display()
+        ));
+        let mount = mounts.check(&Limits::DEFAULT).unwrap().remove(0);
+        let (domain, _) = Domain::load(&mount, &Limits::DEFAULT, MAKERS).unwrap();
+        let domains = Arc::new(Domains::default());
+        domains.add("fixed", domain).unwrap();
+        domains
+    }
+
+    /// A last check that refuses nothing.
+    const ACCEPT: &dyn Fn(&Arc<Domains>) -> Result<(), OciError> = &|_| Ok(());
+
+    #[test]
+    fn a_request_adds_a_domain_and_another_removes_it() {
+        let root = root("mount");
+        let domains = with_a_start_up_domain(&root);
+        let runtime = runtime(&root, &domains, Limits::DEFAULT);
+        let pack = root.join("allowed/pack");
+        let digest = layout(&pack, &["a.md", "b.md"]);
+        let mounted = runtime
+            .mount(&request(&pack, &digest, "pack"), ACCEPT)
+            .unwrap();
+        assert_eq!((mounted.domain.as_str(), mounted.digest), ("pack", digest));
+        assert_eq!((mounted.counts, mounted.skipped), ([2, 0, 0], 0));
+        assert_eq!(served(&domains), ["fixed_first", "pack_a", "pack_b"]);
+        assert_eq!(runtime.digest("pack"), Some(digest));
+        let gone = UnmountRequest {
+            domain: "pack".to_owned(),
+        };
+        assert_eq!(runtime.unmount(&gone), Ok(digest));
+        assert_eq!(served(&domains), ["fixed_first"]);
+        assert_eq!(
+            runtime.unmount(&gone),
+            Err(OciError::NoSuchDomain {
+                domain: "pack".to_owned()
+            })
+        );
+    }
+
+    #[test]
+    fn a_request_for_a_source_off_the_list_is_refused_and_changes_nothing() {
+        let root = root("off-list");
+        let domains = with_a_start_up_domain(&root);
+        let runtime = runtime(&root, &domains, Limits::DEFAULT);
+        // A layout that every other rule accepts, in a folder that the operator did not allow.
+        let outside = root.join("outside");
+        let digest = layout(&outside, &["a.md"]);
+        let found = runtime.mount(&request(&outside, &digest, "pack"), ACCEPT);
+        assert!(
+            matches!(found, Err(OciError::SourceNotAllowed { .. })),
+            "{found:?}"
+        );
+        let through = root.join("allowed/../outside");
+        let found = runtime.mount(&request(&through, &digest, "pack"), ACCEPT);
+        assert!(
+            matches!(found, Err(OciError::SourceNotAllowed { .. })),
+            "{found:?}"
+        );
+        assert_eq!(served(&domains), ["fixed_first"]);
+    }
+
+    #[test]
+    fn a_request_for_a_domain_that_exists_is_refused_and_changes_nothing() {
+        let root = root("taken");
+        let domains = with_a_start_up_domain(&root);
+        let runtime = runtime(&root, &domains, Limits::DEFAULT);
+        let pack = root.join("allowed/pack");
+        let digest = layout(&pack, &["a.md"]);
+        for domain in ["fixed", "pack"] {
+            if domain == "pack" {
+                runtime
+                    .mount(&request(&pack, &digest, "pack"), ACCEPT)
+                    .unwrap();
+            }
+            let before = served(&domains);
+            let found = runtime.mount(&request(&pack, &digest, domain), ACCEPT);
+            let taken = OciError::DomainTaken {
+                domain: domain.to_owned(),
+            };
+            assert_eq!(found, Err(taken));
+            assert_eq!(served(&domains), before);
+        }
+        // The domain of the start still holds what the operator gave it.
+        assert_eq!(served(&domains), ["fixed_first", "pack_a"]);
+    }
+
+    #[test]
+    fn a_domain_of_the_start_cannot_be_removed() {
+        let root = root("start-up");
+        let domains = with_a_start_up_domain(&root);
+        let runtime = runtime(&root, &domains, Limits::DEFAULT);
+        let fixed = UnmountRequest {
+            domain: "fixed".to_owned(),
+        };
+        assert_eq!(
+            runtime.unmount(&fixed),
+            Err(OciError::StartUpDomain {
+                domain: "fixed".to_owned()
+            })
+        );
+        assert_eq!(served(&domains), ["fixed_first"]);
+    }
+
+    #[test]
+    fn a_request_is_refused_while_the_operator_requires_a_signature_that_cannot_be_checked() {
+        let root = root("signature");
+        let domains = Arc::new(Domains::default());
+        let runtime = runtime(&root, &domains, Limits::DEFAULT).signed(true);
+        let pack = root.join("allowed/pack");
+        let digest = layout(&pack, &["a.md"]);
+        let found = runtime.mount(&request(&pack, &digest, "pack"), ACCEPT);
+        assert_eq!(found, Err(OciError::SignatureNotChecked));
+        assert_eq!(served(&domains), [""; 0]);
+    }
+
+    #[test]
+    fn a_request_keeps_to_every_rule_of_a_mount_of_the_start() {
+        let root = root("rules");
+        let domains = Arc::new(Domains::default());
+        let runtime = runtime(&root, &domains, Limits::new(16, 2, 64 << 20));
+        let pack = root.join("allowed/pack");
+        let digest = layout(&pack, &["a.md"]);
+        let good = request(&pack, &digest, "pack");
+        let bad_mount = |request: &MountRequest, word: &str| {
+            let found = runtime.mount(request, ACCEPT);
+            let reason = found.unwrap_err().to_string();
+            assert!(reason.contains(word), "{reason}");
+        };
+        // Without a digest, nobody could tell what was approved.
+        let mut no_digest = good.clone();
+        no_digest.source = pack.to_str().unwrap().to_owned();
+        bad_mount(&no_digest, "no sha256 digest");
+        let mut domain = good.clone();
+        domain.domain = "Not_A_Domain".to_owned();
+        bad_mount(&domain, "lower-case");
+        let mut kind = good.clone();
+        kind.kind = Some("tools".to_owned());
+        bad_mount(&kind, "its kind is");
+        let mut path = good;
+        path.path = Some("../elsewhere".to_owned());
+        bad_mount(&path, "'..'");
+        // A digest that the layout does not name.
+        let other = request(&pack, &Digest::of(b"another"), "pack");
+        let found = runtime.mount(&other, ACCEPT);
+        assert!(
+            matches!(found, Err(OciError::NoManifest { .. })),
+            "{found:?}"
+        );
+        // More files than the limit.
+        let large = root.join("allowed/large");
+        let digest = layout(&large, &["a.md", "b.md", "c.md"]);
+        let found = runtime.mount(&request(&large, &digest, "large"), ACCEPT);
+        assert_eq!(found.map(|_| ()), Err(OciError::TooManyFiles { most: 2 }));
+        assert_eq!(served(&domains), [""; 0]);
+    }
+
+    #[test]
+    fn a_registry_source_is_refused_although_the_list_allows_it() {
+        let domains = Arc::new(Domains::default());
+        let sources = Sources::new(&["registry.example/team".to_owned()]).unwrap();
+        let runtime = Runtime::new(Arc::clone(&domains), Limits::DEFAULT, MAKERS, sources);
+        let request = MountRequest {
+            source: format!("registry.example/team/pack@{}", Digest::of(b"invented")),
+            domain: "pack".to_owned(),
+            path: None,
+            kind: None,
+        };
+        let found = runtime.mount(&request, ACCEPT);
+        let reason = found.unwrap_err().to_string();
+        assert!(reason.contains("not a folder"), "{reason}");
+    }
+
+    #[test]
+    fn a_request_past_the_limit_on_mounts_is_refused() {
+        let root = root("count");
+        let domains = with_a_start_up_domain(&root);
+        let runtime = runtime(&root, &domains, Limits::new(2, 100, 64 << 20));
+        let pack = root.join("allowed/pack");
+        let digest = layout(&pack, &["a.md"]);
+        runtime
+            .mount(&request(&pack, &digest, "second"), ACCEPT)
+            .unwrap();
+        let found = runtime.mount(&request(&pack, &digest, "third"), ACCEPT);
+        assert_eq!(
+            found.map(|_| ()),
+            Err(OciError::TooManyMounts { most: 2, found: 3 })
+        );
+        assert_eq!(served(&domains), ["fixed_first", "second_a"]);
+    }
+
+    #[test]
+    fn a_request_with_content_that_cannot_be_served_is_refused_unless_the_operator_skips_it() {
+        let root = root("content");
+        let domains = Arc::new(Domains::default());
+        let pack = root.join("allowed/pack");
+        let digest = layout(&pack, &["a.md", "bad.md", ".env"]);
+        let strict = runtime(&root, &domains, Limits::DEFAULT);
+        let found = strict.mount(&request(&pack, &digest, "pack"), ACCEPT);
+        let said = found.unwrap_err().to_string();
+        assert!(said.starts_with("2 files of the artifact"), "{said}");
+        assert!(
+            said.contains("bad.md: it is bad") && said.contains(".env: "),
+            "{said}"
+        );
+        assert_eq!(served(&domains), [""; 0]);
+        let lenient = runtime(&root, &domains, Limits::DEFAULT).skipping(true);
+        let mounted = lenient
+            .mount(&request(&pack, &digest, "pack"), ACCEPT)
+            .unwrap();
+        assert_eq!((mounted.counts, mounted.skipped), ([2, 0, 0], 2));
+        assert_eq!(served(&domains), ["pack_a"]);
+    }
+
+    #[test]
+    fn the_last_check_can_refuse_the_domain_and_then_nothing_changes() {
+        let root = root("last-check");
+        let domains = with_a_start_up_domain(&root);
+        let runtime = runtime(&root, &domains, Limits::DEFAULT);
+        let pack = root.join("allowed/pack");
+        let digest = layout(&pack, &["a.md"]);
+        let clash = |alone: &Arc<Domains>| {
+            // The check sees the new domain alone, as the server would serve it.
+            assert_eq!(served(alone), ["pack_a"]);
+            Err(OciError::Clash {
+                what: "the prompt 'pack_a'".to_owned(),
+            })
+        };
+        let found = runtime.mount(&request(&pack, &digest, "pack"), &clash);
+        assert!(matches!(found, Err(OciError::Clash { .. })), "{found:?}");
+        assert_eq!(served(&domains), ["fixed_first"]);
     }
 }

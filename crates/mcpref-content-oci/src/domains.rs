@@ -67,6 +67,8 @@ pub struct Domain {
     skills: Vec<Arc<dyn SkillProvider>>,
     /// How many files the mount holds of each kind.
     counts: BTreeMap<Kind, usize>,
+    /// Whether a request made it while the server ran. Only such a domain can be removed.
+    at_run_time: bool,
 }
 
 impl Domain {
@@ -90,6 +92,7 @@ impl Domain {
             prompts: Vec::new(),
             skills: Vec::new(),
             counts: BTreeMap::new(),
+            at_run_time: false,
         };
         let mut refused = mapped.refused;
         for mut part in mapped.parts {
@@ -126,7 +129,9 @@ impl Domain {
 /// Every domain, as one provider of resources, prompts, and skills. A read copies what it needs
 /// and lets go, so a mount can be added while the server answers.
 #[derive(Default)]
-pub struct Domains(RwLock<BTreeMap<String, Arc<Domain>>>);
+pub struct Domains {
+    map: RwLock<BTreeMap<String, Arc<Domain>>>,
+}
 
 impl Domains {
     /// Adds a domain that is loaded completely. A mount that failed never gets here.
@@ -136,7 +141,7 @@ impl Domains {
     /// [`OciError::DomainTaken`] when there is a domain with this name. Nothing changes then.
     pub fn add(&self, name: &str, domain: Domain) -> Result<(), OciError> {
         let domain = Arc::new(domain);
-        let mut domains = self.0.write().unwrap_or_else(PoisonError::into_inner);
+        let mut domains = self.map.write().unwrap_or_else(PoisonError::into_inner);
         let is_taken = domains.contains_key(name);
         if !is_taken {
             domains.insert(name.to_owned(), domain);
@@ -150,9 +155,79 @@ impl Domains {
         Ok(())
     }
 
+    /// Adds a domain that a request asked for while the server runs, unless its name is taken or
+    /// there are `most` domains already. Both are decided in one step, so two requests at once
+    /// cannot pass the limit together. Nothing changes when it fails.
+    pub(crate) fn admit(
+        &self,
+        name: &str,
+        mut domain: Domain,
+        most: usize,
+    ) -> Result<(), OciError> {
+        domain.at_run_time = true;
+        let mut domains = self.map.write().unwrap_or_else(PoisonError::into_inner);
+        let fault = if domains.contains_key(name) {
+            Some(OciError::DomainTaken {
+                domain: name.to_owned(),
+            })
+        } else if domains.len() >= most {
+            Some(OciError::TooManyMounts {
+                most,
+                found: domains.len() + 1,
+            })
+        } else {
+            domains.insert(name.to_owned(), Arc::new(domain));
+            None
+        };
+        drop(domains);
+        fault.map_or(Ok(()), Err)
+    }
+
+    /// Removes a domain that a request added while the server runs, and gives its digest. A domain
+    /// of the start stays, whoever asks.
+    pub(crate) fn remove(&self, name: &str) -> Result<Digest, OciError> {
+        let mut domains = self.map.write().unwrap_or_else(PoisonError::into_inner);
+        let at_run_time = domains.get(name).map(|domain| domain.at_run_time);
+        let removed = match at_run_time {
+            Some(true) => domains.remove(name),
+            _ => None,
+        };
+        drop(domains);
+        match (removed, at_run_time) {
+            (Some(domain), _) => Ok(domain.digest),
+            (None, Some(_)) => Err(OciError::StartUpDomain {
+                domain: name.to_owned(),
+            }),
+            (None, None) => Err(OciError::NoSuchDomain {
+                domain: crate::digest::shown(name, 80),
+            }),
+        }
+    }
+
+    /// The digest of the artifact of a domain, if there is such a domain.
+    pub fn digest(&self, name: &str) -> Option<Digest> {
+        let domains = self.map.read().unwrap_or_else(PoisonError::into_inner);
+        let digest = domains.get(name).map(|domain| domain.digest);
+        drop(domains);
+        digest
+    }
+
+    /// How many domains there are.
+    pub fn len(&self) -> usize {
+        let domains = self.map.read().unwrap_or_else(PoisonError::into_inner);
+        let count = domains.len();
+        drop(domains);
+        count
+    }
+
+    /// Whether there is no domain.
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
     /// Every domain with its name, sorted by name.
     fn all(&self) -> Vec<(String, Arc<Domain>)> {
-        let domains = self.0.read().unwrap_or_else(PoisonError::into_inner);
+        let domains = self.map.read().unwrap_or_else(PoisonError::into_inner);
         let all = domains.iter();
         let all = all.map(|(name, domain)| (name.clone(), Arc::clone(domain)));
         let all = all.collect();
@@ -174,7 +249,7 @@ impl Domains {
     /// because a domain has none.
     fn prompt(&self, name: &str) -> Option<(Arc<dyn PromptProvider>, String)> {
         let (domain, name) = name.split_once('_')?;
-        let domains = self.0.read().unwrap_or_else(PoisonError::into_inner);
+        let domains = self.map.read().unwrap_or_else(PoisonError::into_inner);
         let domain = domains.get(domain).map(Arc::clone);
         drop(domains);
         let domain = domain?;

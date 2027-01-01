@@ -312,6 +312,34 @@ Built in task 4.2:
 - The switch needs `--allow-writes` and `--audit-file`, because the two tools are tools that write, and the
   core turns such tools off without an audit log. (7.10)
 
+Built in task 4.3:
+
+- `Runtime` in `mcpref-content-oci` holds the rules. `Runtime::mount` checks in this order, and reads nothing
+  of the artifact before the fourth step: the allowlist; the signature; the rules of `Mounts::check`; the name
+  of the domain and the count of mounts; `Domain::load`, and so `Limits::tree`; the files that cannot be served;
+  the last check of the caller; and then `Domains::admit`, which tests the name and the count again in the one
+  step that adds the domain. So a refused request changes nothing. (7.4, 7.5, 7.12)
+- **The signature, until phase 3.** `--runtime-key FILE` says that the operator requires a signature. No code
+  can check one yet, so `Runtime::mount` then refuses every request with `OciError::SignatureNotChecked`. It
+  never serves an artifact unchecked when a check was asked for. A registry as the source is refused by
+  `Mounts::check`, as at the start. Task 3.3 replaces both refusals with the check. (7.7)
+- A request has no key. `MountRequest` refuses a field that it does not know. (7.7)
+- A domain of a request is marked, and `Domains::remove` removes only such a domain. (7.6)
+- The two tools are in the joining file `features/content_oci.rs`, and not in the crate, so the crate does not
+  need `mcpref-tools`: the template removes a crate whose dependency is gone. The requests and their JSON
+  Schema are in the crate, which now names `schemars`, a package of the workspace.
+- The tools join the server through the `Registry` of the `tools` feature, as every tool that writes. So the
+  core keeps them off without `--allow-writes`, asks for the write scope, and writes the audit records. (7.8,
+  7.10) The `tools` feature comes before `content-oci` in the list of features, so the tools find the
+  `Runtime` in a place that the joining file fills before the first request. The joining file of `tools` has
+  two marked lines for this.
+- A name that another source gives: the tool builds the server as it was before the domains, with the new
+  domain alone, and the core names what is there twice. This is the check of the start. (2.9)
+- The audit target of a call is the domain and the digest, and never the source, which can name a folder of
+  the operator. A domain that is not a valid name is not written.
+- **Left open: the count of files and bytes.** The limits on files and bytes hold for each artifact, as at the
+  start. Nothing limits the sum over all mounts but `--max-mounts`.
+
 ## Data models
 
 | Type | Fields | Notes |

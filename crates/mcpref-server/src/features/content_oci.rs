@@ -8,6 +8,10 @@ use clap::parser::ValueSource;
 use clap::{Arg, ArgAction, ArgGroup, ArgMatches, Args, Command, FromArgMatches};
 use mcpref_content::Refused;
 use mcpref_content_oci::{Domain, Domains, Kind, Limits, Make, Mounts, OciError, Sources};
+// only: tools
+#[cfg(feature = "tools")]
+use mcpref_content_oci::Runtime;
+// end: tools
 use mcpref_core::log::Event;
 use mcpref_core::{BuildError, ServerBuilder};
 use tracing::Level;
@@ -84,6 +88,10 @@ struct MountOptions {
     /// option once for each.
     #[arg(long, value_name = "PREFIX", requires = "allow_runtime_mounts")]
     runtime_source: Vec<String>,
+    /// Require a signature under the public key in this file on every artifact that is mounted while the
+    /// server runs. This version cannot check one yet, so it then refuses every such mount.
+    #[arg(long, value_name = "FILE", requires = "allow_runtime_mounts")]
+    runtime_key: Option<PathBuf>,
 }
 
 impl Feature for Artifacts {
@@ -149,7 +157,7 @@ impl Feature for Artifacts {
             let faults = faults.iter().map(ToString::to_string).collect();
             StartError::Mounts { faults }
         })?;
-        if mounts.is_empty() {
+        if mounts.is_empty() && !chosen.allow_runtime_mounts {
             return Ok(builder);
         }
         let mut faults = Faults::default();
@@ -165,15 +173,33 @@ impl Feature for Artifacts {
                 faults.add(&mount.domain, &fault);
             }
         }
-        faults.settle(options.get_flag(SKIP))?;
-        let builder = join(builder, &domains)?;
+        let skips = options.get_flag(SKIP);
+        faults.settle(skips)?;
+        let (joined, clash) = join(&builder, &domains);
+        if let Some(what) = clash {
+            return Err(StartError::Clash { what });
+        }
+        // only: tools
+        #[cfg(feature = "tools")]
+        if chosen.allow_runtime_mounts {
+            let refused = |fault: OciError| StartError::RuntimeMounts {
+                reason: fault.to_string(),
+            };
+            let sources = Sources::new(&chosen.runtime_source).map_err(refused)?;
+            let runtime = Runtime::new(Arc::clone(&domains), limits, MAKERS, sources)
+                .signed(chosen.runtime_key.is_some())
+                .skipping(skips);
+            // The other sources are in the builder as it came, before the domains joined it.
+            runtime_tools::start(runtime, builder);
+        }
+        // end: tools
         loaded.iter().for_each(Loaded::log);
-        Ok(builder)
+        Ok(joined)
     }
 }
 
-/// Adds every domain to the server, unless another source gives one of its names.
-fn join(builder: ServerBuilder, domains: &Arc<Domains>) -> Result<ServerBuilder, StartError> {
+/// The builder with every domain in it, and what a domain gives that another source gives too.
+fn join(builder: &ServerBuilder, domains: &Arc<Domains>) -> (ServerBuilder, Option<String>) {
     let serves = |kind| MAKERS.iter().any(|(built, _)| *built == kind);
     let mut joined = builder.clone();
     if serves(Kind::Resources) || serves(Kind::Skills) {
@@ -187,16 +213,217 @@ fn join(builder: ServerBuilder, domains: &Arc<Domains>) -> Result<ServerBuilder,
     }
     // The core finds a name that two providers give. This feature is the last one, so every other
     // provider is there. A fault that was there before the mounts is not theirs.
-    let before = builder.build().err();
+    let before = builder.clone().build().err();
     let what = match joined.clone().build().err() {
-        after if after == before => return Ok(joined),
-        Some(BuildError::ResourceTwice { uri }) => format!("the resource '{uri}'"),
-        Some(BuildError::PromptTwice { name }) => format!("the prompt '{name}'"),
-        Some(BuildError::SkillTwice { uri }) => format!("the skill '{uri}'"),
-        _ => return Ok(joined),
+        after if after == before => None,
+        Some(BuildError::ResourceTwice { uri }) => Some(format!("the resource '{uri}'")),
+        Some(BuildError::PromptTwice { name }) => Some(format!("the prompt '{name}'")),
+        Some(BuildError::SkillTwice { uri }) => Some(format!("the skill '{uri}'")),
+        _ => None,
     };
-    Err(StartError::Clash { what })
+    (joined, what)
 }
+
+// only: tools
+/// The two tools that mount and unmount while the server runs.
+#[cfg(feature = "tools")]
+pub mod runtime_tools {
+    use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+
+    use clap::ArgMatches;
+    use mcpref_content_oci::{Digest, Domains, MountRequest, OciError, Runtime, UnmountRequest};
+    use mcpref_core::{CallContext, ServerBuilder};
+    use mcpref_tools::{Registry, Text, ToolError, WriteTool};
+    use tokio_util::sync::CancellationToken;
+
+    /// What the two tools work on. The tools join the server before this feature does, because the tools
+    /// come first in the list of features. So they find their work here, where this feature puts it before
+    /// the first request is served. One program starts one server, so one place is enough.
+    static WORK: OnceLock<Work> = OnceLock::new();
+
+    struct Work {
+        runtime: Runtime,
+        /// The server without the domains, in which the core finds a name that two sources give.
+        others: Mutex<ServerBuilder>,
+    }
+
+    /// Gives the two tools what they work on.
+    pub(super) fn start(runtime: Runtime, others: ServerBuilder) {
+        let work = Work {
+            runtime,
+            others: Mutex::new(others),
+        };
+        // A second start in one program would keep the first, which a program never does.
+        let _ = WORK.set(work);
+    }
+
+    /// Adds the two tools, on or off.
+    pub fn register(registry: &mut Registry) {
+        registry
+            .write(MountArtifact { is_real: true })
+            .write(UnmountArtifact { is_real: true });
+    }
+
+    /// Adds the two tools if the operator turned them on.
+    pub fn offer(options: &ArgMatches, registry: &mut Registry) {
+        let is_on = options.try_get_one::<bool>("allow_runtime_mounts");
+        if matches!(is_on, Ok(Some(true))) {
+            register(registry);
+        }
+    }
+
+    fn work() -> Result<&'static Work, ToolError> {
+        let none = || ToolError::new("mounting at run time is not ready; try again in a moment");
+        WORK.get().ok_or_else(none)
+    }
+
+    impl Work {
+        /// Refuses a domain when the call was given up, or when another source of the server gives a
+        /// name or a URI of the domain.
+        fn last_check(
+            &self,
+            cancelled: &CancellationToken,
+            alone: &Arc<Domains>,
+        ) -> Result<(), OciError> {
+            if cancelled.is_cancelled() {
+                return Err(OciError::GivenUp);
+            }
+            let others =
+                ServerBuilder::clone(&self.others.lock().unwrap_or_else(PoisonError::into_inner));
+            let (_, clash) = super::join(&others, alone);
+            clash.map_or(Ok(()), |what| Err(OciError::Clash { what }))
+        }
+
+        /// Mounts, unless the call was given up or another source gives a name of the mount.
+        fn mount(
+            &self,
+            request: &MountRequest,
+            cancelled: &CancellationToken,
+        ) -> Result<Text, OciError> {
+            let check = |alone: &Arc<Domains>| self.last_check(cancelled, alone);
+            let mounted = self.runtime.mount(request, &check)?;
+            let [prompts, resources, skills] = mounted.counts;
+            Ok(Text(format!(
+                "mounted the domain '{}' from {}: {prompts} files of prompts, {resources} of resources, and {skills} of skills; {} files were passed over. Read the lists again. The mount is lost when the server stops.",
+                mounted.domain, mounted.digest, mounted.skipped
+            )))
+        }
+    }
+
+    /// The domain of a request for the audit log, if it is a name that a domain can have. Anything else
+    /// could be private text.
+    fn domain(written: &str) -> &str {
+        let good = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
+        if !written.is_empty() && written.len() <= 63 && written.chars().all(good) {
+            written
+        } else {
+            "(no valid name)"
+        }
+    }
+
+    /// What the audit log says that a call changes: the domain and the digest, and nothing else of the
+    /// request.
+    fn target(written: &str, digest: Option<Digest>) -> String {
+        let digest = digest.map_or_else(|| "(no digest)".to_owned(), |digest| digest.to_string());
+        format!("domain {} {digest}", domain(written))
+    }
+
+    /// An invented request that the rules accept.
+    fn sample() -> MountRequest {
+        MountRequest {
+            source: format!("/layouts/sample@{}", Digest::of(b"invented")),
+            domain: "sample".to_owned(),
+            path: None,
+            kind: None,
+        }
+    }
+
+    struct MountArtifact {
+        /// Whether it mounts. The stand-in of the safety tests does not.
+        is_real: bool,
+    }
+
+    impl WriteTool for MountArtifact {
+        const NAME: &'static str = "mount_artifact";
+        const DESCRIPTION: &'static str = "Adds the prompts, resources, and skills of an OCI artifact \
+            to this server under a new domain, until the server stops. Use it to bring in a pack of \
+            content for the work at hand. The source is a layout folder under a folder that the \
+            operator allows, and ends with `@sha256:` and the digest of the artifact. It returns the \
+            domain, the digest, and how many files of each kind were added. Read the lists of \
+            prompts, resources, and skills again afterwards.";
+        const DESTRUCTIVE: bool = false;
+        const OPEN_WORLD: bool = false;
+        type Input = MountRequest;
+        type Output = Text;
+
+        fn target(input: &MountRequest) -> String {
+            let digest = input.source.rsplit_once('@');
+            target(
+                &input.domain,
+                digest.and_then(|(_, digest)| digest.parse().ok()),
+            )
+        }
+
+        fn stand_in() -> (Self, MountRequest) {
+            (Self { is_real: false }, sample())
+        }
+
+        async fn run(&self, input: MountRequest, context: CallContext) -> Result<Text, ToolError> {
+            if !self.is_real {
+                return Ok(Text("a stand-in mounted nothing".to_owned()));
+            }
+            let work = work()?;
+            // The artifact is read from disk, which must not hold up the other requests.
+            let cancelled = context.cancelled.clone();
+            let mounting = tokio::task::spawn_blocking(move || work.mount(&input, &cancelled));
+            let stopped = |_| ToolError::new("the mount stopped early, and nothing was mounted");
+            let mounted = mounting.await.map_err(stopped)?;
+            mounted.map_err(|fault| ToolError::new(fault.to_string()))
+        }
+    }
+
+    struct UnmountArtifact {
+        /// Whether it unmounts. The stand-in of the safety tests does not.
+        is_real: bool,
+    }
+
+    impl WriteTool for UnmountArtifact {
+        const NAME: &'static str = "unmount_artifact";
+        const DESCRIPTION: &'static str = "Removes a domain that `mount_artifact` added, with all its \
+            prompts, resources, and skills. Use it when the work that needed them is done. It cannot \
+            remove a domain that the operator gave when the server started. It returns the domain \
+            and the digest of its artifact.";
+        const OPEN_WORLD: bool = false;
+        type Input = UnmountRequest;
+        type Output = Text;
+
+        fn target(input: &UnmountRequest) -> String {
+            let work = WORK.get();
+            target(
+                &input.domain,
+                work.and_then(|work| work.runtime.digest(&input.domain)),
+            )
+        }
+
+        fn stand_in() -> (Self, UnmountRequest) {
+            let domain = sample().domain;
+            (Self { is_real: false }, UnmountRequest { domain })
+        }
+
+        async fn run(&self, input: UnmountRequest, _: CallContext) -> Result<Text, ToolError> {
+            if !self.is_real {
+                return Ok(Text("a stand-in unmounted nothing".to_owned()));
+            }
+            let removed = work()?.runtime.unmount(&input);
+            let digest = removed.map_err(|fault| ToolError::new(fault.to_string()))?;
+            Ok(Text(format!(
+                "removed the domain '{}', which held {digest}. Read the lists again.",
+                input.domain
+            )))
+        }
+    }
+}
+// end: tools
 
 impl MountOptions {
     /// The mounts of every form: those of the arguments or of the variable, and then those of the file.
