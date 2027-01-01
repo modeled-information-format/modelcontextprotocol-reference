@@ -249,6 +249,9 @@ that is refused sends none.
 A mount of a client passes every check that a mount of the start passes: the digest in the source, the digest
 of every file, the limits, and the rules for content. It is lost when the server stops.
 
+On Windows, a backslash separates the names of a source as a slash does. On other systems it is a part of a
+name.
+
 The server refuses a request, and then serves exactly what it served before, in each of these cases. The
 result of the call has `isError` and says which case it is.
 

@@ -384,6 +384,12 @@ Built in task 4.4:
   prompts, and `Change::Resources` when it has resources or skills. (7.11)
 - The audit records come from the `Registry` of the tools, with the outcome `ok` or `error`. (7.10)
 
+Corrected after the review of phase 4:
+
+- **A backslash.** `Sources` took a backslash as a separator on every system. Elsewhere than on Windows it is
+  a part of a name, so `/srv/packs\x` passed an allowlist of `/srv/packs`. It separates names on Windows
+  only now. A `..` between backslashes is still refused everywhere. (7.3)
+
 Built in task 4.3:
 
 - `Runtime` in `mcpref-content-oci` holds the rules. `Runtime::mount` checks in this order, and reads nothing
