@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -163,7 +163,11 @@ impl Fetch {
             });
         }
         let number = MADE.fetch_add(1, Ordering::Relaxed);
-        let name = format!("fetch-{}-{number}", std::process::id());
+        // The time makes the name new at every start. A server that was killed during a fetch leaves its
+        // folder, and the next one can have the same process number, as the first process of a container.
+        let now = SystemTime::now().duration_since(UNIX_EPOCH);
+        let now = now.map_or(0, |since| since.as_nanos());
+        let name = format!("fetch-{}-{now}-{number}", std::process::id());
         let folder = self.scratch.join(name);
         let mut builder = fs::DirBuilder::new();
         #[cfg(unix)]

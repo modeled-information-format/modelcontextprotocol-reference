@@ -332,6 +332,20 @@ mod fetch {
     }
 
     #[test]
+    fn a_folder_that_an_earlier_start_left_does_not_stop_a_fetch() {
+        let scene = Scene::copying("left-over");
+        // A server that was killed during a fetch leaves its folder. A later one can have the same process
+        // number, as the first process of a container has.
+        for number in 0..200 {
+            let name = format!("fetch-{}-{number}", std::process::id());
+            fs::create_dir(scene.root.join("scratch").join(name)).unwrap();
+        }
+        let mount = scene.mount("registry.example", "");
+        let found = scene.fetch().fetch(&mount, &Limits::DEFAULT);
+        assert_eq!(found.map(|_| ()), Ok(()));
+    }
+
+    #[test]
     fn a_fetch_that_fails_leaves_no_folder_and_repeats_nothing_that_was_printed() {
         let scene = Scene::new("fails", "mkdir -p \"$dest/blobs\"\nexit 7");
         let mount = scene.mount("registry.example", "");
