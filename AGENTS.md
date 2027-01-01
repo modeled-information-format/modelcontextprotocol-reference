@@ -40,9 +40,9 @@ while the repository is private, so nothing else will catch a mistake.
 
 | Command | Use | Holds | Limit |
 |---|---|---|---|
-| `just check` | Before every commit, and after each batch of fixes | The format, the lints, the tests, and the form of the pages and the scripts | 2 minutes |
-| `just gate` | At the end of a phase, and once before a pull request or a stack is published | `check`, then coverage, the minimum Rust version, the licences, the documentation build, the conformance suite, and every feature set | 15 minutes |
-| `just release` | Before a release, and at no other time | `gate`, then the container for both processors, `check-new`, the five generated projects, and the list of evidence | None |
+| `just check` | Before every commit, and after each batch of fixes | The format, the lints, the tests without the examples in the documentation, and the form of the pages and the scripts | 2 minutes |
+| `just gate` | At the end of a phase, and once before a pull request or a stack is published | `check`, then coverage, the minimum Rust version, the licences, the examples in the documentation, the documentation build, the conformance suite, and two feature sets: no feature, and all of them | 15 minutes |
+| `just release` | Before a release, and at no other time | `gate`, then every feature alone, the container for both processors, `check-new`, the five generated projects, and the list of evidence | None |
 
 - **Never run `gate` or `release` inside a loop of fixes.** Run `just check`, and the tests of what changed, with
   `just test-single NAME`.

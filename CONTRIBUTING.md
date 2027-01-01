@@ -6,9 +6,9 @@ There are three levels of checks. Each one is longer than the one before, and ru
 
 | Command | Run it | It holds | It needs |
 |---|---|---|---|
-| `just check` | Before every commit, and after each batch of fixes | The format, the lints, the tests, and the form of the pages and the scripts | [`rustup`](https://rustup.rs) with stable Rust, [`just`](https://just.systems), `actionlint`, ShellCheck, Node 22 or later, and the internet |
-| `just gate` | When a piece of work is complete, and once before a pull request is published | `check`, then coverage of at least 90% of the lines, the minimum Rust version, the licences, the documentation build, and every feature set | Also Rust 1.95, `cargo-llvm-cov` with the Rust component `llvm-tools`, and `cargo-deny` |
-| `just release` | Before a release, and at no other time | `gate`, then the container | Also `openssl` if you have the feature `auth` or `input`, and a Docker that can run programs for both x86-64 and ARM64 |
+| `just check` | Before every commit, and after each batch of fixes | The format, the lints, the tests without the examples in the documentation, and the form of the pages and the scripts | [`rustup`](https://rustup.rs) with stable Rust, [`just`](https://just.systems), `actionlint`, ShellCheck, Node 22 or later, and the internet |
+| `just gate` | When a piece of work is complete, and once before a pull request is published | `check`, then coverage of at least 90% of the lines, the minimum Rust version, the licences, the examples in the documentation, the documentation build, and two feature sets: no feature, and all of them | Also Rust 1.95, `cargo-llvm-cov` with the Rust component `llvm-tools`, and `cargo-deny` |
+| `just release` | Before a release, and at no other time | `gate`, then every feature alone, and the container | Also `openssl` if you have the feature `auth` or `input`, and a Docker that can run programs for both x86-64 and ARM64 |
 
 `just gate` and `just release` print how long each step took. When a step fails, correct the fault, and then run
 that step, each step that the correction could change, and the steps that had not run yet. Do not start again

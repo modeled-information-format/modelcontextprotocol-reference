@@ -2,7 +2,8 @@
 // checks that the program holds only the crates it should, and that a feature that is off does not
 // answer. The list of features comes from Cargo, so there is none to keep up to date.
 //
-// usage: node scripts/features.mjs
+// usage: node scripts/features.mjs [--ends]
+//        --ends  only the two ends: no feature, and all of them
 // exit:  0 ok, 1 a check failed
 import { execFileSync, spawnSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -70,7 +71,8 @@ function talk(name) {
   return run.stdout.trim().split('\n').filter(Boolean).map((line) => JSON.parse(line));
 }
 
-for (const chosen of [[], ...features.map((f) => [f]), features]) {
+const ends = process.argv.slice(2).includes('--ends');
+for (const chosen of [[], ...(ends ? [] : features.map((f) => [f])), features]) {
   const set = chosen.length === 0 ? 'no features' : chosen.length === 1 ? chosen[0] : 'all features';
   // The feature goes to the program, which passes it on. Naming the server too runs its tests with the same features.
   const args = ['-p', program.name, '--no-default-features', '--features', chosen.map((name) => `${program.name}/${name}`).join(',')];

@@ -124,9 +124,9 @@ The checks have three levels. Each holds the one before it. The levels, their na
 
 | Level | When | Holds | Limit |
 |---|---|---|---|
-| `just check` | Before every commit, and after each batch of fixes | The format check, the lints, the tests with the examples in the documentation, the form of the pages, and the form of the scripts and workflows | 2 minutes |
-| `just gate` | At the end of a phase, once before a pull request or a stack is published, and in CI on every pull request | `check`, then coverage that fails below 90% of the lines, the minimum Rust version, the licence check, the documentation build, the conformance suite, and every feature set | 15 minutes |
-| `just release` | Before a release, and at no other time | `gate`, then the container for two processors, the copy that `just check-new` makes, the five generated projects, and the list that shows each requirement is met | None |
+| `just check` | Before every commit, and after each batch of fixes | The format check, the lints, the tests without the examples in the documentation, the form of the pages, and the form of the scripts and workflows | 2 minutes |
+| `just gate` | At the end of a phase, once before a pull request or a stack is published, and in CI on every pull request | `check`, then coverage that fails below 90% of the lines, the minimum Rust version, the licence check, the examples in the documentation, the documentation build, the conformance suite, and two feature sets: no feature, and all of them | 15 minutes |
+| `just release` | Before a release, and at no other time | `gate`, then every feature alone, the container for two processors, the copy that `just check-new` makes, the five generated projects, and the list that shows each requirement is met | None |
 
 A generated project gets the same three levels, without the conformance suite, the copy, the generated projects, and the list.
 
