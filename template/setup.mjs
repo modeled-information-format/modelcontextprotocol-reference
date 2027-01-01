@@ -26,7 +26,7 @@ const TRANSPORTS = ['stdio', 'http'];
 const KINDS = ['prompts', 'resources', 'skills'];
 // These belong to the template and not to a project made from it.
 const TEMPLATE_ONLY = [
-  'cargo-generate.toml', 'template', 'docs/specs', 'docs/adr', 'docs/how-to/create-a-project.md', 'docs/reference/features.md', 'docs/tutorials', '.github/social-preview.png', '.github/social-preview.svg',
+  'cargo-generate.toml', 'template', 'docs/specs', 'docs/adr', 'docs/how-to/create-a-project.md', 'docs/how-to/release.md', 'docs/reference/features.md', 'docs/tutorials', '.github/social-preview.png', '.github/social-preview.svg',
   '.github/workflows/release.yml', 'scripts/check-new.sh', 'scripts/check-requirements.mjs', 'scripts/check-template.sh', 'scripts/conformance.mjs', 'scripts/evaluate.mjs', 'evaluation',
   'scripts/manifest-version.sh', 'scripts/pack-source.sh', 'scripts/release-notes.sh',
 ];
