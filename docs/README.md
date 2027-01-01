@@ -2,7 +2,7 @@
 id: 9505dbe0-8fd3-4729-82fe-ad5112b62519
 type: semantic
 created: '2026-12-29T13:22:30Z'
-modified: '2027-01-01T05:40:00Z'
+modified: '2027-01-01T06:30:00Z'
 namespace: index/mcp-server
 diataxis_type: reference
 title: "Documentation"
@@ -116,5 +116,6 @@ temporal:
 | [ADR-012](adr/ADR-012-operator-maps-artifact-content.md) | The operator maps the content of an artifact | Accepted |
 | [ADR-013](adr/ADR-013-clients-mount-artifacts-at-run-time.md) | A client may mount an artifact at run time, within the operator's limits | Accepted |
 | [ADR-014](adr/ADR-014-template-crates-are-immutable.md) | A project never edits the template's crates. It amends ADR-004 | Accepted |
-| [ADR-015](adr/ADR-015-three-levels-of-checks.md) | Three levels of checks, with the longest before a release only | Proposed |
+| [ADR-015](adr/ADR-015-three-levels-of-checks.md) | Three levels of checks, with the longest before a release only | Superseded by ADR-017 |
 | [ADR-016](adr/ADR-016-run-time-mounting-over-http-for-a-server-with-one-copy.md) | Run-time mounting over HTTP for a server with one copy. It amends ADR-013 | Accepted |
+| [ADR-017](adr/ADR-017-checks-are-tools-and-one-run-precedes-a-merge.md) | The checks are tools, and one run of `just gate` precedes a merge. It supersedes ADR-015 | Accepted |

@@ -7,21 +7,25 @@ tags:
   - ci
   - process
   - testing
-status: proposed
+status: superseded
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-01
 author: project owner
 project: modelcontextprotocol-reference
 related:
   - ADR-005-private-with-local-checks.md
   - ADR-004-cargo-generate.md
+  - ADR-017-checks-are-tools-and-one-run-precedes-a-merge.md
 ---
 
 # ADR-015: Three levels of checks, with the longest before a release only
 
 ## Status
 
-Proposed. The owner chose Option 3 on 2026-12-31, and has not yet accepted this text.
+Superseded on 2027-01-01 by [ADR-017](ADR-017-checks-are-tools-and-one-run-precedes-a-merge.md). The three commands
+stay. The rules on when to run them, and the Git hooks, are gone.
+
+Before that: proposed. The owner chose Option 3 on 2026-12-31, and had not accepted this text.
 
 ## Context
 
@@ -213,3 +217,18 @@ Mitigations:
 **Summary:** The record is proposed. The owner has not accepted it.
 
 **Action Required:** Assess when the owner accepts the record.
+
+### 2027-01-01
+
+**Status:** Non-Compliant
+
+**Findings:**
+
+| Finding | Files | Anchor | Assessment |
+|---|---|---|---|
+| The three levels exist, and hold what this record says | `justfile` | `check`, `gate`, `release` | Compliant |
+| The rules on when to run a level, and the Git hooks | `AGENTS.md` | Gates | Non-Compliant: removed by ADR-017 |
+
+**Summary:** [ADR-017](ADR-017-checks-are-tools-and-one-run-precedes-a-merge.md) supersedes this record.
+
+**Action Required:** None. Follow ADR-017.

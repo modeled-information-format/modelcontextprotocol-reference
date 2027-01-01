@@ -1,5 +1,5 @@
-# Task runner. Three levels of checks, each one longer and run less often than the one before:
-# `just check` before every commit, `just gate` at the end of a phase, `just release` before a release.
+# Task runner. Three levels of checks, each one longer than the one before, and each holds the one before it:
+# `just check`, `just gate`, `just release`.
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
 # A `just` that a recipe starts prints the time of each recipe that it runs
@@ -9,7 +9,8 @@ export JUST_TIME := "true"
 default:
     @just --list
 
-# Before every commit. Groups that do not share a build folder run at the same time.
+# The format, the lints, the tests, and the form of the pages and the scripts. Groups that do not share a build
+# folder run at the same time.
 [parallel]
 check: fmt-check rust-checks scripts-lint docs-lint
 
@@ -17,7 +18,7 @@ check: fmt-check rust-checks scripts-lint docs-lint
 [private]
 rust-checks: lint test
 
-# At the end of a phase: `check`, and the checks that take minutes. Each step prints its time
+# `check`, and the checks that take minutes. Each step prints its time
 gate:
     just check coverage doc-test msrv deny doc-build
     # only: template
@@ -25,7 +26,7 @@ gate:
     # end: template
     just features --ends
 
-# Before a release only: `gate`, and the checks that take longest
+# `gate`, and the checks that take longest
 release: gate
     just features
     just container
@@ -107,12 +108,11 @@ deny:
 msrv:
     cargo +1.95 check --workspace --all-features --target-dir "$(scripts/build-folder.sh)/msrv"
 
-# Workflows, action pins, the Git hooks, and shell scripts
+# Workflows, action pins, and shell scripts
 scripts-lint:
     actionlint
     scripts/check-pins.sh
-    scripts/check-hooks.sh
-    git ls-files -z --cached --others --exclude-standard '*.sh' '.githooks/*' | xargs -0 shellcheck
+    git ls-files -z --cached --others --exclude-standard '*.sh' | xargs -0 shellcheck
 
 # The form of every Markdown page, and the crates of the template
 docs-lint:
@@ -123,7 +123,3 @@ docs-lint:
     # Every requirement has a task
     node scripts/check-requirements.mjs
     # end: template
-
-# Run `check` from Git at each commit and merge: once per clone
-hooks:
-    git config core.hooksPath .githooks

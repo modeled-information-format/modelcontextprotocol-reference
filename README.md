@@ -72,9 +72,9 @@ is a skill, use `cargo run --features skills -- stdio --content content`. See th
 ## Development
 
 ```bash
-just check   # before every commit
-just gate    # at the end of a phase
-just release # before a release only
+just check   # the format, the lints, and the tests
+just gate    # check, then coverage and the checks that take minutes
+just release # gate, then the checks that take longest
 just         # list every command
 ```
 

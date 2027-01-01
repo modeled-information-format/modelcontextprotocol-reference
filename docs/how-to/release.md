@@ -2,7 +2,7 @@
 id: 5eee29ba-e461-49e1-9b88-bb3475771565
 type: procedural
 created: '2027-01-01T02:13:53Z'
-modified: '2027-01-01T02:13:53Z'
+modified: '2027-01-01T06:30:00Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "Runbook: release a version"
@@ -25,6 +25,8 @@ relationships:
     target: /how-to/run-in-a-container.md
   - type: relates-to
     target: /adr/ADR-015-three-levels-of-checks.md
+  - type: relates-to
+    target: /adr/ADR-017-checks-are-tools-and-one-run-precedes-a-merge.md
 ontology:
   '@type': OntologyReference
   id: mif-docs
@@ -43,8 +45,10 @@ This runbook covers one condition: a version of this project is due for release.
 pull request of the release to a published release.
 
 The rule that it serves: **`just release` runs once, on the commit to be released, when you create the pull
-request of the release. Its result goes into that pull request.** It runs at no other time.
-[ADR-015](../adr/ADR-015-three-levels-of-checks.md) gives the reasons.
+request of the release. Its result goes into that pull request.**
+[ADR-015](../adr/ADR-015-three-levels-of-checks.md) gives the reasons for what the level holds.
+[ADR-017](../adr/ADR-017-checks-are-tools-and-one-run-precedes-a-merge.md) supersedes it: no rule says when to run
+a level at another time, except one `just gate` before a merge.
 
 The owner approves the version tag. Nobody else pushes one.
 
