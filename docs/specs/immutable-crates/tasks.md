@@ -100,11 +100,13 @@ and task 3.3 removed the exception.
 
 ## Phase 5: Update procedure
 
-- [ ] 5.1 `scripts/update-template.mjs` replaces the template crates from a newer copy, writes the record, and
+- [x] 5.1 `scripts/update-template.mjs` replaces the template crates from a newer copy, writes the record, and
   reports what is left to do. It has a dry run. (4.1, 4.5 to 4.9)
-  - Fails first: `scripts/check-template.sh` generates a project from an older commit, updates it, and runs
-    its `just check`.
-- [ ] 5.2 The script stops before any change when a template crate was edited, and when the work tree is not
+  - Fails first: `scripts/check-template.sh` generates a project, updates it from a copy of the template with a
+    higher version and changed crates, and runs its `just check`. The first wording asked for a project from an
+    older commit. No commit before this work gives a project a record, and every commit so far has one
+    version, which the update refuses by requirement 4.8.
+- [x] 5.2 The script stops before any change when a template crate was edited, and when the work tree is not
   clean. It writes nowhere but the template crates and the record. (4.2 to 4.4)
   - Fails first, three cases: an edited template crate, a file that is not committed, and a comparison of
     every other file before and after an update.

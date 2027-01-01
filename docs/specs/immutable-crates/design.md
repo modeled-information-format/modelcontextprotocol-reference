@@ -280,6 +280,28 @@ after. (4.2)
 
 The script does not fetch the newer copy. The owner clones it, so the script needs no network and no credential.
 
+**Built in tasks 5.1 and 5.2.** The script differs from the steps above in these points.
+
+| The steps say | Built | Why |
+|---|---|---|
+| The lines of the workspace `Cargo.toml` that differ between the two templates | The lines that the newer template has and the project lacks, each with the project's line for the same key | A project does not hold the older template, so the script has only the newer one and the project to compare |
+| Nothing about the lock file | It lists each version in the lock file of the newer template that the project's lock file lacks | The template is tested with those versions, and a project builds with `--locked` |
+| "Marked as breaking" | An entry of the changelog that starts with `**Breaking`, under a version after the record's, or under no version | The changelog had no such mark. Its head now says what the mark means |
+| It stops when the version is not newer | It ends with exit code 0, and says whether the version is the same or older | Nothing is wrong, and nothing changed |
+| Nothing about the newer copy's files | It refuses a newer copy inside the project, and one with a link or another thing that is no plain file in a crate. It runs no code of the newer copy | A link could point outside the crate. The names of the crates and the paths of the files come from folders, and each is checked before a folder is removed |
+| Nothing about a failure in the middle | It names the two Git commands that bring the project back | Everything was committed, and each crate was as the record says, so Git holds all that the update replaces |
+
+The template renames a crate: the update removes the folder with the old name and adds the one with the new
+name, and reports both. The lines of the workspace `Cargo.toml` with the new name are among those that it
+lists, and the program's crate needs the new name by hand.
+
+A crate that only the template has, and the two that take the project's name, are no crates of a project.
+`scripts/check-template-crates.mjs` holds their three names. If a later template gets a fourth such crate, an
+update from it adds the folder to the project. Nothing builds it there.
+
+Two cases in `scripts/check-template.sh` were seen to fail with a copy of the script that lacked one stop each,
+and the comparison of the other files with a copy that also wrote `README.md`.
+
 ### The skill
 
 `template/project/.claude/skills/update-template/SKILL.md` goes into each project. The folder
@@ -287,7 +309,7 @@ The script does not fetch the newer copy. The owner clones it, so the script nee
 
 The skill tells an agent to:
 
-1. Start a branch, and stop if the work tree is not clean.
+1. Stop if the work tree is not clean, and start a branch.
 2. Run the script with `--dry-run`, show the owner the list, then run it.
 3. Merge the workspace `Cargo.toml`: take the template's versions of shared dependencies, and keep the project's
    own entries.
@@ -323,7 +345,7 @@ stay the project's crates. For a feature it writes into `crates/NAME-server` and
 | `git grep -nIi mcpref` fails a project that holds the word | It looks only outside `crates/mcpref-*`, and allows the names of the crates | 1.1 |
 | It looks for a mark `only:` or `end:` in every file | Only outside the template crates | 1.2 |
 | It expects names such as `my-smallest-tools` to be gone | It expects each template crate to be present, and compares every file with the template's by `cmp` | 1.2 |
-| Nothing | It changes one byte in a template crate, and expects `just check` to fail. It then generates from an older commit, updates, and runs `just check` | 3.7, 4.1 |
+| Nothing | It changes one byte in a template crate, and expects the step of `just check` to fail. It then updates the project from a copy of the template with a higher version, and runs `just check` | 3.7, 4.1 |
 
 It also shows with `cargo tree` that the program of the smallest project does not contain a crate that was not
 chosen. (2.4)
@@ -358,7 +380,7 @@ The owner's list came before the spike. The spike and the source change it in th
 | Whether generation can learn the template's commit. Settled: not with `cargo generate` 0.26.1, which removes `.git` first | 4.1 |
 | How `App` takes a feature that the project adds. Settled: `App::feature` | 3.6 |
 | Whether the metrics can take their prefix at run time without a change to their names in the pages. Settled: they can | 3.4 |
-| What the update does when the template renames a crate | 5.1 |
+| What the update does when the template renames a crate. Settled: it removes one folder, adds the other, and reports both | 5.1 |
 
 ## Risks
 

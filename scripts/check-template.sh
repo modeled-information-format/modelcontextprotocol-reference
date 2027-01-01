@@ -210,6 +210,107 @@ check_record() {
     cd - >/dev/null
 }
 
+# The update of a project from a newer copy of the template. First each case that has to stop before any change,
+# then a dry run, then two updates.
+commit() {
+    git add -A
+    git -c user.name=check -c user.email=check@example.invalid -c commit.gpgsign=false commit --quiet --no-verify --message "$1"
+}
+# Every file that an update may not touch, with a digest: all but the crates of the template and the record.
+others() {
+    find . -path ./.git -prune -o -path './crates/mcpref-*' -prune -o -type f ! -path ./template.toml -exec shasum -a 256 {} + | LC_ALL=C sort -k2
+}
+# Gives a copy of the template another version.
+version_of() {
+    sed -i.bak '/^\[workspace\.package\]$/,/^$/s/^version = ".*"$/version = "'"$2"'"/' "$1/Cargo.toml"
+    rm "$1/Cargo.toml.bak"
+    grep -qxF "version = \"$2\"" "$1/Cargo.toml" || fail "the copy of the template did not get the version $2"
+}
+# Expects the update to stop with these words, and to leave every file as Git has it.
+update_stops() {
+    local want="$1" state
+    shift
+    state="$(git status --porcelain --untracked-files=all)"
+    if node scripts/update-template.mjs "$@" >"$work/log" 2>&1; then fail "the update from '$*' did not stop with: $want"; fi
+    grep -qF -- "$want" "$work/log" || fail "the update from '$*' did not say '$want', and said: $(cat "$work/log")"
+    [ "$state" = "$(git status --porcelain --untracked-files=all)" ] || fail "the update from '$*' stopped, and changed a file first"
+    git diff --quiet || fail "the update from '$*' stopped, and changed a file first"
+}
+check_update() {
+    local name="$1" newer="$work/newer" later="$work/later" crate
+    cd "$work/$name"
+    rm -rf "$newer" "$later"
+    # A newer copy of the template: a higher version, a crate with a line more and a file more, a new crate, a
+    # new shared dependency, and an entry in the changelog that is marked as breaking.
+    cp -R "$work/template" "$newer"
+    awk '{ print } /^\[workspace\.dependencies\]$/ { print "later-library = \"1.2.3\"" }' "$work/template/Cargo.toml" >"$newer/Cargo.toml"
+    version_of "$newer" 999.0.0
+    # shellcheck disable=SC2016 # The marks around the name are for Markdown.
+    awk '{ print } /^## \[Unreleased\]$/ { print "\n### Changed\n\n- **Breaking:** `App::new` takes a fifth value.\n  Give it the time zone." }' \
+        "$work/template/CHANGELOG.md" >"$newer/CHANGELOG.md"
+    echo '// A later line.' >>"$newer/crates/mcpref-core/src/lib.rs"
+    echo '// A later file.' >"$newer/crates/mcpref-stdio/src/later.rs"
+    mkdir -p "$newer/crates/mcpref-later/src"
+    printf '[package]\nname = "mcpref-later"\nversion = "999.0.0"\nedition = "2024"\n' >"$newer/crates/mcpref-later/Cargo.toml"
+    echo '//! A later crate.' >"$newer/crates/mcpref-later/src/lib.rs"
+
+    # Nothing is committed yet in this project.
+    update_stops 'changes that are not committed' "$newer"
+    commit 'The project as it was generated'
+    : >notes.txt
+    update_stops 'changes that are not committed' "$newer"
+    rm notes.txt
+    # A crate of the template that was edited stops the update, also when the edit is committed.
+    echo '// An edit of the owner.' >>crates/mcpref-core/src/lib.rs
+    commit 'An edit in a crate of the template'
+    update_stops 'src/lib.rs: changed' "$newer"
+    git reset --quiet --hard HEAD~1
+    update_stops 'is not a copy of the template' "$work/template/crates"
+    update_stops 'usage:'
+    update_stops 'outside this project' .
+    # The same version is no update, and a dry run changes nothing.
+    node scripts/update-template.mjs "$work/template" >"$work/log" 2>&1 || fail "the update from the same version gave: $(cat "$work/log")"
+    grep -qF 'Nothing to do' "$work/log" || fail "the update from the same version gave: $(cat "$work/log")"
+    node scripts/update-template.mjs "$newer" --dry-run >"$work/log" 2>&1 || fail "the dry run gave: $(cat "$work/log")"
+    for want in 'to version 999.0.0' 'replace  mcpref-core' 'replace  mcpref-stdio' 'add      mcpref-later' 'Nothing was changed'; do
+        grep -qF -- "$want" "$work/log" || fail "the dry run did not say '$want', and said: $(cat "$work/log")"
+    done
+    [ -z "$(git status --porcelain --untracked-files=all)" ] || fail "the same version or the dry run changed a file"
+
+    others >"$work/before"
+    node scripts/update-template.mjs "$newer" >"$work/log" 2>&1 || fail "the update gave: $(cat "$work/log")"
+    # shellcheck disable=SC2016
+    for want in 'later-library = "1.2.3"' '**Breaking:** `App::new` takes a fifth value.' 'Give it the time zone.'; do
+        grep -qF -- "$want" "$work/log" || fail "the update did not report '$want', and said: $(cat "$work/log")"
+    done
+    others | cmp -s "$work/before" - || fail "the update changed a file outside the crates of the template and the record"
+    if git status --porcelain --untracked-files=all | cut -c4- | grep -vE '^(crates/mcpref-[a-z0-9-]+/|template\.toml$)'; then fail "the update changed a file that is not its own"; fi
+    for crate in $template_crates mcpref-later; do
+        diff -r "$newer/crates/$crate" "crates/$crate" >"$work/log" || fail "after the update, the crate $crate is not the newer one: $(cat "$work/log")"
+    done
+    grep -qxF 'version = "999.0.0"' template.toml || fail "the record of $name does not have the newer version"
+    grep -qxF "name = \"$name\"" template.toml || fail "the record of $name lost an answer"
+    node scripts/check-template-crates.mjs >"$work/log" 2>&1 || fail "after the update, $name does not pass the check of the template's crates: $(cat "$work/log")"
+    cargo metadata --locked --format-version 1 >/dev/null
+    commit 'An update from the template'
+    just check
+
+    # A still later copy without the new crate: the update removes the folder.
+    cp -R "$newer" "$later"
+    version_of "$later" 1000.0.0
+    rm -r "$later/crates/mcpref-later"
+    node scripts/update-template.mjs "$later" >"$work/log" 2>&1 || fail "the second update gave: $(cat "$work/log")"
+    grep -qF 'remove   mcpref-later' "$work/log" || fail "the second update gave: $(cat "$work/log")"
+    [ ! -e crates/mcpref-later ] || fail "the second update left the crate that the template no longer has"
+    node scripts/check-template-crates.mjs >"$work/log" 2>&1 || fail "after the second update, $name gave: $(cat "$work/log")"
+    commit 'A second update from the template'
+    # An older copy is no update either.
+    node scripts/update-template.mjs "$newer" >"$work/log" 2>&1 || fail "the update from an older version gave: $(cat "$work/log")"
+    grep -qF 'an older one' "$work/log" || fail "the update from an older version gave: $(cat "$work/log")"
+    [ -z "$(git status --porcelain --untracked-files=all)" ] || fail "the update from an older version changed a file"
+    cd - >/dev/null
+}
+
 generate my-smallest "A server" com.example stdio || fail "$(cat "$work/log")"
 check my-smallest '(mcpref|my[-_]smallest)[-_](https?|auth|tools|custom(-events)?|example|testkit|content(-oci(-fetch)?)?|resources|prompts|skills|completion|input|tasks|apps|subscriptions|events|server-card|telemetry)' \
     'feature = "(https?|auth|tools|example|content(-oci(-fetch)?)?|resources|prompts|skills|completion|input|tasks|apps|subscriptions|events(-webhook)?|server-card|telemetry)"' 'mount-content|content\.Dockerfile|ask-the-user|run-long-work|show-a-page|publish-a-card|publish-events|send-events|report-changes|serve-over-http|check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
@@ -217,6 +318,7 @@ check my-smallest '(mcpref|my[-_]smallest)[-_](https?|auth|tools|custom(-events)
 smallest="$(built my-smallest)" || exit 1
 [ "$smallest" = "mcpref-core mcpref-server mcpref-stdio" ] || fail "my-smallest builds: $smallest"
 check_record my-smallest
+check_update my-smallest
 
 generate my-small "A server" org.example.tools-team stdio,http,tools,tasks || fail "$(cat "$work/log")"
 check my-small '(mcpref|my[-_]small)[-_](https|auth|example|content(-oci(-fetch)?)?|resources|prompts|skills|completion|input|apps|subscriptions|events|server-card|telemetry)' 'feature = "(https|auth|example|content(-oci(-fetch)?)?|resources|prompts|skills|completion|input|apps|subscriptions|events(-webhook)?|server-card|telemetry)"' 'publish-a-card|publish-events|send-events|check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
