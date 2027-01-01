@@ -473,5 +473,8 @@ case "$(ask_mount "$work/layout@$digest" resources/read content:///handbook/shop
 case "$(ask_mount "$work/layout@$digest" skills/list -)" in *skill://handbook/plan-order/references/times.md*) ;; *) fail "the skill of the layout is not served under its domain" ;; esac
 other="sha256:$(printf 'another artifact' | shasum -a 256 | cut -d' ' -f1)"
 if ask_mount "$work/layout@$other" resources/read content:///handbook/shop/opening-hours.md >"$work/log" 2>&1; then fail "the project served a layout under a digest that is not its own"; fi
+# The project has to stop for that reason, and not for another one.
+grep -qF '#artifact-invalid"' "$work/log" || fail "a layout under another digest did not give the error artifact-invalid: $(cat "$work/log")"
+grep -qF "the layout has no manifest with the digest '$other'" "$work/log" || fail "a layout under another digest gave another reason: $(cat "$work/log")"
 echo "ok: the project serves an OCI layout under the domain of its mount"
 echo "ok: five projects were generated and passed their own checks"
