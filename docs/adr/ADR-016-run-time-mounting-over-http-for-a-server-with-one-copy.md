@@ -174,9 +174,8 @@ Mitigations:
 ## More Information
 
 - **Date:** 2026-12-31
-- **Source:** The owner's words of 2026-12-31 on the known limits: "before the release of this, these must be
-  fixed. Apply the recommendation to each item." The recommendation for this limit was that the operator states
-  that one copy runs.
+- **Source:** The owner decided on 2026-12-31 that the known limits are fixed before the release, each as
+  recommended. The recommendation for this limit was that the operator states that one copy runs.
 
 ## Audit
 
