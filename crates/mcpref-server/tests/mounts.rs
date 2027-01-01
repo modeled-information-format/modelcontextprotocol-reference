@@ -16,7 +16,7 @@ mod mounts {
 
     /// Runs the program with these options and these variables.
     fn run_with(options: &[&str], variables: &[(&str, &str)]) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_mcpref"))
+        Command::new(env!("CARGO_BIN_EXE_mcpref-server"))
             .arg("stdio")
             .args(options)
             .env_remove("MCPREF_MOUNT")
@@ -349,5 +349,21 @@ mod mounts {
             );
             assert!(detail.contains(&wanted), "{detail}");
         }
+    }
+
+    /// The variables carry the name of the project, and not that of the template.
+    #[test]
+    fn the_variables_of_the_mounts_carry_the_name_of_the_project() {
+        let app = mcpref_server::App::new("com.example", "trail-notes", "Notes", "1.0.0");
+        let command = app.command();
+        // Each transport has the options, so a set holds each name once.
+        let read: std::collections::BTreeSet<String> = command
+            .get_subcommands()
+            .flat_map(clap::Command::get_arguments)
+            .filter_map(clap::Arg::get_env)
+            .map(|name| name.to_string_lossy().into_owned())
+            .collect();
+        let read: Vec<&str> = read.iter().map(String::as_str).collect();
+        assert_eq!(read, ["TRAIL_NOTES_MOUNT", "TRAIL_NOTES_MOUNTS_FILE"]);
     }
 }

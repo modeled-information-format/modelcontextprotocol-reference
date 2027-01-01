@@ -136,7 +136,7 @@ mod errors {
     /// The options that were there before the mounts get no variable.
     #[test]
     fn no_option_reads_a_variable_but_those_of_the_mounts() {
-        let command = mcpref_server::command();
+        let command = App::new("com.example", "mcpref", "A sample", "1.0.0").command();
         let options = command
             .get_subcommands()
             .flat_map(clap::Command::get_arguments);
