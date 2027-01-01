@@ -10,7 +10,7 @@ mod fetch_real {
     use std::fs;
     use std::net::{TcpListener, TcpStream};
     use std::os::unix::fs::PermissionsExt;
-    use std::path::{Path, PathBuf};
+    use std::path::Path;
     use std::process::{Command, Stdio};
     use std::thread::sleep;
     use std::time::Duration;
@@ -80,8 +80,9 @@ mod fetch_real {
         );
     }
 
-    /// A layout with one file, as a registry takes it, and the digest of its manifest.
-    fn layout(folder: &Path) -> Digest {
+    /// A layout with one file that holds this text, as a registry takes it, and the digest of its
+    /// manifest.
+    fn layout(folder: &Path, text: &str) -> Digest {
         let blobs = folder.join("blobs/sha256");
         fs::create_dir_all(&blobs).unwrap();
         let store = |bytes: &[u8]| {
@@ -90,9 +91,9 @@ mod fetch_real {
             (digest, bytes.len())
         };
         let (empty, empty_size) = store(b"{}");
-        let (text, text_size) = store(b"Start with the guide.");
+        let (file, file_size) = store(text.as_bytes());
         let manifest = format!(
-            r#"{{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json","artifactType":"application/vnd.example.pack.v1","config":{{"mediaType":"application/vnd.oci.empty.v1+json","digest":"{empty}","size":{empty_size}}},"layers":[{{"mediaType":"text/markdown","digest":"{text}","size":{text_size},"annotations":{{"org.opencontainers.image.title":"resources/start.md"}}}}]}}"#
+            r#"{{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json","artifactType":"application/vnd.example.pack.v1","config":{{"mediaType":"application/vnd.oci.empty.v1+json","digest":"{empty}","size":{empty_size}}},"layers":[{{"mediaType":"text/markdown","digest":"{file}","size":{file_size},"annotations":{{"org.opencontainers.image.title":"resources/start.md"}}}}]}}"#
         );
         let (digest, size) = store(manifest.as_bytes());
         fs::write(
@@ -107,103 +108,99 @@ mod fetch_real {
         digest
     }
 
-    /// A signature policy that asks for a cosign signature by this key at this registry.
-    fn policy(root: &Path, name: &str, host: &str, key: &Path) -> PathBuf {
-        let text = format!(
-            r#"{{"default":[{{"type":"reject"}}],"transports":{{"docker":{{"{host}":[{{"type":"sigstoreSigned","keyPath":"{}","signedIdentity":{{"type":"matchRepository"}}}}]}}}}}}"#,
-            key.display()
-        );
-        let path = root.join(name);
-        fs::write(&path, text).unwrap();
-        path
+    /// Makes an artifact with this text, pushes it to the registry, and signs it with the private key
+    /// of this name, if there is a name.
+    fn pushed(root: &Path, host: &str, name: &str, signer: Option<&str>) -> Digest {
+        let folder = root.join(name);
+        let digest = layout(&folder, &format!("The artifact {name}."));
+        let from = format!("oci:{}", folder.display());
+        let to = format!("docker://{host}/team/pack:{name}");
+        run(Command::new("skopeo").args(["copy", "--dest-tls-verify=false", &from, &to]));
+        if let Some(signer) = signer {
+            let mut cosign = Command::new("cosign");
+            cosign.args([
+                "sign",
+                "--key",
+                &format!("{signer}.key"),
+                "--new-bundle-format=false",
+                "--use-signing-config=false",
+                "--tlog-upload=false",
+                "--allow-insecure-registry",
+                "--allow-http-registry",
+                "--yes",
+                &format!("{host}/team/pack@{digest}"),
+            ]);
+            run(cosign.current_dir(root).env("COSIGN_PASSWORD", ""));
+        }
+        digest
     }
 
-    fn mount(host: &str, digest: &Digest, key: &Path) -> Mount {
+    fn mount(host: &str, digest: &Digest, key: Option<&Path>) -> Mount {
+        let key = key.map_or_else(String::new, |key| format!(",key={}", key.display()));
         let mut mounts = Mounts::default();
         mounts.text(&format!(
-            "type=oci,source={host}/team/pack@{digest},domain=pack,key={}",
-            key.display()
+            "type=oci,source={host}/team/pack@{digest},domain=pack{key}"
         ));
         mounts.check(&Limits::DEFAULT).unwrap().remove(0)
     }
 
     #[test]
     #[ignore = "needs skopeo, cosign, docker, and the image registry:2; the release level runs it"]
-    fn the_real_skopeo_fetches_what_the_key_signed_and_nothing_else() {
+    fn the_real_skopeo_fetches_for_a_mount_with_a_key_only_what_that_key_signed() {
         let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("fetch-real");
         let _ = fs::remove_dir_all(&root);
         fs::create_dir_all(root.join("scratch")).unwrap();
-        fs::create_dir_all(root.join("registries.d")).unwrap();
-        let digest = layout(&root.join("layout"));
         let registry = Registry::start();
         let host = registry.host.as_str();
-        let pushed = format!("docker://{host}/team/pack:v1");
-        let from = format!("oci:{}", root.join("layout").display());
-        run(Command::new("skopeo").args(["copy", "--dest-tls-verify=false", &from, &pushed]));
         // Two key pairs that live as long as the test. The password of each is empty.
         for prefix in ["cosign", "other"] {
             let mut cosign = Command::new("cosign");
             cosign.args(["generate-key-pair", "--output-key-prefix", prefix]);
             run(cosign.current_dir(&root).env("COSIGN_PASSWORD", ""));
         }
-        let mut cosign = Command::new("cosign");
-        cosign.args([
-            "sign",
-            "--key",
-            "cosign.key",
-            "--new-bundle-format=false",
-            "--use-signing-config=false",
-            "--tlog-upload=false",
-            "--allow-insecure-registry",
-            "--allow-http-registry",
-            "--yes",
-            &format!("{host}/team/pack@{digest}"),
-        ]);
-        run(cosign.current_dir(&root).env("COSIGN_PASSWORD", ""));
-        fs::write(
-            root.join("registries.d/default.yaml"),
-            "default-docker:\n  use-sigstore-attachments: true\n",
-        )
-        .unwrap();
+        let signed = pushed(&root, host, "signed", Some("cosign"));
+        let unsigned = pushed(&root, host, "unsigned", None);
+        let by_another = pushed(&root, host, "by-another", Some("other"));
         // The registry of the test speaks HTTP. The server never says so to skopeo, so the test does.
         let program = root.join("skopeo-over-http");
         let script = "#!/bin/sh\nfirst=\"$1\"\nshift\nexec skopeo \"$first\" --src-tls-verify=false \"$@\"\n";
         fs::write(&program, script).unwrap();
         fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).unwrap();
+        // The operator's own policy accepts everything. A mount with a key must not get it.
+        let accepts = root.join("operator-policy.json");
+        fs::write(
+            &accepts,
+            r#"{"default":[{"type":"insecureAcceptAnything"}]}"#,
+        )
+        .unwrap();
         let key = root.join("cosign.pub");
-        let mount = mount(host, &digest, &key);
-        let fetch = |policy: &Path, has_lookaside: bool| {
-            let lookaside = has_lookaside.then(|| root.join("registries.d"));
+        let fetch = |digest: &Digest, key: Option<&Path>| {
             Fetch::new(&[host.to_owned()], root.join("scratch"))
                 .program(program.clone())
-                .policy(Some(policy.to_owned()))
-                .lookaside(lookaside)
+                .policy(Some(accepts.clone()))
                 .time(Duration::from_secs(60))
-                .fetch(&mount, &Limits::DEFAULT)
+                .fetch(&mount(host, digest, key), &Limits::DEFAULT)
         };
         let left = || fs::read_dir(root.join("scratch")).unwrap().count();
-        // The key of the policy signed the artifact.
-        let good = policy(&root, "policy.json", host, &key);
-        let fetched = fetch(&good, true).unwrap();
+        // The key of the mount signed this artifact.
+        let fetched = fetch(&signed, Some(&key)).unwrap();
         let tree = Limits::DEFAULT.tree(fetched.mount()).unwrap();
         assert_eq!(tree.files[0].path, "resources/start.md");
-        assert_eq!(tree.files[0].bytes, b"Start with the guide.");
+        assert_eq!(tree.files[0].bytes, b"The artifact signed.");
         drop(fetched);
         assert_eq!(left(), 0);
-        // Another key did not.
-        let other = policy(&root, "other.json", host, &root.join("other.pub"));
-        let found = fetch(&other, true).map(|_| ());
-        assert!(
-            matches!(found, Err(OciError::FetchFailed { .. })),
-            "{found:?}"
-        );
-        assert_eq!(left(), 0);
-        // Without the file that says where signatures are, skopeo finds none, and refuses.
-        let found = fetch(&good, false).map(|_| ());
-        assert!(
-            matches!(found, Err(OciError::FetchFailed { .. })),
-            "{found:?}"
-        );
-        assert_eq!(left(), 0);
+        // Nobody signed this one, and another key signed that one.
+        for digest in [&unsigned, &by_another] {
+            let found = fetch(digest, Some(&key)).map(|_| ());
+            assert!(
+                matches!(found, Err(OciError::FetchFailed { .. })),
+                "{found:?}"
+            );
+            assert_eq!(left(), 0);
+        }
+        // Without a key in the mount, the policy of the operator decides, and it accepts.
+        let fetched = fetch(&unsigned, None).unwrap();
+        let tree = Limits::DEFAULT.tree(fetched.mount()).unwrap();
+        assert_eq!(tree.files[0].bytes, b"The artifact unsigned.");
     }
 }

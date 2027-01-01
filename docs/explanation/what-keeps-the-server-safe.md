@@ -175,7 +175,8 @@ refused, as in a content folder. A public key in the mount makes a signature nec
 With `content-oci-fetch`, the server can also fetch the artifact from a registry. It does not speak to the registry itself: it
 starts the program skopeo, only for a registry that the operator allowed. skopeo gets the path of the credential file and
 never a credential, and nothing that it prints reaches the log or a client. The bytes that it wrote are checked against the
-digest again. The price is a second program in the image, and a network at the start.
+digest again. When the mount names a key, the server writes the signature policy for skopeo from that key, so no other policy
+on the computer can let an unsigned artifact in. The price is a second program in the image, and a network at the start.
 <!-- end: content-oci-fetch -->
 
 A client can mount an artifact while the server runs only when the operator turns that on. It then works only from the

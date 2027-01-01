@@ -256,10 +256,12 @@ mod fetching {
         /// Give skopeo this file of registry credentials. The server never reads it.
         #[arg(id = "mount_auth_file", long = "mount-auth-file", value_name = "FILE")]
         auth_file: Option<PathBuf>,
-        /// Give skopeo this signature policy in place of the policy of the system.
+        /// Give skopeo this signature policy in place of the policy of the system, for a mount without a key.
+        /// For a mount with a key, the server writes the policy from that key, and does not use this file.
         #[arg(id = "mount_policy", long = "mount-policy", value_name = "FILE")]
         policy: Option<PathBuf>,
-        /// Give skopeo this registries.d folder, which says where it finds signatures.
+        /// Give skopeo this registries.d folder, which says where it finds signatures. Without it, the server
+        /// writes one for a mount with a key.
         #[arg(
             id = "mount_registries_d",
             long = "mount-registries-d",

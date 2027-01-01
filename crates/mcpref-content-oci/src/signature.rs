@@ -79,6 +79,14 @@ impl Key {
         Self::pem(&text)
     }
 
+    /// The key as the text of a PEM file, made from the key that was checked and from nothing else
+    /// of its file.
+    #[cfg(feature = "fetch")]
+    pub(crate) fn text(&self) -> String {
+        let der = [P256.as_slice(), self.0.as_slice()].concat();
+        format!("{BEGIN}\n{}\n{END}\n", STANDARD.encode(der))
+    }
+
     /// Whether this key signed the message.
     fn signed(&self, message: &[u8], signature: &[u8]) -> bool {
         let key = UnparsedPublicKey::new(&ECDSA_P256_SHA256_ASN1, &self.0);

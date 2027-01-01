@@ -8,7 +8,9 @@ mod fetch {
     use std::path::{Path, PathBuf};
     use std::time::{Duration, Instant};
 
-    use mcpref_content_oci::{Digest, Fetch, Limits, Mount, Mounts, OciError};
+    use base64::Engine as _;
+    use base64::engine::general_purpose::STANDARD;
+    use mcpref_content_oci::{Digest, Fetch, Key, Limits, Mount, Mounts, OciError};
 
     /// What a stand-in prints, and what must be in no error.
     const MARK: &str = "marked-secret-5b1f";
@@ -31,7 +33,11 @@ mod fetch {
             let script = format!(
                 "#!/bin/sh\nprintf '%s\\n' \"$@\" > '{here}/arguments'\nenv > '{here}/environment'\n\
                  echo '{MARK} on standard output'\necho '{MARK} on standard error' >&2\n\
-                 for last; do :; done\ndest=\"${{last#oci:}}\"\n{then}\n"
+                 for last; do :; done\ndest=\"${{last#oci:}}\"\n\
+                 while [ $# -gt 1 ]; do\n\
+                 [ \"$1\" = --policy ] && cp \"$2\" '{here}/policy-seen'\n\
+                 [ \"$1\" = --registries.d ] && cp -R \"$2\" '{here}/registries-seen'\n\
+                 shift\ndone\n{then}\n"
             );
             let program = root.join("stand-in");
             fs::write(&program, script).unwrap();
@@ -134,10 +140,8 @@ mod fetch {
             .policy(Some(PathBuf::from("/etc/policy.json")))
             .lookaside(Some(PathBuf::from("/etc/registries.d")))
             .auth_file(Some(PathBuf::from("/run/auth.json")));
-        let mount = scene.mount("registry.example", ",key=/keys/cosign.pub");
-        let fetched = fetch.fetch(&mount, &Limits::DEFAULT).unwrap();
-        // The policy of skopeo checked the signature, and the layout holds none to check again.
-        assert_eq!(fetched.mount().key, None);
+        let mount = scene.mount("registry.example", "");
+        fetch.fetch(&mount, &Limits::DEFAULT).unwrap();
         let told = scene.told("arguments");
         let arguments: Vec<&str> = told.lines().collect();
         let (destination, others) = arguments.split_last().unwrap();
@@ -226,13 +230,105 @@ mod fetch {
         assert_eq!(scene.left(), [""; 0]);
     }
 
+    /// The public key of the fixture that cosign made.
+    fn key_file() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/cosign-3.1.7/cosign.pub")
+    }
+
+    /// A fetch with files of the operator that accept everything, which a mount with a key must not get.
+    fn with_the_files_of_the_operator(scene: &Scene) -> Fetch {
+        let policy = scene.root.join("operator-policy.json");
+        fs::write(
+            &policy,
+            r#"{"default":[{"type":"insecureAcceptAnything"}]}"#,
+        )
+        .unwrap();
+        scene.fetch().policy(Some(policy))
+    }
+
     #[test]
-    fn a_mount_with_a_key_needs_a_policy_before_skopeo_is_started() {
-        let scene = Scene::copying("no-policy");
-        let mount = scene.mount("registry.example", ",key=/keys/cosign.pub");
-        let found = scene.fetch().fetch(&mount, &Limits::DEFAULT);
-        assert_eq!(found.map(|_| ()), Err(OciError::NoPolicy));
+    fn a_mount_with_a_key_that_cannot_be_used_is_refused_before_skopeo_is_started() {
+        let scene = Scene::copying("no-key");
+        let fetch = with_the_files_of_the_operator(&scene);
+        let not_a_key = scene.root.join("not-a-key.pem");
+        fs::write(&not_a_key, "no key").unwrap();
+        for key in [Path::new("/no/such/key.pub"), not_a_key.as_path()] {
+            let mount = scene.mount("registry.example", &format!(",key={}", key.display()));
+            let found = fetch.fetch(&mount, &Limits::DEFAULT).map(|_| ());
+            let fault = found.unwrap_err();
+            assert!(matches!(fault, OciError::BadKey { .. }), "{fault}");
+        }
         assert_eq!(scene.told("arguments"), "");
+        assert_eq!(scene.left(), [""; 0]);
+    }
+
+    #[test]
+    fn for_a_mount_with_a_key_skopeo_gets_a_policy_that_the_server_wrote_from_the_key() {
+        let scene = Scene::copying("own-policy");
+        let fetch = with_the_files_of_the_operator(&scene);
+        let mount = scene.mount(
+            "registry.example",
+            &format!(",key={}", key_file().display()),
+        );
+        let fetched = fetch.fetch(&mount, &Limits::DEFAULT).unwrap();
+        // The policy made skopeo check the signature, and the layout holds none to check again.
+        assert_eq!(fetched.mount().key, None);
+        let told = scene.told("arguments");
+        let arguments: Vec<&str> = told.lines().collect();
+        let after = |option: &str| {
+            let at = arguments.iter().position(|one| *one == option);
+            at.map_or("", |at| arguments[at + 1])
+        };
+        // Not the file of the operator: a file in the folder of this fetch.
+        let scratch = format!("{}/fetch-", scene.root.join("scratch").display());
+        assert!(after("--policy").starts_with(&scratch), "{told}");
+        assert!(after("--policy").ends_with("/policy.json"), "{told}");
+        assert!(!told.contains("operator-policy.json"), "{told}");
+        let policy: serde_json::Value = serde_json::from_str(&scene.told("policy-seen")).unwrap();
+        assert_eq!(policy["default"], serde_json::json!([{ "type": "reject" }]));
+        let transports = policy["transports"].as_object().unwrap();
+        assert_eq!(transports.keys().collect::<Vec<_>>(), ["docker"]);
+        let scopes = transports["docker"].as_object().unwrap();
+        // The repository of the mount and nothing wider.
+        assert_eq!(
+            scopes.keys().collect::<Vec<_>>(),
+            ["registry.example/team/pack"]
+        );
+        let rules = scopes["registry.example/team/pack"].as_array().unwrap();
+        assert_eq!(rules.len(), 1);
+        assert_eq!(rules[0]["type"], "sigstoreSigned");
+        assert_eq!(
+            rules[0]["signedIdentity"],
+            serde_json::json!({ "type": "matchRepository" })
+        );
+        assert_eq!(rules[0].as_object().unwrap().len(), 3);
+        // The key of the policy is the key of the mount.
+        let data = STANDARD
+            .decode(rules[0]["keyData"].as_str().unwrap())
+            .unwrap();
+        let written = Key::pem(&String::from_utf8(data).unwrap()).unwrap();
+        assert_eq!(written, Key::read(&key_file()).unwrap());
+        // skopeo looks for a cosign signature only when a file tells it to.
+        assert!(after("--registries.d").starts_with(&scratch), "{told}");
+        let lookaside =
+            fs::read_to_string(scene.root.join("registries-seen/default.yaml")).unwrap();
+        assert_eq!(
+            lookaside,
+            "default-docker:\n  use-sigstore-attachments: true\n"
+        );
+        drop(fetched);
+        assert_eq!(scene.left(), [""; 0]);
+    }
+
+    #[test]
+    fn a_mount_without_a_key_gets_the_policy_of_the_operator() {
+        let scene = Scene::copying("operator-policy");
+        let fetch = with_the_files_of_the_operator(&scene);
+        let mount = scene.mount("registry.example", "");
+        fetch.fetch(&mount, &Limits::DEFAULT).unwrap();
+        let told = scene.told("arguments");
+        assert!(told.contains("operator-policy.json"), "{told}");
+        assert!(!told.contains("--registries.d"), "{told}");
     }
 
     #[test]
