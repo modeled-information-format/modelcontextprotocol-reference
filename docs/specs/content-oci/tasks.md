@@ -102,9 +102,11 @@ After this phase an operator can require a signature and fetch from a registry.
 - [x] 3.3 The fetch: the allowlist of registries, the temporary folder, the start of skopeo, the time limit, the
   size limit, and the removal. Tests use a stand-in program. A build without the feature names what is
   missing (4.1 to 4.4, 4.8 to 4.10)
-- [ ] 3.4 Credentials, output, and policy. Tests, each watched failing first: a stand-in that prints a marked
+- [x] 3.4 Credentials, output, and policy. Tests, each watched failing first: a stand-in that prints a marked
   secret, the environment that it receives, and its arguments. A test in `just gate` fetches a signed artifact
-  from a local registry with the real skopeo (4.5 to 4.7, 5.3)
+  from a local registry with the real skopeo (4.5 to 4.7, 5.3). Corrected when built: the test with the real
+  skopeo is `fetch_real` in `mcpref-content-oci`. It is ignored in an ordinary run, and the release level runs
+  it, because it needs `skopeo`, `cosign`, and Docker with the image `registry:2`
 - [ ] 3.5 The second container image, with the server and skopeo, its scan, and the how-to page for a
   registry (8.6, 9.1)
 
