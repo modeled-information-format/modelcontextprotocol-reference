@@ -35,22 +35,20 @@ A Model Context Protocol (MCP) server in Rust. Read `README.md`, then `docs/READ
 
 ## Gates
 
-There are three levels. The longest runs least often, last, and only on code that passed the levels below. Report
-the real result and the level.
+Run `just gate` once on the finished work, before it merges to `main`. Nothing else is required. Report
+the real result.
 
-| Command | Use | Holds | Limit |
-|---|---|---|---|
-| `just check` | Before every commit, and after each batch of fixes | The format, the lints, the tests without the examples in the documentation, and the form of the pages and the scripts | 2 minutes |
-| `just gate` | When a piece of work is complete, and once before a pull request is published. The CI workflow runs it too | `check`, then coverage, the minimum Rust version, the licences, the examples in the documentation, the documentation build, and two feature sets: no feature, and all of them | 15 minutes |
-| `just release` | Before a release, and at no other time | `gate`, then every feature alone, and the container for both processors | None |
+The three commands are tools. Each holds the one before it. The CI workflow runs `just gate` too.
 
-- **Never run `gate` or `release` inside a loop of fixes.** Run `just check`, and the tests of what changed, with
-  `just test-single NAME`.
+| Command | Holds | Limit |
+|---|---|---|
+| `just check` | The format, the lints, the tests without the examples in the documentation, and the form of the pages and the scripts | 2 minutes |
+| `just gate` | `check`, then coverage, the minimum Rust version, the licences, the examples in the documentation, the documentation build, and two feature sets: no feature, and all of them | 15 minutes |
+| `just release` | `gate`, then every feature alone, and the container for both processors | None |
+
 - **After a failure, do not start again from the top.** Fix it, then run the failed step, every step whose input
   the fix touched, and those that had not run yet. Each step is a recipe, such as `just coverage`. If you cannot
-  tell what a step reads, run it. Report which steps ran on which commit. The exception is `release`: it needs one
-  complete run on the commit to be released. Run it when you create the pull request of the release, and put its
-  result in that pull request.
+  tell what a step reads, run it. Report which steps ran on which commit.
 - **Run one long level at a time on a computer, and keep the build folder between runs.** A new build folder
   compiles everything again.
 - **A check that breaks its level's limit** is made faster or moves up a level. `gate` and `release` print the time

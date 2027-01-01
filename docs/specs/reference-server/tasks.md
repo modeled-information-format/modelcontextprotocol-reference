@@ -2,7 +2,7 @@
 id: 0bc90ab5-94c6-4958-97f2-f8bc341d3092
 type: procedural
 created: '2026-12-29T13:22:30Z'
-modified: '2027-01-01T02:04:00Z'
+modified: '2027-01-01T06:30:00Z'
 namespace: specs/mcp-server
 title: "Tasks: MCP reference server template"
 description: "Six phases, each with a gate."
@@ -30,11 +30,11 @@ Every phase ends with the same gate:
 1. `just gate` passes on the top of the stack.
 2. `health-review` runs on the phase, with a pass limit from the owner, and the owner closes it.
 3. The owner approves the merge.
-4. `just release` passes on the commit to be released, when the pull request of the release is created. Its result
-   is in that pull request. Then, separately, the owner approves the version tag.
+4. Separately, the owner approves the version tag of a release.
 
-Each commit of a pull request passes `just check`. `just gate` runs once before the stack is published, and never
-inside a loop of fixes ([ADR-015](../../adr/ADR-015-three-levels-of-checks.md)).
+`just gate` runs once on the finished work, before it merges to `main`. Nothing else is required
+([ADR-017](../../adr/ADR-017-checks-are-tools-and-one-run-precedes-a-merge.md)). This list said more before
+2027-01-01: `just check` at each commit, and `just release` for each phase. The owner removed those rules.
 
 If a gate fails, stop and report. Do not start the next phase.
 

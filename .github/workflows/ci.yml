@@ -1,6 +1,6 @@
 ---
-# Every check a pull request needs. `gate` runs the same command as a developer does at the end of a phase.
-# The checks that take longest run before a release: `just release`.
+# Every check a pull request needs. `gate` runs the same command as a developer does.
+# `just release` holds the checks that take longest.
 # Each job is skipped while the repository is private, and Actions is off in its settings too.
 name: ci
 

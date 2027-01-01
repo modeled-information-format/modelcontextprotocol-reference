@@ -2,7 +2,7 @@
 id: b3654e9c-4d15-4155-be04-48ae93cb9649
 type: semantic
 created: '2026-12-29T13:22:30Z'
-modified: '2027-01-01T00:50:00Z'
+modified: '2027-01-01T06:30:00Z'
 namespace: specs/mcp-server
 title: "Design: MCP reference server template"
 description: "How it is built, and every decision with its source."
@@ -373,13 +373,13 @@ a crate of the template, and a project takes later fixes of those crates with a 
 - `just container` builds the `scratch` image and runs it with content mounted, with a read-only
   file system and a non-root user.
 
-There are three levels, and each holds the one before it
-([ADR-015](../../adr/ADR-015-three-levels-of-checks.md)). `just check` runs the tests, the lints, and the checks of
-form, before every commit, within 2 minutes. `just gate` adds coverage, the minimum Rust version, the licences, the
-documentation build, the conformance suite, and `just features`, at the end of a phase and once before a stack is
-published, within 15 minutes. `just release` adds `just container`, `just check-new`, `just template`, and the
-list of evidence, before a release only, because they take longest. `AGENTS.md` says what to run again after a
-failure.
+There are three levels, and each holds the one before it. `just check` runs the tests, the lints, and the checks of
+form, within 2 minutes. `just gate` adds coverage, the minimum Rust version, the licences, the
+documentation build, the conformance suite, and `just features`, within 15 minutes. `just release` adds
+`just container`, `just check-new`, `just template`, and the list of evidence, which take longest. The levels are
+tools. One rule says when to run one: `just gate` runs once on the finished work, before it merges to `main`
+([ADR-017](../../adr/ADR-017-checks-are-tools-and-one-run-precedes-a-merge.md)). `AGENTS.md` says what to run again
+after a failure.
 
 `gate` and `release` print how long each step took, because `just` is told to: the `justfile` sets `JUST_TIME`
 for the commands that its recipes start.
@@ -465,4 +465,4 @@ result. The status says that it came from a local run.
 | D40 | The template itself may add general hooks to `mcpref-core` and `mcpref-http` while it is built. Rule 10.8 holds for a feature that a developer adds | Derived from 10.8 while building phase 5: a stream needs notifications for its request, a sign that the server stops, and the check of `Mcp-Name`, and a card needs a path of its own. None of these hooks names a feature, so the next extension uses them as they are |
 | D41 | When the server ends a subscription, it sends `notifications/cancelled` and then the result | Derived from 8.6 while building 6.1: the page on cancellation says that a server must send the first, and the page on subscriptions says that it should send the second. Both together break neither rule. The Rust client then reports the end as cancelled, and not as graceful |
 | D42 | A subscription of a caller with a token ends after an hour | Derived from 4.6 on 2026-12-29, when the page about safety was reviewed: a withdrawn token went on hearing of changes for as long as the connection lasted. Streams of events had this limit already |
-| D43 | Three levels of checks: `check` before every commit, `gate` at the end of a phase, and `release`, with the longest checks, before a release only (ADR-015). The examples in the documentation run from `gate` on, and a feature alone runs in `release` only, as measured times showed | Owner, 2026-12-31 |
+| D43 | Three levels of checks: `check`, `gate`, and `release`, with the longest checks. They are tools: no rule says when to run them, except one run of `just gate` on the finished work before it merges to `main`. There are no Git hooks (ADR-017, which supersedes ADR-015). The examples in the documentation run from `gate` on, and a feature alone runs in `release` only, as measured times showed | Owner, 2026-12-31. The rule on when to run them was removed on 2027-01-01 |

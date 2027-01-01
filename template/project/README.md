@@ -24,9 +24,9 @@ See the
 ## Develop
 
 ```bash
-just check                # before every commit
-just gate                 # when a piece of work is complete
-just release              # before a release only
+just check                # the format, the lints, and the tests
+just gate                 # check, then coverage and the checks that take minutes
+just release              # gate, then the checks that take longest
 # only: events
 just new event NAME       # add an event that clients can hear of
 # end: events

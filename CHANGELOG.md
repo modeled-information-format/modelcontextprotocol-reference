@@ -24,6 +24,9 @@ change when it takes that version. The update script of a project lists these en
 
 ### Changed
 
+- The rule on when to run `just check`, `just gate`, and `just release` is gone. One rule remains: run `just gate`
+  once on the finished work, before it merges to `main`. The Git hooks, `just hooks`, and `scripts/check-hooks.sh`
+  are removed, also from generated projects. ADR-017 records it and supersedes ADR-015.
 - A generated project keeps every crate of the template, under the name and with the bytes that the template has. The
   program, and the owner's choices, tools, and events are in crates with the project's name. Before, generation renamed
   and formatted every crate, and removed those that were not chosen. A project that was made that way cannot take an
@@ -140,6 +143,6 @@ change when it takes that version. The update script of a project lists these en
 - A slow log, a slow audit disk, or a provider that panics does not leave clients without an answer, and one caller with
   a token cannot use up all tasks.
 - A tutorial, and a page that says what each feature adds and needs.
-- Three levels of checks, each longer than the one before: `just check` before every commit, `just gate` at the end
-  of a phase, and `just release` before a release. `gate` and `release` print the time of each step.
+- Three levels of checks, each longer than the one before: `just check`, `just gate`, and `just release`. `gate` and
+  `release` print the time of each step.
 - `just evaluate` asks a model ten questions about invented documents through a real client.
