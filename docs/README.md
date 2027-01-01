@@ -68,6 +68,7 @@ temporal:
 | [Send events to webhooks](how-to/send-events-to-webhooks.md) | Let the server call an address that the client names |
 | [Add a feature](how-to/add-a-feature.md) | Add a crate that can be turned on and off, such as an extension |
 | [Take an update from the template](how-to/update-from-the-template.md) | Replace the template's crates in a project with newer ones |
+| [Release a version](how-to/release.md) | Run the release level with the pull request of the release, then tag |
 
 ## Explanation
 
