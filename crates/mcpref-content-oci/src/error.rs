@@ -119,6 +119,27 @@ pub enum OciError {
         /// The limit, in bytes.
         most: u64,
     },
+    /// Mounting at run time is on, and no source is allowed.
+    #[error(
+        "mounting at run time allows no source: name at least one folder of layouts that a client may mount from"
+    )]
+    NoRuntimeSource,
+    /// A source that the operator allows for run time cannot be used.
+    #[error("the source '{text}' cannot be allowed for run time: {reason}")]
+    BadRuntimeSource {
+        /// What the operator wrote, shortened.
+        text: String,
+        /// What is wrong with it.
+        reason: &'static str,
+    },
+    /// A request names a source that the operator does not allow.
+    #[error(
+        "the source '{place}' is not under a source that the operator allows for run time: name a source that is, or ask the operator to allow this one"
+    )]
+    SourceNotAllowed {
+        /// The source of the request without its digest, shortened.
+        place: String,
+    },
     /// The bytes are not what the digest names.
     #[error(
         "the content has the digest '{found}', not '{expected}': fetch the artifact again, or correct the digest"

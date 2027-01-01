@@ -97,6 +97,12 @@ pub enum StartError {
         /// What both give, such as a resource with its URI.
         what: String,
     },
+    /// Mounting at run time cannot be turned on as the options say.
+    #[error("cannot turn on mounting at run time: {reason}")]
+    RuntimeMounts {
+        /// What is missing, or what does not fit.
+        reason: String,
+    },
     // end: content-oci
     /// Tools that write are on, with no place for the audit log.
     #[error("--allow-writes needs --audit-file, so that every change is recorded")]
@@ -346,6 +352,14 @@ const ARTIFACTS: About = (
     4,
     "name the digest that the layout lists, build the artifact again, or raise a limit; --skip-bad-content does not help",
 );
+
+const RUNTIME_MOUNTS: About = (
+    "runtime-mounts-refused",
+    "Mounting at run time cannot be turned on",
+    400,
+    2,
+    "name a folder of layouts with --runtime-source, add --allow-writes with --audit-file, and use the transport stdio; or leave out --allow-runtime-mounts",
+);
 // end: content-oci
 
 const IDENTITY: About = (
@@ -401,6 +415,7 @@ impl StartError {
             Self::Artifacts { .. } => ARTIFACTS,
             Self::MountContent { .. } => MOUNT_CONTENT,
             Self::Clash { .. } => CLASH,
+            Self::RuntimeMounts { .. } => RUNTIME_MOUNTS,
             // end: content-oci
             Self::NoAuditFile => (
                 "audit-file-missing",

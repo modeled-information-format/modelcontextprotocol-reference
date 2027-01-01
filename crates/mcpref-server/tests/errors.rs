@@ -48,6 +48,9 @@ mod errors {
             StartError::Clash {
                 what: "x".to_owned(),
             },
+            StartError::RuntimeMounts {
+                reason: "no".to_owned(),
+            },
             // end: content-oci
             StartError::NoAuditFile,
             StartError::NoStateKey,

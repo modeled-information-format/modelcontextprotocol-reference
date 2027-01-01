@@ -7,12 +7,12 @@ use std::sync::Arc;
 use clap::parser::ValueSource;
 use clap::{Arg, ArgAction, ArgGroup, ArgMatches, Args, Command, FromArgMatches};
 use mcpref_content::Refused;
-use mcpref_content_oci::{Domain, Domains, Kind, Limits, Make, Mounts, OciError};
+use mcpref_content_oci::{Domain, Domains, Kind, Limits, Make, Mounts, OciError, Sources};
 use mcpref_core::log::Event;
 use mcpref_core::{BuildError, ServerBuilder};
 use tracing::Level;
 
-use crate::{App, BadFile, Feature, StartError};
+use crate::{App, BadFile, Feature, StartError, Transport};
 
 /// The kinds of content that this program can serve from a mount, each with the crate that serves it.
 const MAKERS: &[(Kind, Make)] = &[
@@ -76,6 +76,14 @@ struct MountOptions {
     /// The most bytes in one artifact, after it is unpacked.
     #[arg(long, value_name = "BYTES", default_value_t = Limits::DEFAULT.bytes)]
     max_mount_bytes: u64,
+    /// Let a client mount and unmount artifacts while the server runs. Needs --runtime-source, --allow-writes,
+    /// and a transport that only one copy of the program serves, such as stdio.
+    #[arg(long)]
+    allow_runtime_mounts: bool,
+    /// A source that a client may mount from while the server runs: a folder that holds layouts. Give the
+    /// option once for each.
+    #[arg(long, value_name = "PREFIX", requires = "allow_runtime_mounts")]
+    runtime_source: Vec<String>,
 }
 
 impl Feature for Artifacts {
@@ -96,6 +104,33 @@ impl Feature for Artifacts {
             .mut_arg("mounts", |arg| arg.env(app.variable("MOUNTS_FILE")))
             .mut_arg(SKIP, |_| skip)
             .group(sources)
+    }
+
+    fn check(&self, options: &ArgMatches, transport: &dyn Transport) -> Result<(), StartError> {
+        let chosen = MountOptions::from_arg_matches(options).map_err(StartError::parts)?;
+        if !chosen.allow_runtime_mounts {
+            return Ok(());
+        }
+        let refused = |reason: String| StartError::RuntimeMounts { reason };
+        Sources::new(&chosen.runtime_source).map_err(|fault| refused(fault.to_string()))?;
+        if transport.is_shared() {
+            return Err(refused(format!(
+                "several copies of the program can serve one client over '{}', and a mount at run time lives in one copy only",
+                transport.name()
+            )));
+        }
+        // The two tools change what the server serves, so they are tools that write. The option of those
+        // tools is there only when they are built in.
+        let reason = match options.try_get_one::<bool>("allow_writes") {
+            Ok(Some(true)) => return Ok(()),
+            Ok(_) => {
+                "the two tools change what is served, so they need --allow-writes and --audit-file"
+            },
+            Err(_) => {
+                "this program was built without the Cargo feature 'tools', which the two tools need"
+            },
+        };
+        Err(refused(reason.to_owned()))
     }
 
     fn add(

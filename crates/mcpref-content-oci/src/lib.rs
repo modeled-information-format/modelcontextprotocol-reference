@@ -10,6 +10,7 @@ mod layout;
 mod limits;
 mod map;
 mod mount;
+mod runtime;
 mod tree;
 
 pub use digest::Digest;
@@ -19,4 +20,5 @@ pub use layout::{Artifact, Layer, read};
 pub use limits::Limits;
 pub use map::{Mapped, Part, map};
 pub use mount::{Kind, Mount, Mounts, Written};
+pub use runtime::Sources;
 pub use tree::{Tree, tree};

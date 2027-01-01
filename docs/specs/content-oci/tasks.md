@@ -112,8 +112,10 @@ After this phase a client can add and remove a domain while the server runs.
 - [x] 4.1 Settle how a client learns that the list of skills changed. If it needs a new entry in the core's
   `Change`, **stop and ask the owner**, because a feature does not edit `mcpref-core`. No code. Settled: it needs
   none. The [design](design.md#settled-when-built) says why
-- [ ] 4.2 The switch, the allowlist of sources, and the refusal to start on a shared transport or over HTTP
-  without authorization. A test finds neither tool without the switch (7.1 to 7.3, 7.9)
+- [x] 4.2 The switch, the allowlist of sources, and the refusal to start on a shared transport or over HTTP
+  without authorization. A test finds neither tool without the switch (7.1 to 7.3, 7.9). Corrected when built:
+  the transport `http` is always one that copies share, so the switch is refused over HTTP with or without
+  authorization. The [design](design.md#the-tools-for-run-time) says what that leaves open
 - [ ] 4.3 The tools `mount_artifact` and `unmount_artifact`. One test for each refusal: a source off the
   allowlist, a domain that exists, a start-up domain, a missing signature, and a missing scope. A test compares
   the lists before and after a refused request (7.4 to 7.8, 7.12)

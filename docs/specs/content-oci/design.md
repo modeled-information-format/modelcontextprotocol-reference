@@ -292,6 +292,26 @@ in `features.rs`, and only when the option is given. (7.1)
   each skill is also a resource. The core's `Change` needs no new entry.
 - A mount made at run time is marked so, and only such a mount can be removed. (7.6)
 
+Built in task 4.2:
+
+- The options are `--allow-runtime-mounts` and `--runtime-source PREFIX`. `Feature::check` of the joining file
+  refuses the switch with the start error `runtime-mounts-refused` when no source is allowed, when a source
+  names nothing or has `..`, when the tools that write are off, and when the transport is shared. (7.2, 7.9)
+- `Sources` is the allowlist. `Sources::allow` compares the source of a request with each allowed source as
+  text, name by name, before anything of the request is read. It refuses a source with `..`. (7.3)
+- **Corrected: HTTP.** `Transport::is_shared` of the transport `http` is always true, because the program
+  cannot know whether it is the only copy. So the switch is refused over HTTP, with or without authorization,
+  and the tools run over `stdio` only. The second case of rule 7.9, HTTP without authorization, is inside the
+  first. Rule 7.8, the write scope over HTTP, cannot be reached in this program, and has no test of its own:
+  the core asks for the write scope for every tool that writes, and these two are such tools. To allow HTTP
+  the owner has to decide how an operator says that one copy runs.
+- **Corrected: no variable.** ADR-013 names a variable `MCPREF_ALLOW_RUNTIME_MOUNTS`. The switch has none.
+  Requirement 7.1 asks for the option only, a switch of this weight should not come from an environment that
+  another program may set, and two tests hold that only the two mount options read a variable. The owner can
+  ask for the variable.
+- The switch needs `--allow-writes` and `--audit-file`, because the two tools are tools that write, and the
+  core turns such tools off without an audit log. (7.10)
+
 ## Data models
 
 | Type | Fields | Notes |
