@@ -6,6 +6,9 @@ mod runtime {
     use std::fs;
     use std::path::{Path, PathBuf};
     use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::thread;
+    use std::time::Duration;
 
     use mcpref_content::{File, Refused};
     use mcpref_content_oci::{
@@ -432,6 +435,36 @@ mod runtime {
             "{found:?}"
         );
         assert_eq!(served(&domains), [""; 0]);
+    }
+
+    #[test]
+    fn only_one_request_at_a_time_holds_an_artifact_that_is_not_served_yet() {
+        let root = root("one-at-a-time");
+        let domains = Arc::new(Domains::default());
+        let runtime = runtime(&root, &domains, Limits::DEFAULT);
+        let (inside, most) = (AtomicUsize::new(0), AtomicUsize::new(0));
+        // The last check has the loaded artifact in memory. It counts how many requests are there at once.
+        let slow = |_: &Arc<Domains>| {
+            let now = inside.fetch_add(1, Ordering::SeqCst) + 1;
+            most.fetch_max(now, Ordering::SeqCst);
+            thread::sleep(Duration::from_millis(300));
+            inside.fetch_sub(1, Ordering::SeqCst);
+            Ok(())
+        };
+        let mount = |name: &str| {
+            let pack = root.join("allowed").join(name);
+            let digest = layout(&pack, &["a.md"]);
+            runtime
+                .mount(&request(&pack, &digest, name), &slow)
+                .unwrap();
+        };
+        thread::scope(|scope| {
+            scope.spawn(|| mount("one"));
+            scope.spawn(|| mount("two"));
+            scope.spawn(|| mount("three"));
+        });
+        assert_eq!(most.load(Ordering::SeqCst), 1);
+        assert_eq!(served(&domains).len(), 3);
     }
 
     #[test]

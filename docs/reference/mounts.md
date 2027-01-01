@@ -249,6 +249,9 @@ that is refused sends none.
 A mount of a client passes every check that a mount of the start passes: the digest in the source, the digest
 of every file, the limits, and the rules for content. It is lost when the server stops.
 
+The server reads one artifact at a time for its clients. Another `mount_artifact` call waits for its turn. So
+the calls hold at most one artifact of up to `--max-mount-bytes` in memory beside the artifacts that are served.
+
 On Windows, a backslash separates the names of a source as a slash does. On other systems it is a part of a
 name.
 

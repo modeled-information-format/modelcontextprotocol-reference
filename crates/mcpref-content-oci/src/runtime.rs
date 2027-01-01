@@ -2,7 +2,7 @@
 
 use std::fmt::Write as _;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use mcpref_content::Refused;
 use schemars::JsonSchema;
@@ -138,6 +138,8 @@ pub struct Runtime {
     sources: Sources,
     key: Option<String>,
     skips_bad_content: bool,
+    /// Held while a request has an artifact in memory that is not served yet.
+    loading: Mutex<()>,
 }
 
 impl Runtime {
@@ -156,6 +158,7 @@ impl Runtime {
             sources,
             key: None,
             skips_bad_content: false,
+            loading: Mutex::new(()),
         }
     }
 
@@ -185,6 +188,8 @@ impl Runtime {
     /// that another source of the server gives too, with [`OciError::Clash`].
     ///
     /// The artifact is read from disk here, so do not call this on a thread that must not wait.
+    /// Only one call at a time reads an artifact: the others wait. So the requests of a client hold
+    /// one artifact in memory beside those that are served, however many there are at once.
     ///
     /// # Errors
     ///
@@ -223,6 +228,7 @@ impl Runtime {
             });
         }
         self.limits.check_mounts(self.domains.len() + 1)?;
+        let _turn = self.loading.lock().unwrap_or_else(PoisonError::into_inner);
         let (domain, refused) = Domain::load(&mount, &self.limits, self.makers)?;
         if !refused.is_empty() && !self.skips_bad_content {
             return Err(OciError::NotServed {
