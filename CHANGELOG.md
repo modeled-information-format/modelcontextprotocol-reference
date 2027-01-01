@@ -61,7 +61,8 @@ change when it takes that version. The update script of a project lists these en
 - With `content-oci-fetch`, a mount can name a registry as its source. The server starts skopeo for each registry that
   `--mount-registry` allows, with a cleared environment, a time limit, and a size limit, and keeps nothing that skopeo
   prints. The options `--mount-scratch`, `--mount-auth-file`, `--mount-policy`, `--mount-registries-d`, and
-  `--mount-fetch-seconds` steer the fetch. A client cannot mount from a registry at run time.
+  `--mount-fetch-seconds` steer the fetch. A client cannot mount from a registry at run time. For a mount with a
+  `key`, the server writes the signature policy for skopeo from that key, and uses no policy of the operator.
 - `fetch.Dockerfile` builds a second image with the program and skopeo, and the page
   [Serve an artifact from a registry](docs/how-to/serve-from-a-registry.md) gives the steps. No check builds or scans
   that image yet.

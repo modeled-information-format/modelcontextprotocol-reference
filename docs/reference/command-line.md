@@ -215,8 +215,8 @@ a mount that cannot be served. It does not excuse a wrong mount, manifest, or di
 | `--mount-registry HOST` | None | Give it once for each registry | Allow a fetch from this registry |
 | `--mount-scratch FOLDER` | The folder for temporary files of the system | No colon in the path | Where the folder of each fetch is made |
 | `--mount-auth-file FILE` | None | None | The file of registry credentials that skopeo reads |
-| `--mount-policy FILE` | The policy of the system | A mount of a registry with a `key` needs it | The signature policy that skopeo applies |
-| `--mount-registries-d FOLDER` | The folder of the system | None | The folder that tells skopeo where signatures are |
+| `--mount-policy FILE` | The policy of the system | Not used for a mount with a `key` | The signature policy that skopeo applies to a mount without a `key` |
+| `--mount-registries-d FOLDER` | The folder of the system. For a mount with a `key`, a folder that the server writes | None | The folder that tells skopeo where signatures are |
 | `--mount-fetch-seconds SECONDS` | 300 | None | Stop a fetch that takes longer |
 <!-- end: content-oci-fetch -->
 <!-- end: content-oci -->

@@ -176,11 +176,6 @@ pub enum OciError {
         /// The host of the source, with its port.
         host: String,
     },
-    /// A mount of a registry names a key, and the operator gave no signature policy.
-    #[error(
-        "the mount names a key and its source is a registry, where skopeo checks the signature: give its policy file with --mount-policy"
-    )]
-    NoPolicy,
     /// The folder for the fetches cannot be used.
     #[error("the folder of --mount-scratch cannot be used: {reason}")]
     NoScratch {

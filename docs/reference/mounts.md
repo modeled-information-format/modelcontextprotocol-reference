@@ -2,7 +2,7 @@
 id: a6b43b9c-bf0a-4893-babe-72cb3af1ed6d
 type: semantic
 created: '2026-12-31T19:00:00Z'
-modified: '2026-12-31T23:40:00Z'
+modified: '2026-12-31T23:55:00Z'
 namespace: reference/mcp-server
 diataxis_type: reference
 title: "Mounts"
@@ -86,8 +86,8 @@ it.
 | `--mount-registry HOST` | None | Allow a fetch from this registry: the host, with its port if it has one. Give it once for each registry. A mount of another registry stops the server with [`mount-invalid`](errors.md#mount-invalid), before skopeo starts |
 | `--mount-scratch FOLDER` | The folder for temporary files of the system | Where the folder of each fetch is made. Its path has no colon. Only the user of the server can read the folder of a fetch, and the server removes it, also after a failure |
 | `--mount-auth-file FILE` | None | The file of registry credentials that skopeo reads. The server passes the path and never reads the file |
-| `--mount-policy FILE` | The policy of the system | The signature policy that skopeo applies. The server never turns the policy off |
-| `--mount-registries-d FOLDER` | The folder of the system | The `registries.d` folder that tells skopeo where signatures are |
+| `--mount-policy FILE` | The policy of the system | The signature policy that skopeo applies to a mount without a `key`. The server never turns the policy off. A mount with a `key` does not use this file |
+| `--mount-registries-d FOLDER` | The folder of the system. For a mount with a `key`, a folder that the server writes | The `registries.d` folder that tells skopeo where signatures are |
 | `--mount-fetch-seconds SECONDS` | 300 | Stop a fetch that takes longer |
 
 The options have no variable, and none of them holds a secret.
@@ -100,9 +100,21 @@ What the server does for safety:
 - A fetch that writes more than twice `--max-mount-bytes` is stopped.
 - The bytes that skopeo wrote are checked against the digest of the mount, as for every layout.
 
-For a mount of a registry with a `key`, skopeo checks the signature, by the policy. Such a mount needs
-`--mount-policy`, and the policy has to name the key: the server does not read the key itself, because the
-folder that skopeo writes holds no signature. A client cannot mount from a registry at run time.
+For a mount of a registry with a `key`, skopeo checks the signature, by a policy that the server writes:
+
+- The server reads the key file before it starts skopeo. A file that is missing, or that holds no key of the
+  [kind that is checked](#signatures), stops the server with [`artifact-invalid`](errors.md#artifact-invalid).
+- The policy refuses everything but the repository of the mount, and accepts that only with a cosign signature
+  under the key. It holds the key itself, and not the path of its file.
+- The policy is in the folder of the fetch. `--mount-policy` is not used for such a mount, so no policy of the
+  operator can accept what the key did not sign.
+- Without `--mount-registries-d`, the server also writes the file that tells skopeo to look for the signature
+  beside the artifact, where cosign puts it.
+
+The rules of the format and of the key are those of [Signatures](#signatures). skopeo also checks that the
+signature names the repository of the mount.
+
+A client cannot mount from a registry at run time.
 
 ## Forms
 
@@ -148,6 +160,7 @@ The limits have no variable.
 ## Signatures
 
 A mount with a `key` is served only when its layout holds a cosign signature of the artifact that the key made.
+For a registry, [skopeo checks the signature](#a-registry-as-the-source).
 
 | What | Rule |
 |---|---|

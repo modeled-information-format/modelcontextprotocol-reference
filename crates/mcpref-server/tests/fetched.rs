@@ -165,6 +165,41 @@ mod fetched {
     }
 
     #[test]
+    fn a_mount_of_a_registry_with_a_key_that_is_no_file_stops_the_server_whatever_the_policy_says()
+    {
+        let scene = Scene::new("no-key");
+        let mount = format!("{},key=/no/such/key.pub", scene.mount());
+        // A policy of the operator that accepts everything does not stand in for the key.
+        let policy = scene.root.join("operator-policy.json");
+        fs::write(
+            &policy,
+            r#"{"default":[{"type":"insecureAcceptAnything"}]}"#,
+        )
+        .unwrap();
+        let policy = policy.display().to_string();
+        let options = [
+            "--mount",
+            &mount,
+            "--mount-registry",
+            "registry.example",
+            "--mount-policy",
+            &policy,
+            "--skip-bad-content",
+        ];
+        let output = scene.run(&options, true);
+        assert_eq!(output.status.code(), Some(4));
+        assert_eq!(output.stdout, b"");
+        let (kind, detail) = problem(&output);
+        assert_eq!(kind, "artifact-invalid");
+        assert!(
+            detail.contains("the key of a mount cannot be used"),
+            "{detail}"
+        );
+        assert!(!scene.root.join("arguments").exists());
+        assert_eq!(scene.left(), 0);
+    }
+
+    #[test]
     fn a_program_without_skopeo_says_so_and_stops() {
         let scene = Scene::new("no-skopeo");
         let mount = scene.mount();

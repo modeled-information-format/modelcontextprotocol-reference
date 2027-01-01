@@ -106,7 +106,9 @@ After this phase an operator can require a signature and fetch from a registry.
   secret, the environment that it receives, and its arguments. A test in `just gate` fetches a signed artifact
   from a local registry with the real skopeo (4.5 to 4.7, 5.3). Corrected when built: the test with the real
   skopeo is `fetch_real` in `mcpref-content-oci`. It is ignored in an ordinary run, and the release level runs
-  it, because it needs `skopeo`, `cosign`, and Docker with the image `registry:2`
+  it, because it needs `skopeo`, `cosign`, and Docker with the image `registry:2`. Corrected after the review:
+  for a mount with a key, the server writes the policy from the key, and the test also fetches an unsigned
+  artifact and one that another key signed, which are both refused
 - [x] 3.5 The second container image, with the server and skopeo, its scan, and the how-to page for a
   registry (8.6, 9.1). **Not done: the scan.** The computer of the build has no image scanner and could pull
   nothing. `fetch.Dockerfile` was built once there for ARM64 with a stand-in for the program, and skopeo fetched

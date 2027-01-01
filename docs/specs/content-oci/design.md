@@ -295,7 +295,18 @@ Corrected when built, from the second spike:
   and fetches it with a policy for that key, with a policy for another key, and without the `registries.d`
   folder. Only the first fetch may succeed. A missing program fails the test. The registry of the test speaks
   HTTP, so the test puts `--src-tls-verify=false` in front of skopeo. The server never passes that option.
-- A mount of a registry with a key needs `--mount-policy`. The server cannot check the key itself there.
+- **Corrected after the review of phase 3.** A mount of a registry with a key first needed `--mount-policy`, and
+  the server never used the key: a policy that accepted everything let an unsigned artifact in. The owner
+  decided that the server writes the policy from the key. `Fetch::fetch` reads the key before it starts skopeo,
+  and writes `policy.json` into the folder of the fetch: the default is `reject`, and the one scope under
+  `docker` is the repository of the mount, with `sigstoreSigned`, `keyData`, and `matchRepository`. `keyData`
+  holds the key that was checked, so no path can lead to another file later. The policy of the operator goes
+  to skopeo only for a mount without a key. Without `--mount-registries-d`, the crate also writes
+  `registries.d/default.yaml` with `use-sigstore-attachments: true`, because skopeo finds no cosign signature
+  without it. That file only tells skopeo where to look, so it cannot weaken the check. The test `fetch_real`
+  shows with the real skopeo that an unsigned artifact and one that another key signed are both refused while
+  a policy of the operator accepts everything. `keyData` was confirmed by that test with skopeo 1.25.2, and
+  not in the source of containers/image, which is not on the computer of the build.
 - **Left open.** A client cannot mount from a registry at run time: `Runtime::mount` gets
   `OciError::NotFetched` from `Limits::tree`. The fetch at run time needs the allowlist of registries beside
   the allowlist of sources, and a decision on how long a call may wait.
@@ -317,7 +328,7 @@ registry on the computer of the build, `cosign save --dir` wrote a layout, and s
 artifact with a policy. What the spike read in the source is what the tools do. The saved layout is the fixture
 `crates/mcpref-content-oci/tests/fixtures/cosign-3.1.7`, with the public half of a key that was thrown away.
 
-- **Registry.** skopeo checks, by the policy file. The crate only makes sure the policy stays on. (5.3)
+- **Registry.** skopeo checks, by a policy that the crate writes from the key of the mount. (5.3)
 - **Layout.** `Limits::tree` checks the signature of a mount with a key before it reads the artifact, so every
   caller of the one way to the files gets the check. `signatures` in the layout reader finds the manifest that
   `index.json` marks with the annotation `kind` and the value `dev.cosignproject.cosign/sigs`, and reads each

@@ -2,7 +2,7 @@
 id: 306cae8e-6152-4929-8190-c3f82eb8cc3c
 type: semantic
 created: '2026-12-31T06:30:00Z'
-modified: '2026-12-31T18:00:00Z'
+modified: '2026-12-31T23:55:00Z'
 namespace: specs/mcp-server
 title: "Requirements: OCI artifacts named by argument"
 description: "What the optional feature content-oci must do."
@@ -130,8 +130,9 @@ images.*
   the layout against that key and against the digest of the manifest.
 - 5.2 IF a mount names a key and its artifact has no valid signature, THEN THE server SHALL refuse the mount.
   `--skip-bad-content` SHALL NOT change that.
-- 5.3 WHEN a source is a registry reference, THE signature check SHALL be skopeo's, by the policy file that the
-  operator supplies.
+- 5.3 WHEN a source is a registry reference and the mount names a public key, THE signature check SHALL be
+  skopeo's, by a policy that the server writes from that key. The policy SHALL refuse everything but the
+  repository of the mount with a signature under the key, and no file of the operator SHALL replace it.
 - 5.4 THE first version SHALL check signatures made with a key. Keyless signing is out of scope.
 
 ## 6. Limits and the log

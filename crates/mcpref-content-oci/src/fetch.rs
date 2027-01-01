@@ -3,6 +3,10 @@
 //! The crate starts skopeo and waits for it. It keeps nothing that skopeo prints, gives it no
 //! credential, and never turns off its signature policy. The layout that skopeo writes is read as
 //! any other, so every byte is still checked against the digest of the mount.
+//!
+//! For a mount with a key, the crate writes the signature policy itself, from that key. The policy
+//! of the operator is for a mount without a key only, so no file of the operator can make skopeo
+//! accept what the key did not sign.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -11,12 +15,20 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::{Limits, Mount, OciError};
+use base64::Engine as _;
+use base64::engine::general_purpose::STANDARD;
+use serde_json::json;
+
+use crate::{Key, Limits, Mount, OciError};
 
 /// How often the crate looks at a fetch that runs.
 const PAUSE: Duration = Duration::from_millis(50);
 /// How deep the folders of a layout go, at most, when their size is added up.
 const DEPTH: usize = 6;
+/// What tells skopeo that the signature of an artifact is beside it in the registry.
+const ATTACHMENTS: &str = "default-docker:\n  use-sigstore-attachments: true\n";
+/// The signature policy and the `registries.d` folder that skopeo gets, if it gets any.
+type Files = (Option<PathBuf>, Option<PathBuf>);
 /// Numbers the folders that one process makes.
 static MADE: AtomicU64 = AtomicU64::new(0);
 
@@ -62,14 +74,17 @@ impl Fetch {
         self
     }
 
-    /// Gives skopeo this signature policy in place of the policy of the system.
+    /// Gives skopeo this signature policy in place of the policy of the system, for a mount without
+    /// a key. For a mount with a key, the crate writes the policy.
     #[must_use]
     pub fn policy(mut self, file: Option<PathBuf>) -> Self {
         self.policy = file;
         self
     }
 
-    /// Gives skopeo this `registries.d` folder, which says where it looks for signatures.
+    /// Gives skopeo this `registries.d` folder, which says where it looks for signatures. Without
+    /// it, the crate writes one for a mount with a key, which says that a signature is beside the
+    /// artifact, where cosign puts it.
     #[must_use]
     pub fn lookaside(mut self, folder: Option<PathBuf>) -> Self {
         self.lookaside = folder;
@@ -87,9 +102,8 @@ impl Fetch {
     ///
     /// # Errors
     ///
-    /// [`OciError::NotARegistry`] for a mount of a folder, [`OciError::RegistryNotAllowed`] when
-    /// the registry is not one of those that the operator allows, and
-    /// [`OciError::NoPolicy`] when the mount names a key and the operator gave no policy.
+    /// [`OciError::NotARegistry`] for a mount of a folder, and [`OciError::RegistryNotAllowed`]
+    /// when the registry is not one of those that the operator allows.
     pub fn allow(&self, mount: &Mount) -> Result<(), OciError> {
         let Some(reference) = &mount.registry else {
             return Err(OciError::NotARegistry);
@@ -99,10 +113,6 @@ impl Fetch {
             return Err(OciError::RegistryNotAllowed {
                 host: host.to_owned(),
             });
-        }
-        if mount.key.is_some() && self.policy.is_none() {
-            // The layout that skopeo writes holds no signature, so only its policy can check one.
-            return Err(OciError::NoPolicy);
         }
         Ok(())
     }
@@ -114,22 +124,29 @@ impl Fetch {
     ///
     /// # Errors
     ///
-    /// What [`Self::allow`] returns, before skopeo is started. Then [`OciError::NoScratch`],
+    /// What [`Self::allow`] returns, and [`OciError::BadKey`] when the key of the mount cannot be
+    /// used, both before skopeo is started. Then [`OciError::NoScratch`],
     /// [`OciError::NoSkopeo`], [`OciError::FetchTooSlow`], [`OciError::FetchTooLarge`], and
     /// [`OciError::FetchFailed`]. No error repeats what skopeo printed. The folder is removed
     /// after each of them.
     pub fn fetch(&self, mount: &Mount, limits: &Limits) -> Result<Fetched, OciError> {
         self.allow(mount)?;
         let reference = mount.registry.as_deref().ok_or(OciError::NotARegistry)?;
+        let key = mount.key.as_deref().map(Key::read).transpose()?;
         let folder = self.folder()?;
         let layout = folder.0.join("layout");
-        let mut skopeo = self.command(reference, mount, &layout);
+        let files = match &key {
+            Some(key) => self.signed(&folder.0, reference, key)?,
+            None => (self.policy.clone(), self.lookaside.clone()),
+        };
+        let mut skopeo = self.command(reference, mount, &layout, files);
         let child = skopeo.spawn().map_err(|_| OciError::NoSkopeo)?;
         self.watch(child, &folder.0, limits.bytes.saturating_mul(2))?;
         let mut fetched = mount.clone();
         fetched.folder = layout;
         fetched.registry = None;
-        // The policy of skopeo checked the signature, and the layout holds none.
+        // The policy that was written from the key made skopeo check the signature, and the
+        // layout holds none.
         fetched.key = None;
         Ok(Fetched {
             mount: fetched,
@@ -157,14 +174,43 @@ impl Fetch {
         Ok(Scratch(folder))
     }
 
+    /// Writes, into the folder of a fetch, the signature policy for a mount with a key, and gives
+    /// the policy and the `registries.d` folder for skopeo. The policy refuses everything but the
+    /// repository of the mount, and takes that only with a signature under the key.
+    fn signed(&self, folder: &Path, reference: &str, key: &Key) -> Result<Files, OciError> {
+        let unwritten = |_| OciError::NoScratch {
+            reason: "no file can be written in it",
+        };
+        let rule = json!({
+            "type": "sigstoreSigned",
+            // The key that was checked, and not a path that could lead to another file later.
+            "keyData": STANDARD.encode(key.text()),
+            "signedIdentity": { "type": "matchRepository" },
+        });
+        let policy = json!({
+            "default": [{ "type": "reject" }],
+            "transports": { "docker": { reference: [rule] } },
+        });
+        let file = folder.join("policy.json");
+        fs::write(&file, policy.to_string()).map_err(unwritten)?;
+        if self.lookaside.is_some() {
+            return Ok((Some(file), self.lookaside.clone()));
+        }
+        let lookaside = folder.join("registries.d");
+        fs::create_dir(&lookaside).map_err(unwritten)?;
+        fs::write(lookaside.join("default.yaml"), ATTACHMENTS).map_err(unwritten)?;
+        Ok((Some(file), Some(lookaside)))
+    }
+
     /// The command that copies the artifact. The reference is one argument, and no argument holds a
     /// credential. The environment is empty but for what skopeo needs to find its files.
-    fn command(&self, reference: &str, mount: &Mount, layout: &Path) -> Command {
+    fn command(&self, reference: &str, mount: &Mount, layout: &Path, files: Files) -> Command {
         let mut skopeo = Command::new(&self.program);
         skopeo.arg("copy");
+        let (policy, lookaside) = files;
         let files = [
-            ("--policy", &self.policy),
-            ("--registries.d", &self.lookaside),
+            ("--policy", &policy),
+            ("--registries.d", &lookaside),
             ("--authfile", &self.auth_file),
         ];
         for (option, file) in files {

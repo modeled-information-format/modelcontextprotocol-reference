@@ -107,39 +107,16 @@ error never repeats what skopeo printed. To see it, run the same `skopeo copy` y
 
 ## Require a signature
 
-1. Write a policy that accepts only what your key signed, in `policy.json`. Replace `/keys/cosign.pub` with the
-   full path of your public key.
-
-   ```json
-   {
-     "default": [{ "type": "reject" }],
-     "transports": {
-       "docker": {
-         "registry.example": [
-           { "type": "sigstoreSigned", "keyPath": "/keys/cosign.pub", "signedIdentity": { "type": "matchRepository" } }
-         ]
-       }
-     }
-   }
-   ```
-
-2. Tell skopeo where the signatures are, in `registries.d/default.yaml`.
-
-   ```yaml
-   default-docker:
-     use-sigstore-attachments: true
-   ```
-
-3. Name the key in the mount, and give both to the server.
+1. Name your public key in the mount, with its full path.
 
    ```sh
    cargo run -- stdio \
        --mount "type=oci,source=registry.example/team/handbook@$DIGEST,domain=handbook,key=/keys/cosign.pub" \
-       --mount-registry registry.example \
-       --mount-policy "$PWD/policy.json" --mount-registries-d "$PWD/registries.d"
+       --mount-registry registry.example
    ```
 
-The server now starts only if the key signed the artifact.
+The server now starts only if the key signed the artifact. It writes the signature policy for skopeo from the
+key, and uses no policy of yours for this mount.
 
 ## Serve it from a container
 
@@ -167,14 +144,15 @@ The image of the program alone holds no skopeo. A second image adds the program 
        --mount-registry registry.example
    ```
 
-4. For a signature, add the three files as read-only volumes, and name them as in
-   [Require a signature](#require-a-signature). The policy of this image accepts an artifact without a signature
-   unless you give `--mount-policy`.
+4. For a signature, add the key as a read-only volume, and name it in the mount as in
+   [Require a signature](#require-a-signature).
 
    ```sh
-   --volume "$PWD/policy.json:/policy.json:ro" --volume "$PWD/registries.d:/registries.d:ro" \
    --volume "$PWD/cosign.pub:/keys/cosign.pub:ro"
    ```
+
+   The policy of this image accepts an artifact without a signature. So a mount without a `key` is served
+   unsigned, unless you give a policy of your own with `--mount-policy`.
 
 The checks of this project do not build or scan the second image. Scan it with the scanner that you use for your
 other images before you run it.
