@@ -3,11 +3,22 @@
 #[cfg(test)]
 mod runtime_mounts {
     use std::fs;
-    use std::io::Write;
+    use std::io::{BufRead, BufReader, Write};
     use std::path::{Path, PathBuf};
-    use std::process::{Command, Output, Stdio};
+    use std::process::{Child, ChildStdin, ChildStdout, Command, Output, Stdio};
 
+    use mcpref_content_oci::Digest;
     use serde_json::{Value, json};
+
+    const PROMPT: &str = "---\ndescription: Sums up a text\n---\nSum up the text.\n";
+    const SKILL: &str = "---\nname: review-text\ndescription: Reviews a text\n---\nSteps\n";
+
+    /// A pack with one file of each kind, in the layout of a content folder.
+    const PACK: [(&str, &str); 3] = [
+        ("prompts/summarize.md", PROMPT),
+        ("resources/guides/start.md", "Start with the guide."),
+        ("skills/review-text/SKILL.md", SKILL),
+    ];
 
     /// A folder for one test.
     fn folder(name: &str) -> PathBuf {
@@ -185,5 +196,347 @@ mod runtime_mounts {
         let (kind, detail) = problem(&output);
         assert_eq!(kind, "runtime-mounts-refused");
         assert!(detail.contains("several copies"), "{detail}");
+    }
+
+    /// A layout in this folder with one manifest, whose layers are plain files with these paths and
+    /// contents. It gives the source of a mount: the folder with the digest.
+    fn layout(folder: &Path, files: &[(&str, &str)]) -> String {
+        let blobs = folder.join("blobs/sha256");
+        fs::create_dir_all(&blobs).unwrap();
+        let store = |bytes: &[u8]| {
+            let digest = Digest::of(bytes);
+            fs::write(blobs.join(digest.hex()), bytes).unwrap();
+            digest
+        };
+        let layers: Vec<String> = files
+            .iter()
+            .map(|(path, text)| {
+                let digest = store(text.as_bytes());
+                format!(
+                    r#"{{"mediaType":"text/markdown","digest":"{digest}","annotations":{{"org.opencontainers.image.title":"{path}"}}}}"#
+                )
+            })
+            .collect();
+        let manifest =
+            store(format!(r#"{{"schemaVersion":2,"layers":[{}]}}"#, layers.join(",")).as_bytes());
+        fs::write(
+            folder.join("oci-layout"),
+            r#"{"imageLayoutVersion":"1.0.0"}"#,
+        )
+        .unwrap();
+        let index = format!(r#"{{"manifests":[{{"digest":"{manifest}"}}]}}"#);
+        fs::write(folder.join("index.json"), index).unwrap();
+        format!("{}@{manifest}", folder.display())
+    }
+
+    /// A program that is asked one request at a time, so that each request sees what the one before
+    /// it left.
+    struct Session {
+        child: Child,
+        input: ChildStdin,
+        output: BufReader<ChildStdout>,
+        asked: u64,
+        /// What the program said without being asked.
+        notices: Vec<Value>,
+    }
+
+    impl Session {
+        /// Starts the program over standard input and output, with the tools that write and with
+        /// mounting at run time from the folder `allowed` of this root.
+        fn start(root: &Path, more: &[&str]) -> Self {
+            let writing = writing(root);
+            let allowed = root.join("allowed");
+            fs::create_dir_all(&allowed).unwrap();
+            let mut child = Command::new(env!("CARGO_BIN_EXE_mcpref-server"))
+                .arg("stdio")
+                .args(&writing)
+                .args(["--allow-runtime-mounts", "--runtime-source"])
+                .arg(&allowed)
+                .args(more)
+                .env_remove("MCPREF_MOUNT")
+                .env_remove("MCPREF_MOUNTS_FILE")
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap();
+            Self {
+                input: child.stdin.take().unwrap(),
+                output: BufReader::new(child.stdout.take().unwrap()),
+                child,
+                asked: 0,
+                notices: Vec::new(),
+            }
+        }
+
+        /// Sends a request without waiting for its answer, and gives its ID.
+        fn send(&mut self, method: &str, mut params: Value) -> u64 {
+            params["_meta"] = json!({
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientInfo": {"name": "test", "version": "1"},
+                "io.modelcontextprotocol/clientCapabilities": {},
+            });
+            self.asked += 1;
+            let id = self.asked;
+            let line = json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params});
+            writeln!(self.input, "{line}").unwrap();
+            id
+        }
+
+        /// The next line that the program writes. It is empty when the program has stopped.
+        fn line(&mut self) -> Value {
+            let mut line = String::new();
+            self.output.read_line(&mut line).unwrap();
+            serde_json::from_str(&line).unwrap_or_default()
+        }
+
+        /// Sends a request and waits for its answer.
+        fn ask(&mut self, method: &str, params: Value) -> Value {
+            let id = self.send(method, params);
+            let mut said = self.line();
+            while said["id"] != id {
+                assert!(!said.is_null(), "the program stopped: {}", self.log());
+                self.notices.push(said);
+                said = self.line();
+            }
+            said
+        }
+
+        /// Calls a tool. It gives whether the call failed, and what the tool said.
+        fn call(&mut self, name: &str, arguments: &Value) -> (bool, String) {
+            let answer = self.ask("tools/call", json!({"name": name, "arguments": arguments}));
+            let result = &answer["result"];
+            let failed = answer["error"].is_object() || result["isError"] == true;
+            let said = result["content"][0]["text"].as_str();
+            let said = said.or_else(|| answer["error"]["message"].as_str());
+            (failed, said.unwrap_or_default().to_owned())
+        }
+
+        fn mount(&mut self, source: &str, domain: &str) -> (bool, String) {
+            self.call(
+                "mount_artifact",
+                &json!({"source": source, "domain": domain}),
+            )
+        }
+
+        fn unmount(&mut self, domain: &str) -> (bool, String) {
+            self.call("unmount_artifact", &json!({"domain": domain}))
+        }
+
+        /// Everything that the program serves: the URIs of the resources and of the skills, and the
+        /// names of the prompts and of the tools.
+        fn served(&mut self) -> Vec<String> {
+            let mut served = Vec::new();
+            for (method, list, name) in [
+                ("resources/list", "resources", "uri"),
+                ("prompts/list", "prompts", "name"),
+                ("skills/list", "skills", "uri"),
+                ("tools/list", "tools", "name"),
+            ] {
+                let answer = self.ask(method, json!({}));
+                let all = answer["result"][list].as_array().unwrap().iter();
+                served.extend(all.map(|one| format!("{list}: {}", one[name].as_str().unwrap())));
+            }
+            served
+        }
+
+        /// Stops the program, and gives what it wrote to standard error.
+        fn log(&mut self) -> String {
+            let _ = self.child.kill();
+            let mut log = String::new();
+            if let Some(mut error) = self.child.stderr.take() {
+                let _ = std::io::Read::read_to_string(&mut error, &mut log);
+            }
+            log
+        }
+    }
+
+    impl Drop for Session {
+        fn drop(&mut self) {
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+        }
+    }
+
+    /// A root with a pack below the folder `allowed`, and the option for a mount of the start named
+    /// `fixed`. It gives the root, the source of the pack, and the mount.
+    fn prepared(name: &str) -> (PathBuf, String, String) {
+        let root = folder(name);
+        let pack = layout(&root.join("allowed/pack"), &PACK);
+        let fixed = layout(&root.join("fixed"), &[("resources/first.md", "first")]);
+        (root, pack, format!("type=oci,source={fixed},domain=fixed"))
+    }
+
+    #[test]
+    fn with_the_switch_both_tools_are_listed() {
+        let (root, _, _) = prepared("on");
+        let mut session = Session::start(&root, &[]);
+        let served = session.served();
+        for tool in ["tools: mount_artifact", "tools: unmount_artifact"] {
+            assert!(served.contains(&tool.to_owned()), "{served:?}");
+        }
+    }
+
+    #[test]
+    fn a_mount_adds_a_domain_to_every_list_and_an_unmount_takes_it_away() {
+        let (root, pack, fixed) = prepared("mount");
+        let mut session = Session::start(&root, &["--mount", &fixed]);
+        let before = session.served();
+        assert!(
+            before.contains(&"resources: content:///fixed/first.md".to_owned()),
+            "{before:?}"
+        );
+        let (failed, said) = session.mount(&pack, "pack");
+        assert!(!failed, "{said}");
+        assert!(
+            said.contains("mounted the domain 'pack' from sha256:"),
+            "{said}"
+        );
+        assert!(said.contains("lost when the server stops"), "{said}");
+        let with = session.served();
+        for added in [
+            "resources: content:///pack/guides/start.md",
+            "resources: skill://pack/review-text/SKILL.md",
+            "prompts: pack_summarize",
+            "skills: skill://pack/review-text/SKILL.md",
+        ] {
+            assert!(with.contains(&added.to_owned()), "{added}: {with:?}");
+        }
+        assert_eq!(with.len(), before.len() + 4, "{with:?}");
+        let read = session.ask(
+            "resources/read",
+            json!({"uri": "content:///pack/guides/start.md"}),
+        );
+        assert_eq!(
+            read["result"]["contents"][0]["text"], "Start with the guide.",
+            "{read}"
+        );
+        let (failed, said) = session.unmount("pack");
+        assert!(!failed, "{said}");
+        assert!(said.contains("removed the domain 'pack'"), "{said}");
+        assert_eq!(session.served(), before);
+        let gone = session.ask(
+            "resources/read",
+            json!({"uri": "content:///pack/guides/start.md"}),
+        );
+        assert!(gone["error"].is_object(), "{gone}");
+    }
+
+    /// One test for each refusal. After each one, the program serves exactly what it served before.
+    #[test]
+    fn a_request_that_is_refused_leaves_every_list_as_it_was() {
+        let (root, pack, fixed) = prepared("refused");
+        // A layout that every other rule accepts, in a folder that the operator did not allow.
+        let outside = layout(&root.join("outside"), &PACK);
+        let through = outside.replace("outside", "allowed/../outside");
+        let hidden = layout(
+            &root.join("allowed/hidden"),
+            &[("resources/a.md", "a"), ("resources/.env", "hidden")],
+        );
+        let same = layout(&root.join("allowed/same"), &[("guide.md", "another")]);
+        let (place, digest) = pack.rsplit_once('@').unwrap();
+        let other_digest = format!("{place}@{}", Digest::of(b"another"));
+        // The content folder gives `content:///taken/guide.md`, as a mount of the domain `taken` would.
+        let content = root.join("content");
+        fs::create_dir_all(content.join("resources/taken")).unwrap();
+        fs::write(content.join("resources/taken/guide.md"), "of the folder").unwrap();
+        let content = content.to_str().unwrap();
+        let mut session = Session::start(&root, &["--mount", &fixed, "--content", content]);
+        let (failed, said) = session.mount(&pack, "kept");
+        assert!(!failed, "{said}");
+        let before = session.served();
+        let mount = |source: &str, domain: &str| json!({"source": source, "domain": domain});
+        let refusals = [
+            // A source off the allowlist.
+            (
+                "mount_artifact",
+                mount(&outside, "pack"),
+                "not under a source",
+            ),
+            (
+                "mount_artifact",
+                mount(&through, "pack"),
+                "not under a source",
+            ),
+            // A domain that exists: one of the start, and one of a request.
+            (
+                "mount_artifact",
+                mount(&pack, "fixed"),
+                "there is a domain 'fixed' already",
+            ),
+            (
+                "mount_artifact",
+                mount(&pack, "kept"),
+                "there is a domain 'kept' already",
+            ),
+            // A domain of the start.
+            (
+                "unmount_artifact",
+                json!({"domain": "fixed"}),
+                "only the operator can remove it",
+            ),
+            (
+                "unmount_artifact",
+                json!({"domain": "nowhere"}),
+                "there is no domain 'nowhere'",
+            ),
+            // The rules of a mount of the start.
+            ("mount_artifact", mount(place, "pack"), "no sha256 digest"),
+            (
+                "mount_artifact",
+                mount(&other_digest, "pack"),
+                "no manifest with the digest",
+            ),
+            ("mount_artifact", mount(&pack, "Not_A_Domain"), "lower-case"),
+            ("mount_artifact", mount(&hidden, "pack"), "cannot be served"),
+            // A name that another source gives.
+            (
+                "mount_artifact",
+                json!({"source": same, "domain": "taken", "kind": "resources"}),
+                "both give the resource 'content:///taken/guide.md'",
+            ),
+            // A request cannot name a key.
+            (
+                "mount_artifact",
+                json!({"source": pack, "domain": "pack", "key": "/keys/cosign.pub"}),
+                "",
+            ),
+        ];
+        for (tool, arguments, word) in refusals {
+            let (failed, said) = session.call(tool, &arguments);
+            assert!(failed, "{arguments}: {said}");
+            assert!(said.contains(word), "{arguments}: {said}");
+            assert_eq!(session.served(), before, "{arguments}");
+        }
+        assert!(digest.starts_with("sha256:"));
+        // What was refused can still be mounted as the rules allow.
+        let (failed, said) = session.mount(&pack, "pack");
+        assert!(!failed, "{said}");
+    }
+
+    #[test]
+    fn a_request_is_refused_while_the_operator_requires_a_signature_that_cannot_be_checked() {
+        let (root, pack, _) = prepared("signature");
+        let key = root.join("cosign.pub");
+        fs::write(&key, "invented").unwrap();
+        let mut session = Session::start(&root, &["--runtime-key", key.to_str().unwrap()]);
+        let before = session.served();
+        let (failed, said) = session.mount(&pack, "pack");
+        assert!(failed, "{said}");
+        assert!(said.contains("cannot check a signature yet"), "{said}");
+        assert_eq!(session.served(), before);
+    }
+
+    #[test]
+    fn a_request_past_the_limit_on_mounts_is_refused() {
+        let (root, pack, fixed) = prepared("limit");
+        let mut session = Session::start(&root, &["--mount", &fixed, "--max-mounts", "2"]);
+        let (failed, said) = session.mount(&pack, "second");
+        assert!(!failed, "{said}");
+        let before = session.served();
+        let (failed, said) = session.mount(&pack, "third");
+        assert!(failed, "{said}");
+        assert!(said.contains("the limit is 2"), "{said}");
+        assert_eq!(session.served(), before);
     }
 }

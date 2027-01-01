@@ -140,6 +140,48 @@ pub enum OciError {
         /// The source of the request without its digest, shortened.
         place: String,
     },
+    /// The operator asked for a signature on every mount at run time, and none can be checked.
+    #[error(
+        "the operator requires a signature on every mount at run time, and this version cannot check a signature yet: nothing was mounted"
+    )]
+    SignatureNotChecked,
+    /// A mount at run time would give a name or a URI that another source gives too.
+    #[error(
+        "the mount and another source of the server both give {what}: give the mount another domain"
+    )]
+    Clash {
+        /// What both give, such as a resource with its URI.
+        what: String,
+    },
+    /// Some content of an artifact cannot be served, so a request for it is refused.
+    #[error(
+        "{count} files of the artifact for the domain '{domain}' cannot be served, so nothing was mounted:{files}"
+    )]
+    NotServed {
+        /// The domain of the request.
+        domain: String,
+        /// How many files cannot be served.
+        count: usize,
+        /// The first of them, each on a line with its reason.
+        files: String,
+    },
+    /// The caller gave the request up before the mount was made.
+    #[error("the request was given up, and nothing was mounted")]
+    GivenUp,
+    /// No domain has this name.
+    #[error("there is no domain '{domain}': name a domain that was mounted at run time")]
+    NoSuchDomain {
+        /// The domain, shortened.
+        domain: String,
+    },
+    /// The domain was mounted when the server started, so no request can remove it.
+    #[error(
+        "the domain '{domain}' was mounted when the server started: only the operator can remove it"
+    )]
+    StartUpDomain {
+        /// The domain.
+        domain: String,
+    },
     /// The bytes are not what the digest names.
     #[error(
         "the content has the digest '{found}', not '{expected}': fetch the artifact again, or correct the digest"

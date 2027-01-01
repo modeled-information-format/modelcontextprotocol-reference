@@ -67,6 +67,13 @@ impl Feature for Tools {
         builder: ServerBuilder,
     ) -> Result<ServerBuilder, StartError> {
         let logs = LogOptions::from_arg_matches(options).map_err(StartError::parts)?;
+        let mut offered = Registry::new();
+        built_in(app, &mut offered);
+        // only: content-oci
+        // The tools that mount at run time are offered only when the operator turns them on.
+        #[cfg(feature = "content-oci")]
+        super::content_oci::runtime_tools::offer(options, &mut offered);
+        // end: content-oci
         let options = ToolOptions::from_arg_matches(options).map_err(StartError::parts)?;
         let audit = match (options.allow_writes, &options.audit_file) {
             (false, _) => None,
@@ -85,9 +92,7 @@ impl Feature for Tools {
             characters: options.max_result_characters,
             calls: options.max_calls,
         };
-        let tools = registry(app)
-            .offer(limits, audit)
-            .map_err(StartError::parts)?;
+        let tools = offered.offer(limits, audit).map_err(StartError::parts)?;
         Ok(builder.tools(Arc::new(tools)))
     }
 }
@@ -109,8 +114,17 @@ fn private() -> OpenOptions {
 /// Every tool that is built in, on or off: the project's own first, then the template's.
 pub(crate) fn registry(app: &App) -> Registry {
     let mut registry = Registry::new();
-    for register in app.tools.iter().chain(TOOLS) {
-        register(&mut registry);
-    }
+    built_in(app, &mut registry);
+    // only: content-oci
+    #[cfg(feature = "content-oci")]
+    super::content_oci::runtime_tools::register(&mut registry);
+    // end: content-oci
     registry
+}
+
+/// Adds the tools of the crates that hold tools: the project's own first, then the template's.
+fn built_in(app: &App, registry: &mut Registry) {
+    for register in app.tools.iter().chain(TOOLS) {
+        register(registry);
+    }
 }
