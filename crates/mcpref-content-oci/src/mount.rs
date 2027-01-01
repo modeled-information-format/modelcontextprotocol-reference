@@ -113,6 +113,29 @@ impl Written {
     }
 }
 
+/// What is wrong with the file of mounts, in words that this crate wrote.
+///
+/// The file may hold a path or a name that is private, and the message of the TOML reader repeats
+/// words of the file: a value of the wrong type in full, and the name of an unknown key. Its
+/// printed form adds the whole line. So nothing of the message is passed on. Only its first words
+/// are read, which say what kind of fault it is, and the line says where it is.
+fn fault(message: &str) -> &'static str {
+    const KINDS: [(&str, &str); 4] = [
+        (
+            "unknown field",
+            "a table or a key there is not known; a [[mount]] table has type, source, domain, path, kind, and key",
+        ),
+        (
+            "invalid type",
+            "a value there is not of the right type; write each value as a text between quotation marks",
+        ),
+        ("duplicate key", "a key is there twice in one table"),
+        ("duplicate field", "a key is there twice in one table"),
+    ];
+    let known = KINDS.iter().find(|(start, _)| message.starts_with(start));
+    known.map_or("the text there is not TOML that can be read", |kind| kind.1)
+}
+
 /// A mount that [`Mounts::check`] accepted. Nothing else makes one, so each one follows the rules.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -156,10 +179,9 @@ impl Mounts {
         match toml::from_str::<Tables>(toml) {
             Ok(tables) => self.written.extend(tables.mount.into_iter().map(Ok)),
             Err(error) => {
-                // The whole message has several lines, with the text of the file in them.
                 let before = error.span().and_then(|span| toml.get(..span.start));
                 let line = before.map_or(1, |text| text.matches('\n').count() + 1);
-                self.file = Some(format!("line {line}: {}", error.message()));
+                self.file = Some(format!("line {line}: {}", fault(error.message())));
             },
         }
     }
