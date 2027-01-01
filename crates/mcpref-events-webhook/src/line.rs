@@ -29,7 +29,8 @@ use crate::store::Store;
 /// How many events of one subscription are on their way at once, or wait to be sent again.
 const WINDOW: usize = 8;
 
-/// How long to wait before each attempt. All of them take about 8 minutes.
+/// How long to wait before each attempt. The waits add up to 455 seconds, so all the attempts take at least about
+/// 8 minutes, and longer when the receiver answers slowly.
 const WAITS: [Duration; 5] = [
     Duration::ZERO,
     Duration::from_secs(5),
