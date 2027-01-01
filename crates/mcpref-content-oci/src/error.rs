@@ -140,11 +140,6 @@ pub enum OciError {
         /// The source of the request without its digest, shortened.
         place: String,
     },
-    /// The operator asked for a signature on every mount at run time, and none can be checked.
-    #[error(
-        "the operator requires a signature on every mount at run time, and this version cannot check a signature yet: nothing was mounted"
-    )]
-    SignatureNotChecked,
     /// A mount at run time would give a name or a URI that another source gives too.
     #[error(
         "the mount and another source of the server both give {what}: give the mount another domain"
@@ -164,6 +159,20 @@ pub enum OciError {
         count: usize,
         /// The first of them, each on a line with its reason.
         files: String,
+    },
+    /// The key of a mount cannot be used.
+    #[error("the key of a mount cannot be used: {reason}")]
+    BadKey {
+        /// What is wrong with it. It repeats nothing of the file.
+        reason: &'static str,
+    },
+    /// The operator asked for a signature, and the artifact has none that counts.
+    #[error("the artifact {digest} has no valid signature: {reason}")]
+    NotSigned {
+        /// The digest of the manifest.
+        digest: Digest,
+        /// Why no signature counts.
+        reason: &'static str,
     },
     /// The caller gave the request up before the mount was made.
     #[error("the request was given up, and nothing was mounted")]

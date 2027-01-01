@@ -1159,6 +1159,8 @@ version = "0.1.0"
 name = "mcpref-content-oci"
 version = "0.1.0"
 dependencies = [
+ "aws-lc-rs",
+ "base64",
  "flate2",
  "mcpref-content",
  "mcpref-core",

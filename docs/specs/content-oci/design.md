@@ -22,6 +22,8 @@ relationships:
   - type: relates-to
     target: /specs/content-oci/spike.md
   - type: relates-to
+    target: /specs/content-oci/spike-signatures.md
+  - type: relates-to
     target: /specs/content-oci/tasks.md
 ---
 
@@ -272,12 +274,31 @@ The options: `--mount-registry`, `--mount-scratch`, `--mount-auth-file`, `--moun
 
 ### Signatures
 
-- **Registry.** skopeo checks, by the policy file. The crate only makes sure the policy stays on. (5.3)
-- **Layout.** The crate looks for the signature that `cosign save` writes into the layout, checks its ECDSA
-  signature with the key of the mount, and compares the digest in its payload with the manifest. (5.1, 5.2)
+The second [spike](spike-signatures.md) found the formats. The owner decided its questions on 2026-12-31:
 
-The spike did not test either path. The first task of phase 3 is a second spike that finds the format that the
-current cosign writes. Until it reports, this section is a plan and not a design. (5.4)
+| # | Decision |
+|---|---|
+| D1 | The server reads only the signature with a simple signing payload, under the tag `sha256-<hex>.sig`. It is the only one that skopeo checks |
+| D2 | Only a key of ECDSA on the curve P-256, which is what `cosign generate-key-pair` makes |
+| D3 | The crate's own check for a local layout, and skopeo's check for a registry |
+| D4 | The crate names `aws-lc-rs` and `base64`. No package is new to the lock file. A program with `content-oci` then builds C code |
+| D5 | For a layout, the digest and the type in the payload are checked, and the name of the repository is not |
+
+The missing test of the spike (its D6) was run before the code: cosign 3.1.7 signed an invented artifact in a
+registry on the computer of the build, `cosign save --dir` wrote a layout, and skopeo 1.25.2 fetched the
+artifact with a policy. What the spike read in the source is what the tools do. The saved layout is the fixture
+`crates/mcpref-content-oci/tests/fixtures/cosign-3.1.7`, with the public half of a key that was thrown away.
+
+- **Registry.** skopeo checks, by the policy file. The crate only makes sure the policy stays on. (5.3)
+- **Layout.** `Limits::tree` checks the signature of a mount with a key before it reads the artifact, so every
+  caller of the one way to the files gets the check. `signatures` in the layout reader finds the manifest that
+  `index.json` marks with the annotation `kind` and the value `dev.cosignproject.cosign/sigs`, and reads each
+  layer that is a payload with its signature. `Key` holds the point of a P-256 key, read from PEM. The check
+  verifies the signature over the payload with `aws-lc-rs`, and only then takes the payload apart: its type
+  and its digest. One signature that passes is enough, and at most 64 are read. (5.1, 5.2, 5.4)
+- A key that cannot be used, and an artifact without a valid signature, are errors of the artifact. The server
+  does not start, whatever `--skip-bad-content` says. (5.2)
+- `--runtime-key` gives the key of every mount of a client. The refusal of task 4.3 is gone. (7.7)
 
 ### The tools for run time
 
@@ -326,10 +347,10 @@ Built in task 4.3:
   of the domain and the count of mounts; `Domain::load`, and so `Limits::tree`; the files that cannot be served;
   the last check of the caller; and then `Domains::admit`, which tests the name and the count again in the one
   step that adds the domain. So a refused request changes nothing. (7.4, 7.5, 7.12)
-- **The signature, until phase 3.** `--runtime-key FILE` says that the operator requires a signature. No code
-  can check one yet, so `Runtime::mount` then refuses every request with `OciError::SignatureNotChecked`. It
-  never serves an artifact unchecked when a check was asked for. A registry as the source is refused by
-  `Mounts::check`, as at the start. Task 3.3 replaces both refusals with the check. (7.7)
+- **The signature.** `--runtime-key FILE` says that the operator requires a signature. Until task 3.2 no code
+  could check one, and `Runtime::mount` refused every request. Now the key goes into the mount, and
+  `Limits::tree` checks the signature. A registry as the source is refused by `Mounts::check`, as at the
+  start. (7.7)
 - A request has no key. `MountRequest` refuses a field that it does not know. (7.7)
 - A domain of a request is marked, and `Domains::remove` removes only such a domain. (7.6)
 - The two tools are in the joining file `features/content_oci.rs`, and not in the crate, so the crate does not

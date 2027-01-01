@@ -2,7 +2,7 @@
 id: a6b43b9c-bf0a-4893-babe-72cb3af1ed6d
 type: semantic
 created: '2026-12-31T19:00:00Z'
-modified: '2026-12-31T23:00:00Z'
+modified: '2026-12-31T23:30:00Z'
 namespace: reference/mcp-server
 diataxis_type: reference
 title: "Mounts"
@@ -60,7 +60,7 @@ mcpref TRANSPORT --mounts FILE
 | `domain` | Yes | None | 1 to 63 lower-case letters, digits, and hyphens. No other mount has the same one | The name that every URI and every name from this mount carries |
 | `path` | No | The top of the artifact | No `..`. The artifact holds something below it | A folder inside the artifact. Only what is below it is served |
 | `kind` | No | None | `prompts`, `resources`, or `skills`. The feature of that name is built in | What everything below `path` is |
-| `key` | No | None | Refused in this version | A file with the public key that a signature must match |
+| `key` | No | None | The path of a PEM file with a public key: ECDSA on the curve P-256 | The key that a [signature](#signatures) of the artifact must match. Without it, no signature is asked for |
 
 A source that is not a folder is refused. This version does not fetch from a registry.
 
@@ -105,12 +105,29 @@ Annotations of the artifact are not read.
 
 The limits have no variable.
 
+## Signatures
+
+A mount with a `key` is served only when its layout holds a cosign signature of the artifact that the key made.
+
+| What | Rule |
+|---|---|
+| The format | The signature with a simple signing payload, as `cosign save` writes it into a layout. The bundle format, which cosign 3 writes by default, is not read |
+| How to sign | `cosign sign --key cosign.key --new-bundle-format=false --use-signing-config=false`, and then `cosign save --dir FOLDER` |
+| The key | The public key that `cosign generate-key-pair` writes: a file that starts with `-----BEGIN PUBLIC KEY-----` and holds an ECDSA key on the curve P-256. Any other key is refused |
+| What is checked | The signature over the payload, the type `cosign container image signature` in the payload, and that the digest in the payload is the digest of the mount |
+| What is not checked | The name of the repository in the payload, because a layout has none. Certificates and a transparency log are not read |
+| Several signatures | One that passes is enough. A layout with more than 64 signatures is refused |
+
+The check comes before the artifact is read. A mount without a valid signature stops the server with
+[`artifact-invalid`](errors.md#artifact-invalid), and `--skip-bad-content` does not change that.
+
 ## Errors and events
 
 | Fault | Error | `--skip-bad-content` |
 |---|---|---|
 | A mount breaks a rule of this page | [`mount-invalid`](errors.md#mount-invalid) | Does not help |
 | The layout, the manifest, or a digest is wrong, or a limit is passed | [`artifact-invalid`](errors.md#artifact-invalid) | Does not help |
+| The mount has a `key`, and the key cannot be used or the artifact has no valid signature | [`artifact-invalid`](errors.md#artifact-invalid) | Does not help |
 | A file cannot be served | [`content-invalid`](errors.md#content-invalid) | The server starts without the file |
 | Another source gives the same URI or name | [`content-clash`](errors.md#content-clash) | Does not help |
 
@@ -135,7 +152,7 @@ default.
 |---|---|---|---|
 | `--allow-runtime-mounts`, or `MCPREF_ALLOW_RUNTIME_MOUNTS` | Off | Needs `--runtime-source` and `--allow-writes`. Not with the transport `http` | Let a client mount and unmount artifacts while the server runs |
 | `--runtime-source PREFIX` | None | Needs `--allow-runtime-mounts`. Give it once for each source | A folder that holds layouts. A client may mount a layout that is this folder or is below it |
-| `--runtime-key FILE` | None | Needs `--allow-runtime-mounts` | Require a signature under this public key on every artifact that a client mounts. This version cannot check a signature, so with this option it refuses every mount of a client |
+| `--runtime-key FILE` | None | Needs `--allow-runtime-mounts` | Require a [signature](#signatures) under this public key on every artifact that a client mounts |
 
 The variable takes a yes or a no: `true`, `yes`, `on`, or `1`, and `false`, `no`, `off`, or `0`. Any other
 word, and an empty value, stops the server with the error `usage-invalid`. In a project, the variable starts with
@@ -182,7 +199,7 @@ result of the call has `isError` and says which case it is.
 | Case | Tool |
 |---|---|
 | The source is not under a `--runtime-source` | `mount_artifact` |
-| The operator gave `--runtime-key` | `mount_artifact` |
+| The operator gave `--runtime-key`, and the artifact has no valid signature under that key | `mount_artifact` |
 | The source, the domain, the path, or the kind breaks a rule of a mount. A registry as the source is such a case in this version | `mount_artifact` |
 | There is a domain with this name already | `mount_artifact` |
 | There would be more mounts than `--max-mounts` | `mount_artifact` |

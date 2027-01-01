@@ -516,17 +516,45 @@ mod runtime_mounts {
         assert!(!failed, "{said}");
     }
 
+    /// A layout that cosign saved, with a signature, and the public key beside it.
+    const SAVED: &str = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../mcpref-content-oci/tests/fixtures/cosign-3.1.7"
+    );
+    const SAVED_DIGEST: &str =
+        "sha256:ed6c036cded2bfe1173dac3942b2772a4bc2e9c0b55c12d3cc70e24260dbd506";
+
+    /// Copies the files of a layout folder, which has the folder `blobs/sha256` and no other.
+    fn copy(from: &Path, to: &Path) {
+        fs::create_dir_all(to.join("blobs/sha256")).unwrap();
+        for folder in ["", "blobs/sha256"] {
+            let entries = fs::read_dir(from.join(folder)).unwrap();
+            let entries = entries.map(Result::unwrap);
+            for entry in entries.filter(|entry| entry.file_type().unwrap().is_file()) {
+                fs::copy(entry.path(), to.join(folder).join(entry.file_name())).unwrap();
+            }
+        }
+    }
+
     #[test]
-    fn a_request_is_refused_while_the_operator_requires_a_signature_that_cannot_be_checked() {
+    fn a_request_needs_the_signature_that_the_operator_requires() {
         let (root, pack, _) = prepared("signature");
-        let key = root.join("cosign.pub");
-        fs::write(&key, "invented").unwrap();
+        let key = Path::new(SAVED).join("cosign.pub");
+        copy(Path::new(SAVED), &root.join("allowed/signed"));
+        let signed = format!("{}@{SAVED_DIGEST}", root.join("allowed/signed").display());
         let mut session = Session::start(&root, &["--runtime-key", key.to_str().unwrap()]);
         let before = session.served();
         let (failed, said) = session.mount(&pack, "pack");
         assert!(failed, "{said}");
-        assert!(said.contains("cannot check a signature yet"), "{said}");
+        assert!(said.contains("has no valid signature"), "{said}");
         assert_eq!(session.served(), before);
+        let (failed, said) = session.mount(&signed, "signed");
+        assert!(!failed, "{said}");
+        let with = session.served();
+        assert!(
+            with.contains(&"resources: content:///signed/guides/start.md".to_owned()),
+            "{with:?}"
+        );
     }
 
     #[test]

@@ -123,7 +123,7 @@ pub struct Runtime {
     limits: Limits,
     makers: &'static [(Kind, Make)],
     sources: Sources,
-    needs_signature: bool,
+    key: Option<String>,
     skips_bad_content: bool,
 }
 
@@ -141,15 +141,16 @@ impl Runtime {
             limits,
             makers,
             sources,
-            needs_signature: false,
+            key: None,
             skips_bad_content: false,
         }
     }
 
-    /// Says whether the operator named a key that every mount at run time must be signed with.
+    /// Names the file of the public key that every mount at run time must be signed with. A
+    /// request cannot name or change it.
     #[must_use]
-    pub const fn signed(mut self, needed: bool) -> Self {
-        self.needs_signature = needed;
+    pub fn key(mut self, file: Option<String>) -> Self {
+        self.key = file;
         self
     }
 
@@ -175,7 +176,7 @@ impl Runtime {
     /// # Errors
     ///
     /// [`OciError::SourceNotAllowed`] before anything is read. Then
-    /// [`OciError::SignatureNotChecked`], what [`Mounts::check`] and [`Domain::load`] return,
+    /// what [`Mounts::check`] and [`Domain::load`] return, with [`OciError::NotSigned`] among it,
     /// [`OciError::DomainTaken`], [`OciError::TooManyMounts`], [`OciError::NotServed`], and what
     /// `check` returns. When it fails, the server serves exactly what it served before.
     pub fn mount(
@@ -184,10 +185,6 @@ impl Runtime {
         check: &dyn Fn(&Arc<Domains>) -> Result<(), OciError>,
     ) -> Result<Mounted, OciError> {
         self.sources.allow(&request.source)?;
-        if self.needs_signature {
-            // Never serve an artifact unchecked when the operator asked for a check.
-            return Err(OciError::SignatureNotChecked);
-        }
         let mut written = Mounts::default();
         written.written(Written {
             r#type: Some("oci".to_owned()),
@@ -195,7 +192,8 @@ impl Runtime {
             domain: Some(request.domain.clone()),
             path: request.path.clone(),
             kind: request.kind.clone(),
-            key: None,
+            // The key of the operator, so that the one way to the files checks the signature.
+            key: self.key.clone(),
         });
         let unread = || OciError::BadMount {
             mount: 1,

@@ -21,6 +21,8 @@ relationships:
     target: /specs/content-oci/design.md
   - type: relates-to
     target: /specs/content-oci/requirements.md
+  - type: relates-to
+    target: /specs/content-oci/spike-signatures.md
 ---
 
 # Tasks: OCI artifacts named by argument
@@ -91,10 +93,11 @@ After this phase an operator can serve local layouts by argument, by variable, a
 
 After this phase an operator can require a signature and fetch from a registry.
 
-- [ ] 3.1 A second spike, as a report: the signature that the current cosign writes into a layout, what skopeo
+- [x] 3.1 A second spike, as a report: the signature that the current cosign writes into a layout, what skopeo
   needs to check one from a registry, and whether a failed sign-in puts a secret into skopeo's output. **Stop
-  for the owner's decision.** No code
-- [ ] 3.2 The signature check for a layout, with a key. Tests, each watched failing first: no signature, a
+  for the owner's decision.** No code. Done: the [report](spike-signatures.md). The owner decided on
+  2026-12-31, and the [design](design.md#signatures) holds the decisions
+- [x] 3.2 The signature check for a layout, with a key. Tests, each watched failing first: no signature, a
   signature by another key, and a signature for another digest (5.1, 5.2, 5.4)
 - [ ] 3.3 The fetch: the allowlist of registries, the temporary folder, the start of skopeo, the time limit, the
   size limit, and the removal. Tests use a stand-in program. A build without the feature names what is
