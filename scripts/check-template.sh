@@ -109,6 +109,9 @@ check() {
     cd "$work/$name"
     # A folder for each, because a coverage report counts every program that it finds.
     export CARGO_TARGET_DIR="$builds/$name"
+    # The folder outlives a run, and the project is at a new path each time. A coverage report counts every test
+    # program there whose name is one of the project's, also one of an older run, whose lines then count as not run.
+    rm -rf "$CARGO_TARGET_DIR/llvm-cov-target"
     [ -d .git ] || git init -q
     git add -A
     # Each crate of the template is here under its own name, and each of its files is the template's.
