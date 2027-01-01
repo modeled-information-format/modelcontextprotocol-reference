@@ -358,7 +358,7 @@ const RUNTIME_MOUNTS: About = (
     "Mounting at run time cannot be turned on",
     400,
     2,
-    "name a folder of layouts with --runtime-source, add --allow-writes with --audit-file, and use the transport stdio; or leave out --allow-runtime-mounts",
+    "name a folder of layouts with --runtime-source, add --allow-writes with --audit-file, and use the transport stdio, or http with --single-instance and --issuer; or leave out --allow-runtime-mounts",
 );
 // end: content-oci
 

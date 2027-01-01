@@ -351,6 +351,7 @@ in `features.rs`, and only when the option is given. (7.1)
 
 - The core gives them the audit record, the time limit, and the write scope. (7.8, 7.10)
 - `Feature::check` refuses the option on a shared transport, and over HTTP without authorization. (7.9)
+  `--single-instance` is the operator's word that HTTP is not shared. (7.13)
 - After a change the provider reports `Change::Resources` and `Change::Prompts`. (7.11)
 - A client learns of a new or a removed skill from `notifications/resources/list_changed`, and then reads
   `skills/list` again. Task 4.1 settled this: the protocol library has no notice for the list of skills, and
@@ -364,12 +365,17 @@ Built in task 4.2:
   names nothing or has `..`, when the tools that write are off, and when the transport is shared. (7.2, 7.9)
 - `Sources` is the allowlist. `Sources::allow` compares the source of a request with each allowed source as
   text, name by name, before anything of the request is read. It refuses a source with `..`. (7.3)
-- **Corrected: HTTP.** `Transport::is_shared` of the transport `http` is always true, because the program
-  cannot know whether it is the only copy. So the switch is refused over HTTP, with or without authorization,
-  and the tools run over `stdio` only. The second case of rule 7.9, HTTP without authorization, is inside the
-  first. Rule 7.8, the write scope over HTTP, cannot be reached in this program, and has no test of its own:
-  the core asks for the write scope for every tool that writes, and these two are such tools. To allow HTTP
-  the owner has to decide how an operator says that one copy runs.
+- **HTTP.** `Transport::is_shared` of the transport `http` is always true, because the program cannot know
+  whether it is the only copy. Task 4.2 therefore refused the switch over HTTP. Task 6.1 lets the operator say
+  it, as [ADR-016](../../adr/ADR-016-operator-states-that-one-copy-runs.md) decides. The function `shared` of
+  the joining file refuses the switch on a shared transport without `--single-instance`, and with it when no
+  `--issuer` is given. It reads the issuers with `ArgMatches::try_contains_id`, so a program without the feature
+  `auth` has no way to allow HTTP. Neither the core nor the HTTP crate changed. The variable is
+  `MCPREF_SINGLE_INSTANCE`, through `App::variable`. (7.9, 7.13)
+- **The write scope.** The HTTP transport asks the token for the scope of tools that write for every tool that
+  is not marked as one that only reads, before the tool runs. The two tools are not marked so. The test
+  `runtime_http` sends a call of each with a token without that scope, and gets status 403 and no audit record
+  of the tool. (7.8)
 - The variable of the switch is `MCPREF_ALLOW_RUNTIME_MOUNTS`, as ADR-013 says. Its name comes from
   `App::variable`, so a project reads it under its own name. It takes a yes or a no, and any other word stops
   the server, so that a mistake never turns the switch on. (7.1)

@@ -63,6 +63,10 @@ change when it takes that version. The update script of a project lists these en
   variable `MCPREF_ALLOW_RUNTIME_MOUNTS` turns the switch on too. The new start error is `runtime-mounts-refused`.
   It also stops a `--runtime-source` that is no folder, and a `--runtime-key` that cannot be used. The server
   reads one artifact at a time for its clients.
+- With `content-oci`, `--single-instance`, or the variable `MCPREF_SINGLE_INSTANCE`, states that one copy of the
+  program serves the clients. With it and with `--issuer`, `--allow-runtime-mounts` also works over HTTP, and a caller
+  needs the scope for writing for the two tools. Without either, the server still refuses the switch over HTTP.
+  ADR-016 records the decision.
 - With `content-oci-fetch`, a mount can name a registry as its source. The server starts skopeo for each registry that
   `--mount-registry` allows, with a cleared environment and a home folder of its own, a time limit, and a size limit, and keeps nothing that skopeo
   prints. The options `--mount-scratch`, `--mount-auth-file`, `--mount-policy`, `--mount-registries-d`, and

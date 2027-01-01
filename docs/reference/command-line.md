@@ -226,7 +226,8 @@ a mount that cannot be served. It does not excuse a wrong mount, manifest, or di
 | `--max-mounts COUNT` | 16 | None | How many artifacts the server loads |
 | `--max-mount-files COUNT` | 10000 | None | How many files one artifact may hold |
 | `--max-mount-bytes BYTES` | 67108864 | None | How many bytes one artifact may hold, unpacked |
-| `--allow-runtime-mounts` | Off | Needs `--runtime-source` and `--allow-writes`. Not with `http` | Offer the tools `mount_artifact` and `unmount_artifact` |
+| `--allow-runtime-mounts` | Off | Needs `--runtime-source` and `--allow-writes`. With `http`, also `--single-instance` and `--issuer` | Offer the tools `mount_artifact` and `unmount_artifact` |
+| `--single-instance` | Off | None | State that one copy of the program serves the clients |
 | `--runtime-source PREFIX` | None | Needs `--allow-runtime-mounts`. Give it once for each source | A folder of layouts that a client may mount from |
 | `--runtime-key FILE` | None | Needs `--allow-runtime-mounts` | Require a signature under this public key on every artifact that a client mounts |
 <!-- only: content-oci-fetch -->

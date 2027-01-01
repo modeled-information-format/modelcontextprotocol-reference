@@ -160,12 +160,13 @@ file in the content folder clashes only when its path or its name starts with th
 **Mounting at run time cannot be turned on.** The option `--allow-runtime-mounts` is given, and something that it
 needs is missing. The message says what: no `--runtime-source` names a source that a client may mount from, a
 source names nothing, has `..` in it, or is not a folder as a full path or with `./` at its start, the file of
-`--runtime-key` holds no key that can be used, the tools that write are off, or several copies of the program can serve
-one client over the transport. A mount at run time lives in one copy of the program only.
+`--runtime-key` holds no key that can be used, the tools that write are off, several copies of the program can serve
+one client over the transport and `--single-instance` does not state that one copy runs, or the transport is `http`
+and no `--issuer` turns authorization on. A mount at run time lives in one copy of the program only.
 
 | Status | Exit code | What to do |
 |---|---|---|
-| 400 | 2 | name a folder of layouts with --runtime-source, add --allow-writes with --audit-file, and use the transport stdio; or leave out --allow-runtime-mounts |
+| 400 | 2 | name a folder of layouts with --runtime-source, add --allow-writes with --audit-file, and use the transport stdio, or http with --single-instance and --issuer; or leave out --allow-runtime-mounts |
 
 <!-- end: content-oci -->
 ## audit-file-missing
