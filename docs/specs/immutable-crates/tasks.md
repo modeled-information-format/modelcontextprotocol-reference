@@ -2,7 +2,7 @@
 id: ca00aabe-9a07-4822-b6ec-092daf881e69
 type: procedural
 created: '2026-12-31T05:55:54Z'
-modified: '2027-01-01T00:30:00Z'
+modified: '2027-01-01T00:50:00Z'
 namespace: specs/mcp-server
 title: "Tasks: template crates that a project never edits"
 description: "Six phases, each with a gate, from the decision record to the pages."
@@ -115,11 +115,11 @@ and task 3.3 removed the exception.
 
 ## Phase 6: Documents
 
-- [ ] 6.1 `docs/explanation/how-the-server-is-built.md`, `docs/how-to/create-a-project.md`, and
+- [x] 6.1 `docs/explanation/how-the-server-is-built.md`, `docs/how-to/create-a-project.md`, and
   `docs/how-to/add-a-feature.md` describe the two kinds of crates. (5.1)
-- [ ] 6.2 A new page, `docs/how-to/update-from-the-template.md`: "Take an update from the template". It also
+- [x] 6.2 A new page, `docs/how-to/update-from-the-template.md`: "Take an update from the template". It also
   says what the owner of an older project can do. (5.2)
-- [ ] 6.3 `CHANGELOG.md` and `README.md`. The requirements, the design, and ADR-004 of the reference server get
+- [x] 6.3 `CHANGELOG.md` and `README.md`. The requirements, the design, and ADR-004 of the reference server get
   a note that ADR-014 amends them. (5.3, 5.4)
 
 ## What each phase costs
