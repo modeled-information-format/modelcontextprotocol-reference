@@ -16,6 +16,8 @@ git ls-files -z --cached --others --exclude-standard |
 git -C "$copy" init -q
 CARGO_TARGET_DIR="$(scripts/build-folder.sh)/check-new"
 export CARGO_TARGET_DIR
+# The copy is at a new path each time, and a coverage report counts the test programs of an older copy too.
+rm -rf "$CARGO_TARGET_DIR/llvm-cov-target"
 cd "$copy"
 git add -A
 
