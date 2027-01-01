@@ -52,6 +52,10 @@ name = "mounts"
 required-features = ["content-oci", "resources", "stdio"]
 
 [[test]]
+name = "runtime_mounts"
+required-features = ["content-oci", "example", "http", "prompts", "resources", "skills", "stdio", "subscriptions"]
+
+[[test]]
 name = "prompts"
 required-features = ["completion", "stdio"]
 

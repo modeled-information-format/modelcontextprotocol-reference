@@ -153,6 +153,17 @@ file in the content folder clashes only when its path or its name starts with th
 |---|---|---|
 | 400 | 2 | give the mount another domain, or rename the file in the content folder |
 
+## runtime-mounts-refused
+
+**Mounting at run time cannot be turned on.** The option `--allow-runtime-mounts` is given, and something that it
+needs is missing. The message says what: no `--runtime-source` names a source that a client may mount from, a
+source names nothing or has `..` in it, the tools that write are off, or several copies of the program can serve
+one client over the transport. A mount at run time lives in one copy of the program only.
+
+| Status | Exit code | What to do |
+|---|---|---|
+| 400 | 2 | name a folder of layouts with --runtime-source, add --allow-writes with --audit-file, and use the transport stdio; or leave out --allow-runtime-mounts |
+
 <!-- end: content-oci -->
 ## audit-file-missing
 

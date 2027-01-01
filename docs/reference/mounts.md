@@ -2,7 +2,7 @@
 id: a6b43b9c-bf0a-4893-babe-72cb3af1ed6d
 type: semantic
 created: '2026-12-31T19:00:00Z'
-modified: '2026-12-31T20:00:00Z'
+modified: '2026-12-31T21:00:00Z'
 namespace: reference/mcp-server
 diataxis_type: reference
 title: "Mounts"
@@ -126,6 +126,27 @@ Each mount that is loaded writes the event [`mount_loaded`](logs.md#events-of-th
 
 The other options are on the page of the [command line](command-line.md).
 
+## Mounting at run time
+
+A client can add and remove a mount while the server runs, when the operator turns that on. It is off by
+default.
+
+| Option | Default | Rules | Meaning |
+|---|---|---|---|
+| `--allow-runtime-mounts` | Off | Needs `--runtime-source` and `--allow-writes`. Not with the transport `http` | Let a client mount and unmount artifacts while the server runs |
+| `--runtime-source PREFIX` | None | Needs `--allow-runtime-mounts`. Give it once for each source | A folder that holds layouts. A client may mount a layout that is this folder or is below it |
+
+The options have no variable.
+
+The server compares the source of a request with each `PREFIX` as text, name by name. `/srv/packs` allows
+`/srv/packs/review` and does not allow `/srv/packs-old/review`. A source with `..` in it is refused. The server
+follows no link when it compares, so do not put a link to another folder below a `PREFIX`.
+
+A `PREFIX` that names nothing, such as `/`, or that has `..` in it is refused, because it would allow every
+source. The server then does not start, with the error
+[`runtime-mounts-refused`](errors.md#runtime-mounts-refused). It also does not start with that error when
+several copies of the program can serve one client, as over `http`: a mount at run time lives in one copy only.
+
 ## In Rust
 
 The crate `mcpref-content-oci` gives the checked files of a mount to any other crate.
@@ -134,6 +155,8 @@ The crate `mcpref-content-oci` gives the checked files of a mount to any other c
 |---|---|---|
 | `Mounts::check` | `fn check(self, limits: &Limits) -> Result<Vec<Mount>, Vec<OciError>>` | The mounts that follow the rules of this page, or every fault |
 | `Limits::tree` | `fn tree(&self, mount: &Mount) -> Result<Tree, OciError>` | The files below `path`, each checked against its digest, within the limits. The mapping to a URI or a name is not applied |
+| `Sources::new` | `fn new(written: &[String]) -> Result<Sources, OciError>` | The sources that the operator allows for run time, or why one cannot be allowed |
+| `Sources::allow` | `fn allow(&self, source: &str) -> Result<(), OciError>` | Whether the source of a request is under an allowed one |
 
 ## Examples
 
