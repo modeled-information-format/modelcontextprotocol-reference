@@ -2,7 +2,7 @@
 id: f980a232-9abb-432f-8638-21309c7cbe38
 type: semantic
 created: '2026-12-29T13:22:31Z'
-modified: '2027-01-01T05:40:00Z'
+modified: '2027-01-01T06:10:00Z'
 namespace: reference/mcp-server
 diataxis_type: reference
 title: "Command line"
@@ -146,9 +146,9 @@ Reference: [Authorization](authorization.md).
 
 | Option | Default | Rules | Meaning |
 |---|---|---|---|
-| `--issuer URL` | None | `https`, except on this computer. Needs `--public-url`. Can be repeated | Let in only callers with a token from this authorization server |
+| `--issuer URL` | None | An `https` address with a host, or an `http` address of this computer. No `?`, `#`, or `@`. Needs `--public-url`. Can be repeated | Let in only callers with a token from this authorization server |
 | `--audience TEXT` | The public address | Needs `--issuer` | The name of this server in tokens |
-| `--scope SCOPE` | None | Needs `--issuer` | The scope that every request needs |
+| `--scope SCOPE` | None | Needs `--issuer`. Not empty. Only visible ASCII characters, so no space. No `"` and no `\` | The scope that every request needs |
 | `--write-scope SCOPE` | `mcp:write` | Needs `--issuer` | The scope that a tool needs unless it is marked as only reading. It includes the other one |
 | `--client-credentials` | Off | Needs `--issuer` | List OAuth Client Credentials in `server/discover`. Guide: [Let a program in](../how-to/let-programs-in.md) |
 | `--enterprise-managed` | Off | Needs `--issuer` | List Enterprise-Managed Authorization in `server/discover`. Guide: [Let a company decide](../how-to/let-a-company-decide.md) |
@@ -270,7 +270,7 @@ Reference: [Webhooks](webhooks.md).
 
 | Option | Default | Rules | Meaning |
 |---|---|---|---|
-| `--max-webhooks NUMBER` | 1000 | From 1 to 10000 | How many webhook subscriptions there may be. One caller can have a tenth of them, and at least one |
+| `--max-webhooks NUMBER` | 1000 | From 1 to 10000 | How many webhook subscriptions there may be. One caller can have a tenth of them, rounded up |
 | `--trust-webhook-host URL` | None | Can be repeated | Send events to every address on this host and port without asking it first, such as `https://hooks.example.com`. The port is 443 unless given |
 
 These limits are fixed:
@@ -282,6 +282,14 @@ These limits are fixed:
 | First messages to a new address in a minute | 30 | 10 | 60 |
 
 A trusted host gets no first message, so the last two do not count there.
+
+These limits are fixed too:
+
+| What | Limit |
+|---|---|
+| Requests of all callers on their way at once | 64 |
+| Wait of a new subscription for a free place | 10 seconds. It is then refused |
+| Messages of one subscription that are on their way, or wait for their next attempt | 8 |
 <!-- end: events-webhook -->
 
 <!-- only: tasks -->
@@ -292,7 +300,7 @@ Reference: [Tasks](tasks.md).
 
 | Option | Default | Rules | Meaning |
 |---|---|---|---|
-| `--max-tasks NUMBER` | 32 | From 1 to 128 | How many tasks may run at once. One caller with a token may have half of them, and may keep 100 with those that have ended. A call that would start another one is told to try again |
+| `--max-tasks NUMBER` | 32 | From 1 to 128 | How many tasks may run at once. One caller with a token may have half of them, rounded up, and may keep 100 with those that have ended. A call that would start another one is told to try again |
 | `--max-task-seconds SECONDS` | 3600 | From 1 to 604800, which is a week | The longest that a task may take, whatever its tool allows |
 <!-- end: tasks -->
 

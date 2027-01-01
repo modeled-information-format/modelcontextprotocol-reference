@@ -2,7 +2,7 @@
 id: 9893bb28-e058-4d9b-aecc-123a6bf246b6
 type: semantic
 created: '2026-12-29T13:22:31Z'
-modified: '2026-12-31T23:00:00Z'
+modified: '2027-01-01T06:10:00Z'
 namespace: reference/mcp-server
 diataxis_type: reference
 title: "Logs"
@@ -99,7 +99,7 @@ With authorization on, there are also these:
 |---|---|---|
 | `token_refused` | `info` | A caller's token does not count. `subject` says why: `form`, `issuer`, `audience`, `signature`, `time`, `caller`, `scope`, or `unreachable` |
 | `keys_loaded` | `info` | The server read the keys of an issuer. `count` says how many it can use |
-| `keys_unavailable` | `warn` | The keys of an issuer cannot be read. The last ones count for a day |
+| `keys_unavailable` | `warn` | The keys of an issuer cannot be read. The event comes each time that the server asks and fails, also when it has no keys from before. Keys from before count for a day |
 <!-- end: auth -->
 
 <!-- only: events-webhook -->

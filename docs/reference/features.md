@@ -2,7 +2,7 @@
 id: 59b73ab6-6bbf-45fa-942d-5f0e8afadc43
 type: semantic
 created: '2026-12-30T01:25:03Z'
-modified: '2027-01-01T05:40:00Z'
+modified: '2027-01-01T06:10:00Z'
 namespace: reference/mcp-server
 diataxis_type: reference
 title: "Features"
@@ -110,7 +110,7 @@ themselves, and come with the features that need them.
 | `events-webhook` | The server sends events to an address | `events`, `auth` | No | [Send events to webhooks](../how-to/send-events-to-webhooks.md) |
 | `server-card` | Clients learn about the server before they connect | `http` | No | [Tell clients about the server](../how-to/publish-a-card.md), [Server card](server-card.md) |
 | `telemetry` | Traces and metrics, each off unless an option turns it on | None | No | [Watch the server](../how-to/watch-the-server.md) |
-| `example` | Two sample tools | `tools` | Yes | [Delete the samples](../how-to/add-a-tool.md#delete-the-samples) |
+| `example` | Two sample tools | `tools` | Yes | [Delete the samples](../how-to/add-a-tool.md#leave-the-samples-out) |
 
 ## Related pages
 

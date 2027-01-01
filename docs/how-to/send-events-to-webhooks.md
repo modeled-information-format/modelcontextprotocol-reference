@@ -2,7 +2,7 @@
 id: daf026da-dc65-4306-83f1-32a1ddc6a051
 type: procedural
 created: '2026-12-29T22:38:57Z'
-modified: '2027-01-01T05:40:00Z'
+modified: '2027-01-01T06:10:00Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to send events to webhooks"
@@ -114,10 +114,12 @@ Do this only if all addresses on a host belong to you. The server then does not 
   host that you trust. The client hears only that the address did not answer.
   [Webhooks go only outside](../explanation/what-keeps-the-server-safe.md#webhooks-go-only-outside) says why.
 - **Run one copy of the server.** Subscriptions are in memory. A restart loses them, and another copy does not know them.
+- **Renew with a time that is long enough.** A renewal with a shorter `ttlMs` shortens the subscription at once.
 - **If `lastError` is `http_4xx`,** the address may redirect. Use the address that it leads to.
 - **If `lastError` is `timeout`,** the receiver did not answer within 5 seconds, or `access` took longer than that. Make the
   slow one faster.
-- **If the log has `webhook_given_up`,** an event did not arrive in five attempts over about 8 minutes. The client can still
+- **If the log has `webhook_given_up`,** an event did not arrive in five attempts. The waits between them add up to 455
+  seconds, so this takes at least about 8 minutes, and longer when the receiver answers slowly. The client can still
   get it with `events/poll` and a cursor from before the event, as long as the feed holds it. To renew with an old cursor
   does not help.
 - **If the log has `webhook_ended` with `panicked`,** the code of the event failed, and its subscriptions are over. Correct
