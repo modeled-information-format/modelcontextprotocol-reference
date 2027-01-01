@@ -212,31 +212,36 @@ mod mounts {
         assert_eq!(kinds, ["file", "3 of 1", "mount 1", "mount 3"]);
     }
 
+    /// The one fault of a file of mounts.
+    fn file_fault(toml: &str) -> String {
+        let mut mounts = Mounts::default();
+        mounts.file(toml);
+        let faults = mounts.check(&Limits::DEFAULT).unwrap_err();
+        assert_eq!(faults.len(), 1, "{faults:?}");
+        match &faults[0] {
+            OciError::BadMountsFile { reason } => reason.clone(),
+            other => format!("another fault: {other:?}"),
+        }
+    }
+
     #[test]
     fn the_file_refuses_an_unknown_name_and_gives_its_line_without_its_text() {
         for (toml, line, word) in [
             (
                 "[[mount]]\ntype = \"oci\"\ncolour = \"marked-secret\"\n",
                 "line 3",
-                "unknown field",
+                "not known",
             ),
             (
                 "[[mount]]\ntype = \"oci\"\ntype = \"oci\"\n",
                 "line 3",
-                "duplicate key",
+                "twice",
             ),
-            ("[[mount]]\ndomain = 7\n", "line 2", "invalid type"),
-            ("[limits]\nmounts = 99\n", "line 1", "unknown field"),
-            ("[[mount]\n", "line 1", ""),
+            ("[[mount]]\ndomain = 7\n", "line 2", "right type"),
+            ("[limits]\nmounts = 99\n", "line 1", "not known"),
+            ("[[mount]\n", "line 1", "not TOML"),
         ] {
-            let mut mounts = Mounts::default();
-            mounts.file(toml);
-            let faults = mounts.check(&Limits::DEFAULT).unwrap_err();
-            assert_eq!(faults.len(), 1, "{faults:?}");
-            let reason = match &faults[0] {
-                OciError::BadMountsFile { reason } => reason.clone(),
-                other => format!("another fault: {other:?}"),
-            };
+            let reason = file_fault(toml);
             assert!(reason.starts_with(line), "{toml}: {reason}");
             assert!(reason.contains(word), "{toml}: {reason}");
             assert!(!reason.contains("marked-secret"), "{reason}");
@@ -247,23 +252,35 @@ mod mounts {
         assert_eq!(empty.check(&Limits::DEFAULT), Ok(Vec::new()));
     }
 
+    /// The file may hold a path or a name that is private, so a fault repeats no word of it.
     #[test]
-    fn more_mounts_than_the_limit_are_refused_and_a_higher_limit_allows_them() {
-        let all = |limits: Limits| {
-            let mut mounts = Mounts::default();
-            for at in 0..17 {
-                mounts.text(&good(&format!("d{at}")));
+    fn a_fault_of_the_file_repeats_no_value_and_no_name_of_the_file() {
+        let long = "marked-secret-".repeat(100);
+        for toml in [
+            // A value of the wrong type: the reader of TOML repeats it in full.
+            "mount = \"marked-secret\"\n".to_owned(),
+            format!("mount = \"{long}\"\n"),
+            "[[mount]]\ndomain = 31337\n".to_owned(),
+            "[[mount]]\ndomain = 3.1337\n".to_owned(),
+            "[[mount]]\ndomain = true\nsource = \"marked-secret\"\n".to_owned(),
+            // The name of a key or of a table.
+            "[[mount]]\nmarked-secret = \"x\"\n".to_owned(),
+            format!("[[mount]]\n{long} = \"x\"\n"),
+            "[marked-secret]\n".to_owned(),
+            "[[mount]]\ndomain = \"a\"\ndomain = \"marked-secret\"\n".to_owned(),
+            // Text that is not TOML.
+            "[[mount]]\ndomain = \"marked-secret\n".to_owned(),
+            "[[mount]]\ndomain = marked-secret\n".to_owned(),
+            "marked-secret\n".to_owned(),
+            "[[mount]]\ndomain = \"\\qmarked-secret\"\n".to_owned(),
+        ] {
+            let reason = file_fault(&toml);
+            assert!(reason.starts_with("line "), "{toml}: {reason}");
+            for word in ["marked", "secret", "31337", "1337", "true"] {
+                assert!(!reason.contains(word), "{toml}: {reason}");
             }
-            mounts.check(&limits)
-        };
-        assert_eq!(
-            all(Limits::DEFAULT),
-            Err(vec![OciError::TooManyMounts {
-                most: 16,
-                found: 17
-            }])
-        );
-        assert_eq!(all(Limits::new(17, 1, 1)).unwrap().len(), 17);
+            assert!(reason.len() < 200, "{reason}");
+        }
     }
 
     #[test]

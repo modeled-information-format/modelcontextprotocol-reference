@@ -2,7 +2,7 @@
 id: 7c70c7ef-2aab-4d54-a5dd-6c072fbe185c
 type: semantic
 created: '2026-12-29T13:22:31Z'
-modified: '2026-12-31T18:00:00Z'
+modified: '2026-12-31T20:00:00Z'
 namespace: reference/mcp-server
 diataxis_type: reference
 title: "Errors"
@@ -125,6 +125,9 @@ wrong: a source without a `sha256` digest, an unknown key, a key given twice, an
 domain that breaks the rule or that two mounts share, a `path` that has `..` or that the artifact does not
 hold, or more mounts than the limit. The mounts of `--mount` or of the variable are counted first, and then
 those of the file.
+
+A fault of the file of mounts names its line and what kind of fault it is. It repeats no value and no name of
+the file.
 
 | Status | Exit code | What to do |
 |---|---|---|

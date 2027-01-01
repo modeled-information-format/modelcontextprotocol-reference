@@ -138,7 +138,11 @@ mod mounts {
         let wrong = run(&["--mounts", file.to_str().unwrap()]);
         assert_eq!(wrong.status.code(), Some(2));
         let (_, detail) = problem(&wrong);
-        assert!(detail.contains("line 2: unknown field"), "{detail}");
+        assert!(
+            detail.contains("line 2: a table or a key there is not known"),
+            "{detail}"
+        );
+        assert!(!detail.contains("colour"), "{detail}");
     }
 
     #[test]
