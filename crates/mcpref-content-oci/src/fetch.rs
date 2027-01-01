@@ -98,6 +98,21 @@ impl Fetch {
         self
     }
 
+    /// How long a fetch may take.
+    pub const fn limit(&self) -> Duration {
+        self.time
+    }
+
+    /// Whether the operator gave a signature policy for a mount without a key.
+    pub const fn has_policy(&self) -> bool {
+        self.policy.is_some()
+    }
+
+    /// Whether the operator allows this registry: a host, with its port if it has one.
+    pub fn allows(&self, host: &str) -> bool {
+        self.registries.iter().any(|allowed| allowed == host)
+    }
+
     /// Makes sure that a mount may be fetched, before any program is started.
     ///
     /// # Errors
@@ -109,7 +124,7 @@ impl Fetch {
             return Err(OciError::NotARegistry);
         };
         let host = reference.split('/').next().unwrap_or_default();
-        if !self.registries.iter().any(|allowed| allowed == host) {
+        if !self.allows(host) {
             return Err(OciError::RegistryNotAllowed {
                 host: host.to_owned(),
             });
@@ -130,6 +145,17 @@ impl Fetch {
     /// [`OciError::FetchFailed`]. No error repeats what skopeo printed. The folder is removed
     /// after each of them.
     pub fn fetch(&self, mount: &Mount, limits: &Limits) -> Result<Fetched, OciError> {
+        self.fetch_until(mount, limits, Instant::now() + self.time)
+    }
+
+    /// Fetches as [`Self::fetch`] does, and stops skopeo at this moment, which is no later than the
+    /// time limit of a fetch allows.
+    pub(crate) fn fetch_until(
+        &self,
+        mount: &Mount,
+        limits: &Limits,
+        end: Instant,
+    ) -> Result<Fetched, OciError> {
         self.allow(mount)?;
         let reference = mount.registry.as_deref().ok_or(OciError::NotARegistry)?;
         let key = mount.key.as_deref().map(Key::read).transpose()?;
@@ -145,7 +171,7 @@ impl Fetch {
         })?;
         let mut skopeo = self.command(reference, mount, &folder.0, files);
         let child = skopeo.spawn().map_err(|_| OciError::NoSkopeo)?;
-        self.watch(child, &folder.0, limits.bytes.saturating_mul(2))?;
+        self.watch(child, &folder.0, limits.bytes.saturating_mul(2), end)?;
         let mut fetched = mount.clone();
         fetched.folder = layout;
         fetched.registry = None;
@@ -247,8 +273,13 @@ impl Fetch {
     }
 
     /// Waits for skopeo, and stops it when it takes too long or writes too much.
-    fn watch(&self, mut child: Child, folder: &Path, most: u64) -> Result<(), OciError> {
-        let started = Instant::now();
+    fn watch(
+        &self,
+        mut child: Child,
+        folder: &Path,
+        most: u64,
+        end: Instant,
+    ) -> Result<(), OciError> {
         let fault = loop {
             match child.try_wait() {
                 Ok(Some(status)) if status.success() => return Ok(()),
@@ -260,7 +291,7 @@ impl Fetch {
                 Ok(None) => {},
                 Err(_) => break OciError::FetchFailed { status: None },
             }
-            if started.elapsed() > self.time {
+            if Instant::now() > end {
                 break OciError::FetchTooSlow {
                     seconds: self.time.as_secs(),
                 };

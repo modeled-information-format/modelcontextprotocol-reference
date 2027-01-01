@@ -62,13 +62,14 @@ mod runtime {
 
     #[test]
     fn a_source_that_no_request_could_ever_match_is_refused() {
-        // A request names a full path, or a path that starts with `./`. It cannot name a registry.
-        for text in [
-            "packs",
-            "packs/team",
-            "registry.example/team",
-            "localhost:5000/team",
-        ] {
+        // A request names a full path, or a path that starts with `./`. Only a program that fetches
+        // takes a registry.
+        let registries: &[&str] = if cfg!(feature = "fetch") {
+            &[]
+        } else {
+            &["registry.example/team", "localhost:5000/team"]
+        };
+        for text in ["packs", "packs/team"].iter().chain(registries) {
             let found = sources(&["/srv/packs", text]);
             assert!(
                 matches!(found, Err(OciError::BadRuntimeSource { .. })),

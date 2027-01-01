@@ -60,6 +60,10 @@ name = "signed"
 required-features = ["content-oci", "resources", "stdio"]
 
 [[test]]
+name = "runtime_fetched"
+required-features = ["content-oci-fetch", "example", "resources", "stdio"]
+
+[[test]]
 name = "runtime_http"
 required-features = ["auth", "content-oci", "example", "http", "resources"]
 

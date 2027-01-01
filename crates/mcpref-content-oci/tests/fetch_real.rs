@@ -7,15 +7,56 @@
 
 #[cfg(test)]
 mod fetch_real {
+    use std::collections::BTreeMap;
     use std::fs;
     use std::net::{TcpListener, TcpStream};
     use std::os::unix::fs::PermissionsExt;
     use std::path::Path;
     use std::process::{Command, Stdio};
+    use std::sync::Arc;
     use std::thread::sleep;
     use std::time::Duration;
 
-    use mcpref_content_oci::{Digest, Fetch, Limits, Mount, Mounts, OciError};
+    use mcpref_content::{File, Refused};
+    use mcpref_content_oci::{
+        Digest, Domains, Fetch, Kind, Limits, Make, Mount, MountRequest, Mounts, OciError, Runtime,
+        Served, Sources,
+    };
+    use mcpref_core::{Answer, CallContext, PromptProvider};
+    use rmcp::ErrorData;
+    use rmcp::model::{GetPromptRequestParams, GetPromptResponse, Prompt};
+
+    /// Serves a prompt for each name.
+    struct Named(Vec<String>);
+
+    impl PromptProvider for Named {
+        fn prompts(&self) -> Vec<Prompt> {
+            let names = self.0.iter();
+            names
+                .map(|name| Prompt::new(name.clone(), None::<String>, None))
+                .collect()
+        }
+
+        fn get(&self, _: GetPromptRequestParams, _: CallContext) -> Answer<'_, GetPromptResponse> {
+            Box::pin(async { Err(ErrorData::invalid_params("not in this test", None)) })
+        }
+
+        fn values(&self, _: &str, _: &str, _: &BTreeMap<String, String>) -> Option<Vec<String>> {
+            None
+        }
+    }
+
+    fn prompts(_: &str, files: Vec<File>, _: &[Refused]) -> (Served, Vec<Refused>) {
+        let names = files
+            .into_iter()
+            .map(|file| file.path.trim_end_matches(".md").to_owned());
+        (
+            Served::prompts(Arc::new(Named(names.collect()))),
+            Vec::new(),
+        )
+    }
+
+    const MAKERS: &[(Kind, Make)] = &[(Kind::Prompts, prompts)];
 
     /// A registry in a container, which is stopped when this goes out of scope.
     struct Registry {
@@ -80,9 +121,9 @@ mod fetch_real {
         );
     }
 
-    /// A layout with one file that holds this text, as a registry takes it, and the digest of its
-    /// manifest.
-    fn layout(folder: &Path, text: &str) -> Digest {
+    /// A layout with one file of this kind that holds this text, as a registry takes it, and the
+    /// digest of its manifest.
+    fn layout(folder: &Path, kind: &str, text: &str) -> Digest {
         let blobs = folder.join("blobs/sha256");
         fs::create_dir_all(&blobs).unwrap();
         let store = |bytes: &[u8]| {
@@ -93,7 +134,7 @@ mod fetch_real {
         let (empty, empty_size) = store(b"{}");
         let (file, file_size) = store(text.as_bytes());
         let manifest = format!(
-            r#"{{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json","artifactType":"application/vnd.example.pack.v1","config":{{"mediaType":"application/vnd.oci.empty.v1+json","digest":"{empty}","size":{empty_size}}},"layers":[{{"mediaType":"text/markdown","digest":"{file}","size":{file_size},"annotations":{{"org.opencontainers.image.title":"resources/start.md"}}}}]}}"#
+            r#"{{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json","artifactType":"application/vnd.example.pack.v1","config":{{"mediaType":"application/vnd.oci.empty.v1+json","digest":"{empty}","size":{empty_size}}},"layers":[{{"mediaType":"text/markdown","digest":"{file}","size":{file_size},"annotations":{{"org.opencontainers.image.title":"{kind}/start.md"}}}}]}}"#
         );
         let (digest, size) = store(manifest.as_bytes());
         fs::write(
@@ -108,11 +149,11 @@ mod fetch_real {
         digest
     }
 
-    /// Makes an artifact with this text, pushes it to the registry, and signs it with the private key
-    /// of this name, if there is a name.
-    fn pushed(root: &Path, host: &str, name: &str, signer: Option<&str>) -> Digest {
+    /// Makes an artifact with one file of this kind, pushes it to the registry, and signs it with the
+    /// private key of this name, if there is a name.
+    fn pushed(root: &Path, host: &str, (kind, name): (&str, &str), signer: Option<&str>) -> Digest {
         let folder = root.join(name);
-        let digest = layout(&folder, &format!("The artifact {name}."));
+        let digest = layout(&folder, kind, &format!("The artifact {name}."));
         let from = format!("oci:{}", folder.display());
         let to = format!("docker://{host}/team/pack:{name}");
         run(Command::new("skopeo").args(["copy", "--dest-tls-verify=false", &from, &to]));
@@ -158,9 +199,11 @@ mod fetch_real {
             cosign.args(["generate-key-pair", "--output-key-prefix", prefix]);
             run(cosign.current_dir(&root).env("COSIGN_PASSWORD", ""));
         }
-        let signed = pushed(&root, host, "signed", Some("cosign"));
-        let unsigned = pushed(&root, host, "unsigned", None);
-        let by_another = pushed(&root, host, "by-another", Some("other"));
+        let signed = pushed(&root, host, ("resources", "signed"), Some("cosign"));
+        let unsigned = pushed(&root, host, ("resources", "unsigned"), None);
+        let by_another = pushed(&root, host, ("resources", "by-another"), Some("other"));
+        let for_a_client = pushed(&root, host, ("prompts", "for-a-client"), Some("cosign"));
+        let for_nobody = pushed(&root, host, ("prompts", "for-nobody"), None);
         // The registry of the test speaks HTTP. The server never says so to skopeo, so the test does.
         let program = root.join("skopeo-over-http");
         let script = "#!/bin/sh\nfirst=\"$1\"\nshift\nexec skopeo \"$first\" --src-tls-verify=false \"$@\"\n";
@@ -202,5 +245,38 @@ mod fetch_real {
         let fetched = fetch(&unsigned, None).unwrap();
         let tree = Limits::DEFAULT.tree(fetched.mount()).unwrap();
         assert_eq!(tree.files[0].bytes, b"The artifact unsigned.");
+        drop(fetched);
+
+        // A client mounts while the server runs. The operator named the key for run time, and the
+        // policy that accepts everything is there too.
+        let domains = Arc::new(Domains::reporting());
+        let sources = Sources::new(&[format!("{host}/team")]).unwrap();
+        let with = Fetch::new(&[host.to_owned()], root.join("scratch"))
+            .program(program)
+            .policy(Some(accepts))
+            .time(Duration::from_secs(60));
+        let runtime = Runtime::new(Arc::clone(&domains), Limits::DEFAULT, MAKERS, sources)
+            .fetch(with)
+            .key(Some(key.to_string_lossy().into_owned()));
+        let ask = |digest: &Digest, domain: &str| {
+            let request = MountRequest {
+                source: format!("{host}/team/pack@{digest}"),
+                domain: domain.to_owned(),
+                path: None,
+                kind: None,
+            };
+            runtime.mount(&request, &|_| Ok(()))
+        };
+        let mounted = ask(&for_a_client, "signed").unwrap();
+        assert_eq!(mounted.counts, [1, 0, 0]);
+        assert_eq!(domains.digest("signed"), Some(for_a_client));
+        // Nobody signed this one, so the client gets nothing of it.
+        let found = ask(&for_nobody, "unsigned");
+        assert!(
+            matches!(found, Err(OciError::FetchFailed { .. })),
+            "{found:?}"
+        );
+        assert_eq!(domains.len(), 1);
+        assert_eq!(left(), 0);
     }
 }

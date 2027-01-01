@@ -168,13 +168,25 @@ container.*
   scope for tools that change something.
 - 7.9 IF run-time mounting is turned on over HTTP without authorization, or on a transport that several copies
   of the program share, THEN THE server SHALL refuse to start.
-- 7.13 WHERE the operator states with `--single-instance` that one copy of the program serves the clients, THE
-  server SHALL treat the transport as one that copies do not share. WHEN the operator has not stated it, THE
-  server SHALL treat HTTP as a transport that copies share.
 - 7.10 WHEN a mount is added, removed, or refused at run time, THE server SHALL write an audit record with the
   caller, the domain, the digest, and the result.
 - 7.11 WHEN a mount is added or removed, THE server SHALL tell clients with a subscription which lists changed.
 - 7.12 IF a request fails, THEN THE server SHALL serve exactly what it served before the request.
+- 7.13 WHERE the operator states with `--single-instance` that one copy of the program serves the clients, THE
+  server SHALL treat the transport as one that copies do not share. WHEN the operator has not stated it, THE
+  server SHALL treat HTTP as a transport that copies share.
+- 7.14 WHERE the program is built with `content-oci-fetch`, WHEN the source of a request is a registry
+  reference, THE server SHALL fetch the artifact with every rule of section 4. IF the reference is not under a
+  `--runtime-source` prefix, or its registry is not on the allowlist of `--mount-registry`, THEN THE server SHALL
+  refuse the request before skopeo is started.
+- 7.15 WHEN the operator named `--runtime-key`, THE server SHALL write the signature policy of such a fetch
+  from that key. WHEN the operator named none, THE server SHALL give skopeo the policy of `--mount-policy`. IF
+  the operator named neither, THEN THE server SHALL refuse to start with a registry among the run-time sources,
+  and SHALL NOT fetch for a request.
+- 7.16 THE server SHALL run one fetch at a time for its clients. The wait of a request for its turn and its
+  fetch together SHALL take no longer than `--mount-fetch-seconds`. IF that limit is not shorter than the time
+  limit of a call of `mount_artifact`, THEN THE server SHALL refuse to start with a registry among the run-time
+  sources.
 
 ## 8. Build and container
 

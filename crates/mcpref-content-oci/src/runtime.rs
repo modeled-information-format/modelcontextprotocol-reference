@@ -2,14 +2,23 @@
 
 use std::fmt::Write as _;
 use std::path::Path;
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use mcpref_content::Refused;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+#[cfg(feature = "fetch")]
+use crate::Fetch;
 use crate::digest::shown;
-use crate::{Digest, Domain, Domains, Kind, Limits, Make, Mounts, OciError, Written};
+use crate::{Digest, Domain, Domains, Kind, Limits, Make, Mount, Mounts, OciError, Written};
+
+/// How often a request looks whether it is its turn to fetch.
+#[cfg(feature = "fetch")]
+const PAUSE: std::time::Duration = std::time::Duration::from_millis(50);
+
+/// An artifact that was read, with the turn of its request, which it keeps until it is served.
+type Read<'a> = (MutexGuard<'a, ()>, Domain, Vec<Refused>);
 
 /// The most files that the refusal of a request names.
 const NAMED: usize = 10;
@@ -28,13 +37,14 @@ pub struct Sources(Vec<String>);
 
 impl Sources {
     /// Takes the sources as the operator wrote them. Each is the start of a source: a folder that
-    /// holds layouts, as a full path or a path that starts with `./`.
+    /// holds layouts, as a full path or a path that starts with `./`. With the feature `fetch`, it
+    /// can also be a registry with a repository, such as `registry.example/team`.
     ///
     /// # Errors
     ///
     /// [`OciError::NoRuntimeSource`] when there is none, and [`OciError::BadRuntimeSource`] when one
-    /// is empty, has `..` in it, or is no such folder, so that no request could ever name a source
-    /// under it.
+    /// is empty, has `..` in it, or is neither such a folder nor such a registry, so that no
+    /// request could ever name a source under it.
     pub fn new(written: &[String]) -> Result<Self, OciError> {
         if written.is_empty() {
             return Err(OciError::NoRuntimeSource);
@@ -51,16 +61,21 @@ impl Sources {
             if leaves(start) {
                 return Err(bad("it has '..' in it"));
             }
-            // A request names a folder in one of these two ways, and never a registry.
+            // A request names a folder in one of these two ways. Anything else is a registry.
             let first = start.split(SEPARATORS).next();
-            if !Path::new(start).is_absolute() && first != Some(".") {
-                return Err(bad(
-                    "it is not a folder that a request can name; write a full path, or start it with './'",
-                ));
+            if !Path::new(start).is_absolute() && first != Some(".") && !is_registry(start) {
+                return Err(bad(NO_SOURCE));
             }
             Ok(start.to_owned())
         });
         sources.collect::<Result<_, _>>().map(Self)
+    }
+
+    /// The registries among the sources: each host, with its port if it has one.
+    #[cfg(feature = "fetch")]
+    pub fn registries(&self) -> impl Iterator<Item = &str> {
+        let of_a_registry = self.0.iter().filter(|start| is_registry(start));
+        of_a_registry.filter_map(|start| start.split('/').next())
     }
 
     /// Checks the source of a request, before anything of it is read. The source has to be one of
@@ -84,6 +99,29 @@ impl Sources {
     }
 }
 
+/// Why a source that is no folder is refused, in a program that fetches.
+#[cfg(feature = "fetch")]
+const NO_SOURCE: &str = "it is not a folder that a request can name, and not a registry with a repository in lower case either, such as registry.example/team; write a folder as a full path, or start it with './'";
+
+/// Why a source that is no folder is refused, in a program that cannot fetch.
+#[cfg(not(feature = "fetch"))]
+const NO_SOURCE: &str =
+    "it is not a folder that a request can name; write a full path, or start it with './'";
+
+/// Whether a source is a registry with a repository, as a mount names one.
+#[cfg(feature = "fetch")]
+fn is_registry(start: &str) -> bool {
+    !Path::new(start).is_absolute()
+        && !start.starts_with('.')
+        && crate::mount::registry(start).is_ok()
+}
+
+/// A program that cannot fetch has no source that is a registry.
+#[cfg(not(feature = "fetch"))]
+const fn is_registry(_: &str) -> bool {
+    false
+}
+
 /// Whether a path has `..` in it, with which it could leave the folder that its start names.
 fn leaves(path: &str) -> bool {
     path.split(['/', '\\']).any(|name| name == "..")
@@ -94,7 +132,9 @@ fn leaves(path: &str) -> bool {
 #[serde(deny_unknown_fields)]
 pub struct MountRequest {
     /// The layout folder of the artifact, then `@sha256:` and the digest of its manifest, such as
-    /// `/packs/review@sha256:0123...`. It has to be under a source that the operator allows.
+    /// `/packs/review@sha256:0123...`. Where the operator allows a registry, it can be a registry
+    /// with a repository in place of the folder, such as `registry.example/team/review@sha256:0123...`.
+    /// It has to be under a source that the operator allows.
     pub source: String,
     /// The name of the new domain: 1 to 63 lower-case letters, digits, and hyphens. Every URI and
     /// the name of every prompt of the mount carries it.
@@ -153,6 +193,9 @@ pub struct Runtime {
     skips_bad_content: bool,
     /// Held while a request has an artifact in memory that is not served yet.
     loading: Mutex<()>,
+    /// What fetches a source that is a registry, if the operator allows any.
+    #[cfg(feature = "fetch")]
+    fetch: Option<Fetch>,
 }
 
 impl Runtime {
@@ -172,7 +215,18 @@ impl Runtime {
             key: None,
             skips_bad_content: false,
             loading: Mutex::new(()),
+            #[cfg(feature = "fetch")]
+            fetch: None,
         }
+    }
+
+    /// Fetches a source that is a registry with this, under its allowlist, its files, and its time
+    /// limit. Without it, every such source is refused.
+    #[cfg(feature = "fetch")]
+    #[must_use]
+    pub fn fetch(mut self, fetch: Fetch) -> Self {
+        self.fetch = Some(fetch);
+        self
     }
 
     /// Names the file of the public key that every mount at run time must be signed with. A
@@ -204,9 +258,18 @@ impl Runtime {
     /// Only one call at a time reads an artifact: the others wait. So the requests of a client hold
     /// one artifact in memory beside those that are served, however many there are at once.
     ///
+    /// A source that is a registry is fetched first, with what [`Self::fetch`] gave, and only one
+    /// fetch runs at a time. The wait for the turn and the fetch together take no longer than the
+    /// time limit of a fetch. The mount has the key of the operator, so the policy of the fetch is
+    /// written from that key. Without a key, the policy of the operator holds, and there has to
+    /// be one: the policy of the computer is never used.
+    ///
     /// # Errors
     ///
-    /// [`OciError::SourceNotAllowed`] before anything is read. Then
+    /// [`OciError::SourceNotAllowed`] before anything is read. For a registry, also before
+    /// skopeo is started, [`OciError::RegistryNotAllowed`] and [`OciError::NoRuntimePolicy`], and
+    /// then what [`Fetch::fetch`] returns, with [`OciError::FetchTooSlow`] also when the turn did
+    /// not come in time. Then
     /// what [`Mounts::check`] and [`Domain::load`] return, with [`OciError::NotSigned`] among it,
     /// [`OciError::DomainTaken`], [`OciError::TooManyMounts`], [`OciError::NotServed`], and what
     /// `check` returns. When it fails, the server serves exactly what it served before.
@@ -241,8 +304,7 @@ impl Runtime {
             });
         }
         self.limits.check_mounts(self.domains.len() + 1)?;
-        let _turn = self.loading.lock().unwrap_or_else(PoisonError::into_inner);
-        let (domain, refused) = Domain::load(&mount, &self.limits, self.makers)?;
+        let (_turn, domain, refused) = self.read(&mount)?;
         if !refused.is_empty() && !self.skips_bad_content {
             return Err(OciError::NotServed {
                 domain: mount.domain,
@@ -262,6 +324,56 @@ impl Runtime {
             counts,
             skipped: refused.len(),
         })
+    }
+
+    /// Reads the artifact of a mount when it is the turn of this request.
+    fn read(&self, mount: &Mount) -> Result<Read<'_>, OciError> {
+        #[cfg(feature = "fetch")]
+        if let Some(reference) = &mount.registry {
+            return self.fetched(mount, reference);
+        }
+        let turn = self.loading.lock().unwrap_or_else(PoisonError::into_inner);
+        let (domain, refused) = Domain::load(mount, &self.limits, self.makers)?;
+        Ok((turn, domain, refused))
+    }
+
+    /// Fetches the artifact of a mount of a registry, and reads it. The folder of the fetch is
+    /// removed when this returns.
+    #[cfg(feature = "fetch")]
+    fn fetched(&self, mount: &Mount, reference: &str) -> Result<Read<'_>, OciError> {
+        let Some(fetch) = &self.fetch else {
+            let host = reference.split('/').next().unwrap_or_default();
+            return Err(OciError::RegistryNotAllowed {
+                host: host.to_owned(),
+            });
+        };
+        fetch.allow(mount)?;
+        // Without a policy of its own, skopeo would follow the policy of the computer.
+        if mount.key.is_none() && !fetch.has_policy() {
+            return Err(OciError::NoRuntimePolicy);
+        }
+        let end = std::time::Instant::now() + fetch.limit();
+        let seconds = fetch.limit().as_secs();
+        let turn = self.turn(end).ok_or(OciError::FetchTooSlow { seconds })?;
+        let fetched = fetch.fetch_until(mount, &self.limits, end)?;
+        let (domain, refused) = Domain::load(fetched.mount(), &self.limits, self.makers)?;
+        Ok((turn, domain, refused))
+    }
+
+    /// Waits for the turn of a request until this moment, and gives nothing when it did not come.
+    #[cfg(feature = "fetch")]
+    fn turn(&self, end: std::time::Instant) -> Option<MutexGuard<'_, ()>> {
+        loop {
+            match self.loading.try_lock() {
+                Ok(turn) => return Some(turn),
+                Err(std::sync::TryLockError::Poisoned(turn)) => return Some(turn.into_inner()),
+                Err(std::sync::TryLockError::WouldBlock) => {},
+            }
+            if std::time::Instant::now() >= end {
+                return None;
+            }
+            std::thread::sleep(PAUSE);
+        }
     }
 
     /// The digest of the artifact that the domain of a request holds now, if there is such a

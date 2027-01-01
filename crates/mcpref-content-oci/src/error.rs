@@ -161,10 +161,14 @@ pub enum OciError {
         files: String,
     },
     /// The source of a mount is a registry, and nothing fetched it.
-    #[error(
-        "the source is a registry, and not a folder: a registry is fetched only for a mount that the operator names when the server starts"
-    )]
+    #[error("the source is a registry, and not a folder: fetch it first")]
     NotFetched,
+    /// A request names a registry, and neither a key nor a signature policy of the operator says what
+    /// may be fetched from it.
+    #[error(
+        "a mount from a registry at run time needs a signature policy, and the operator gave none: the operator names a key with --runtime-key, or a policy with --mount-policy"
+    )]
+    NoRuntimePolicy,
     /// A fetch was asked for a mount whose source is a folder.
     #[error("the source is a folder, and only a registry is fetched")]
     NotARegistry,

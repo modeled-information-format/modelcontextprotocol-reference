@@ -156,3 +156,9 @@ After this phase a client can mount over HTTP where one copy runs, and can mount
   without authorization, with both a mount that a second caller then lists, and the variable. A test with a
   token without the scope for writing is refused; it tests a rule of the HTTP transport, which was not turned
   off to watch it fail (7.8, 7.9, 7.13)
+- [x] 6.2 A client mounts from a registry at run time, with the `Fetch` of the start. Tests with the stand-in
+  for skopeo, each watched failing first with its rule off: a registry off `--mount-registry`, off
+  `--runtime-source`, no key and no policy, a fetch over the time limit, three calls at once of which one
+  fetches at a time and the others wait, a call whose turn does not come in time, and no folder left after
+  success and after failure. The test `fetch_real` mounts a signed and an unsigned artifact at run time from a
+  local registry (7.14 to 7.16)

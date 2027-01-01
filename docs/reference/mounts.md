@@ -208,7 +208,7 @@ default.
 |---|---|---|---|
 | `--allow-runtime-mounts`, or `MCPREF_ALLOW_RUNTIME_MOUNTS` | Off | Needs `--runtime-source` and `--allow-writes`. With the transport `http`, also `--single-instance` and `--issuer` | Let a client mount and unmount artifacts while the server runs |
 | `--single-instance`, or `MCPREF_SINGLE_INSTANCE` | Off | None | State that one copy of the program serves the clients |
-| `--runtime-source PREFIX` | None | Needs `--allow-runtime-mounts`. Give it once for each source. A full path, or a path that starts with `./`, without `..` | A folder that holds layouts. A client may mount a layout that is this folder or is below it |
+| `--runtime-source PREFIX` | None | Needs `--allow-runtime-mounts`. Give it once for each source. A full path, or a path that starts with `./`, without `..`. With `content-oci-fetch`, also a registry with a repository | A folder that holds layouts. A client may mount a layout that is this folder or is below it |
 | `--runtime-key FILE` | None | Needs `--allow-runtime-mounts`. A [key that is checked](#signatures), which the server reads at the start | Require a [signature](#signatures) under this public key on every artifact that a client mounts |
 
 Each variable takes a yes or a no: `true`, `yes`, `on`, or `1`, and `false`, `no`, `off`, or `0`. Any other
@@ -236,6 +236,33 @@ the server does not start, with the error [`runtime-mounts-refused`](errors.md#r
 A caller then needs a token with the scope of `--write-scope` for `mount_artifact` and `unmount_artifact`. The
 server answers a call without it with status 403, and the tool does not run. Over `stdio`, `--single-instance`
 changes nothing.
+
+<!-- only: content-oci-fetch -->
+### From a registry at run time
+
+In a program with the feature `content-oci-fetch`, a `PREFIX` can be a registry with a repository in lower
+case, such as `registry.example/team`. A client may then mount `registry.example/team/pack@sha256:…`, and any
+repository below the prefix. A host alone is refused, because it would allow every repository of the registry.
+
+The server fetches for a client as it does [at the start](#a-registry-as-the-source), with the same options,
+the same limits, and the same folder of `--mount-scratch`. These rules are added:
+
+| Rule | What happens otherwise |
+|---|---|
+| The registry of the prefix is also given with `--mount-registry` | The server does not start |
+| `--runtime-key` or `--mount-policy` is given | The server does not start |
+| `--mount-fetch-seconds` is less than 360 | The server does not start |
+| The source of a request is under a `PREFIX` | The request is refused, and skopeo is not started |
+
+With `--runtime-key`, the server writes the signature policy of each fetch from that key, so a client can
+fetch only what the key signed. It does not use `--mount-policy` then. Without `--runtime-key`, skopeo follows
+the file of `--mount-policy`. The server never lets skopeo follow the policy of the computer for a client.
+
+One fetch runs at a time. A request waits for its turn. Its wait and its fetch together take
+`--mount-fetch-seconds` at most, and then the request is refused. A call of `mount_artifact` may take 360
+seconds in such a program, and 30 seconds in a program without the feature. The server removes the folder of
+the fetch after the request, also when it failed.
+<!-- end: content-oci-fetch -->
 
 ### The tools
 
