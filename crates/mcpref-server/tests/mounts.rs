@@ -324,8 +324,9 @@ mod mounts {
         let help = String::from_utf8(output.stdout).unwrap();
         assert!(help.contains("[env: MCPREF_MOUNT]"), "{help}");
         assert!(help.contains("[env: MCPREF_MOUNTS_FILE]"), "{help}");
+        assert!(help.contains("[env: MCPREF_ALLOW_RUNTIME_MOUNTS"), "{help}");
         assert!(!help.contains("7c1e"), "{help}");
-        assert_eq!(help.matches("[env: ").count(), 2, "{help}");
+        assert_eq!(help.matches("[env: ").count(), 3, "{help}");
     }
 
     #[test]
@@ -368,6 +369,13 @@ mod mounts {
             .map(|name| name.to_string_lossy().into_owned())
             .collect();
         let read: Vec<&str> = read.iter().map(String::as_str).collect();
-        assert_eq!(read, ["TRAIL_NOTES_MOUNT", "TRAIL_NOTES_MOUNTS_FILE"]);
+        assert_eq!(
+            read,
+            [
+                "TRAIL_NOTES_ALLOW_RUNTIME_MOUNTS",
+                "TRAIL_NOTES_MOUNT",
+                "TRAIL_NOTES_MOUNTS_FILE"
+            ]
+        );
     }
 }

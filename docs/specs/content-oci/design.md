@@ -305,10 +305,9 @@ Built in task 4.2:
   first. Rule 7.8, the write scope over HTTP, cannot be reached in this program, and has no test of its own:
   the core asks for the write scope for every tool that writes, and these two are such tools. To allow HTTP
   the owner has to decide how an operator says that one copy runs.
-- **Corrected: no variable.** ADR-013 names a variable `MCPREF_ALLOW_RUNTIME_MOUNTS`. The switch has none.
-  Requirement 7.1 asks for the option only, a switch of this weight should not come from an environment that
-  another program may set, and two tests hold that only the two mount options read a variable. The owner can
-  ask for the variable.
+- The variable of the switch is `MCPREF_ALLOW_RUNTIME_MOUNTS`, as ADR-013 says. Its name comes from
+  `App::variable`, so a project reads it under its own name. It takes a yes or a no, and any other word stops
+  the server, so that a mistake never turns the switch on. (7.1)
 - The switch needs `--allow-writes` and `--audit-file`, because the two tools are tools that write, and the
   core turns such tools off without an audit log. (7.10)
 

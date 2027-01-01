@@ -35,6 +35,7 @@ mod runtime_mounts {
             .args(options)
             .env_remove("MCPREF_MOUNT")
             .env_remove("MCPREF_MOUNTS_FILE")
+            .env_remove("MCPREF_ALLOW_RUNTIME_MOUNTS")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -255,6 +256,7 @@ mod runtime_mounts {
                 .args(more)
                 .env_remove("MCPREF_MOUNT")
                 .env_remove("MCPREF_MOUNTS_FILE")
+                .env_remove("MCPREF_ALLOW_RUNTIME_MOUNTS")
                 .stdin(Stdio::piped())
                 .stdout(Stdio::piped())
                 .stderr(Stdio::piped())
@@ -676,5 +678,69 @@ mod runtime_mounts {
             capabilities["prompts"]["listChanged"].is_null(),
             "{without}"
         );
+    }
+
+    /// Runs the program with the variable of the switch, and with a source if one is asked for. It gives
+    /// the exit code, the problem, and the tools that are listed.
+    fn with_the_variable(
+        name: &str,
+        value: &str,
+        has_source: bool,
+    ) -> (Option<i32>, String, Vec<String>) {
+        let root = folder(name);
+        let mut child = Command::new(env!("CARGO_BIN_EXE_mcpref-server"));
+        child.arg("stdio").args(writing(&root));
+        if has_source {
+            child.arg("--runtime-source").arg(root.join("allowed"));
+        }
+        let mut child = child
+            .env_remove("MCPREF_MOUNT")
+            .env_remove("MCPREF_MOUNTS_FILE")
+            .env("MCPREF_ALLOW_RUNTIME_MOUNTS", value)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let list = r#"{"jsonrpc":"2.0","id":0,"method":"tools/list","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},"io.modelcontextprotocol/clientCapabilities":{}}}}"#;
+        // The program may have stopped already, which its exit code shows.
+        let _ = writeln!(child.stdin.take().unwrap(), "{list}");
+        let output = child.wait_with_output().unwrap();
+        let listed = if output.stdout.is_empty() {
+            Vec::new()
+        } else {
+            tools(&output)
+        };
+        (output.status.code(), problem(&output).0, listed)
+    }
+
+    #[test]
+    fn the_variable_turns_the_switch_on_and_off() {
+        let tool = "mount_artifact".to_owned();
+        for yes in ["true", "1", "yes"] {
+            let (code, _, listed) = with_the_variable("variable-on", yes, true);
+            assert_eq!(code, Some(0), "{yes}");
+            assert!(listed.contains(&tool), "{yes}: {listed:?}");
+        }
+        for no in ["false", "0", "no"] {
+            let (code, _, listed) = with_the_variable("variable-off", no, false);
+            assert_eq!(code, Some(0), "{no}");
+            assert!(
+                !listed.is_empty() && !listed.contains(&tool),
+                "{no}: {listed:?}"
+            );
+        }
+        // The variable alone is the switch without a source.
+        let (code, kind, _) = with_the_variable("variable-alone", "true", false);
+        assert_eq!((code, kind.as_str()), (Some(2), "runtime-mounts-refused"));
+        // A no, with an option that needs a yes.
+        let (code, kind, _) = with_the_variable("variable-no", "false", true);
+        assert_eq!((code, kind.as_str()), (Some(2), "runtime-mounts-refused"));
+        // A word that is neither never turns the switch on, and neither does an empty value.
+        for word in ["perhaps", ""] {
+            let (code, kind, listed) = with_the_variable("variable-word", word, true);
+            assert_eq!((code, kind.as_str()), (Some(2), "usage-invalid"), "{word}");
+            assert_eq!(listed, [""; 0]);
+        }
     }
 }
