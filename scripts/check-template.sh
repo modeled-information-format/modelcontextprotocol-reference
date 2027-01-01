@@ -4,7 +4,8 @@
 #   small      with tools and tasks; then adds a tool, which has to pass all three levels and answer from a container
 #   web-only   over HTTP alone, with skills and other files
 #   by-auth    authorization, which turns HTTP on, pages without tasks, a server card, and events
-#   everything all features, with a description full of marks that mean something to a shell or to Rust
+#   everything all features, with a description full of marks that mean something to a shell or to Rust; it
+#              also serves an OCI layout that is made here
 # Also checks that an answer that cannot be used is refused.
 #
 # usage: scripts/check-template.sh
@@ -432,4 +433,45 @@ ask() {
 }
 case "$(ask resources/read content:///shop/opening-hours.md)" in *"Saturday: 7:00 to 13:00"*) ;; *) fail "the resource of the tutorial is not served" ;; esac
 case "$(ask skills/list -)" in *skill://plan-order/references/times.md*) ;; *) fail "the skill of the tutorial is not served" ;; esac
+# The same files as an OCI layout, which the project reads itself: one blob for each file, with its path as the
+# title. The project has to serve them under the domain of the mount, and to refuse the layout under another digest.
+digest="$(
+    node - "$work/tutorial/content" "$work/layout" <<'END'
+const { createHash } = require('node:crypto');
+const { mkdirSync, readdirSync, readFileSync, writeFileSync } = require('node:fs');
+const { join } = require('node:path');
+const [content, layout] = process.argv.slice(2);
+mkdirSync(join(layout, 'blobs/sha256'), { recursive: true });
+const store = (bytes) => {
+  const hex = createHash('sha256').update(bytes).digest('hex');
+  writeFileSync(join(layout, 'blobs/sha256', hex), bytes);
+  return { digest: `sha256:${hex}`, size: bytes.length };
+};
+const layers = readdirSync(content, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => {
+  const path = join(entry.parentPath, entry.name);
+  const title = path.slice(content.length + 1).replaceAll('\\', '/');
+  return { mediaType: 'application/octet-stream', ...store(readFileSync(path)), annotations: { 'org.opencontainers.image.title': title } };
+});
+const manifest = store(Buffer.from(JSON.stringify({
+  schemaVersion: 2,
+  mediaType: 'application/vnd.oci.image.manifest.v1+json',
+  artifactType: 'application/vnd.example.content.v1',
+  config: { mediaType: 'application/vnd.oci.empty.v1+json', ...store(Buffer.from('{}')) },
+  layers,
+})));
+writeFileSync(join(layout, 'oci-layout'), '{"imageLayoutVersion":"1.0.0"}');
+writeFileSync(join(layout, 'index.json'), JSON.stringify({ schemaVersion: 2, manifests: [{ mediaType: 'application/vnd.oci.image.manifest.v1+json', ...manifest }] }));
+console.log(manifest.digest);
+END
+)"
+ask_mount() {
+    local source="$1"
+    shift
+    (cd "$work/tutorial" && node ask.mjs "$@" cargo run --quiet --manifest-path "$work/everything-server/Cargo.toml" -- stdio --mount "type=oci,source=$source,domain=handbook")
+}
+case "$(ask_mount "$work/layout@$digest" resources/read content:///handbook/shop/opening-hours.md)" in *"Saturday: 7:00 to 13:00"*) ;; *) fail "the resource of the layout is not served under its domain" ;; esac
+case "$(ask_mount "$work/layout@$digest" skills/list -)" in *skill://handbook/plan-order/references/times.md*) ;; *) fail "the skill of the layout is not served under its domain" ;; esac
+other="sha256:$(printf 'another artifact' | shasum -a 256 | cut -d' ' -f1)"
+if ask_mount "$work/layout@$other" resources/read content:///handbook/shop/opening-hours.md >"$work/log" 2>&1; then fail "the project served a layout under a digest that is not its own"; fi
+echo "ok: the project serves an OCI layout under the domain of its mount"
 echo "ok: five projects were generated and passed their own checks"
