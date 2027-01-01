@@ -218,8 +218,10 @@ assert_is_empty = "allow"
 # A tool's `run` is async because the trait is, also when that tool has nothing to wait for.
 unused_async_trait_impl = "allow"
 
+# No debug information: each of the many test programs links faster without it. A failed test still names its file
+# and line. For a debugger or line numbers in a backtrace, set `CARGO_PROFILE_DEV_DEBUG=true` for that one run.
 [profile.dev]
-debug = 1
+debug = false
 opt-level = 0
 
 # `unwind`, not `abort`: one faulty tool must not stop the server.
