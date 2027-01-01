@@ -128,5 +128,6 @@ let reply = task
 [Command line](../reference/command-line.md) lists the options for tasks, with the limits for one caller.
 [Why the server is built from small crates](../explanation/how-the-server-is-built.md#little-is-remembered) says why tasks are in memory.
 
-To keep the tasks somewhere else, implement `TaskProvider` from `mcpref-core`, and give it to the server in
-`crates/mcpref-server/src/features/tasks.rs`.
+The feature `tasks` always keeps the tasks in memory. The server takes one `TaskProvider` and refuses a second, so a
+feature of your own cannot add another store beside it. Do not edit `crates/mcpref-server` for this: it is a crate of
+the template, and the checks of a project refuse a change there.

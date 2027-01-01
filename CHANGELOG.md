@@ -51,6 +51,22 @@ change when it takes that version. The update script of a project lists these en
   `--skip-bad-content` starts the server without them. It never excuses a wrong mount, manifest, or digest. The log
   has the event `mount_loaded`, with the domain, the digest, and the count of files of each kind, and no content.
 - `mcpref-content-oci` has `Limits::tree`, which gives the checked files of a checked mount to any crate.
+- With `content-oci`, a mount can name a public key with `key=FILE`. The server then serves the artifact only with a
+  cosign signature under that key: the older format with a simple signing payload, and an ECDSA P-256 key. Without a
+  valid signature the server stops with `artifact-invalid`, and `--skip-bad-content` does not help.
+- With `content-oci`, `--allow-runtime-mounts` offers the tools `mount_artifact` and `unmount_artifact` over standard
+  input and output. It needs `--allow-writes` and at least one `--runtime-source`, and `--runtime-key` requires a
+  signature. A client that subscribed is told which lists changed, and each change has a record in the audit log. The
+  variable `MCPREF_ALLOW_RUNTIME_MOUNTS` turns the switch on too. The new start error is `runtime-mounts-refused`.
+- With `content-oci-fetch`, a mount can name a registry as its source. The server starts skopeo for each registry that
+  `--mount-registry` allows, with a cleared environment, a time limit, and a size limit, and keeps nothing that skopeo
+  prints. The options `--mount-scratch`, `--mount-auth-file`, `--mount-policy`, `--mount-registries-d`, and
+  `--mount-fetch-seconds` steer the fetch. A client cannot mount from a registry at run time.
+- `fetch.Dockerfile` builds a second image with the program and skopeo, and the page
+  [Serve an artifact from a registry](docs/how-to/serve-from-a-registry.md) gives the steps. No check builds or scans
+  that image yet.
+- `just release` runs a test that fetches a signed artifact with the real skopeo. It needs skopeo, cosign, and Docker.
+- The image of the program gets its C compiler step whenever Cargo lists `aws-lc-sys`, also without `https`.
 - A reference page for the server card and the catalog. It shows the card of this server, or in a generated project the card of
   that project.
 - Every page under `docs` is a MIF document, and has the form of its kind: prerequisites and a result in each guide, one

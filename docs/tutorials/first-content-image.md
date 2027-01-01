@@ -24,6 +24,8 @@ relationships:
     target: /how-to/mount-content.md
   - type: relates-to
     target: /reference/command-line.md
+  - type: relates-to
+    target: /how-to/serve-a-local-layout.md
 citations:
   - '@type': Citation
     citationType: website
@@ -502,6 +504,10 @@ first.
 - [Why content travels in an image of its own](../explanation/content-in-an-image.md) says why it works this way, and what else was possible.
 - [Mount content](../how-to/mount-content.md) has the steps for Kubernetes, and says which files are refused.
 - [Command line](../reference/command-line.md) lists the options for content.
+<!-- only: content-oci -->
+- [Serve a local layout](../how-to/serve-a-local-layout.md) serves the same content where no platform can mount an image. The
+  server then reads the artifact itself, and compares the digest.
+<!-- end: content-oci -->
 
 ## References
 

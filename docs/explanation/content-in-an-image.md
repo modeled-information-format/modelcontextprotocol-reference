@@ -24,6 +24,8 @@ relationships:
     target: /reference/command-line.md
   - type: relates-to
     target: /tutorials/first-content-image.md
+  - type: relates-to
+    target: /reference/mounts.md
 citations:
   - '@type': Citation
     citationType: website
@@ -123,6 +125,16 @@ links, which this server refuses. A shared folder changes at once, but then nobo
 
 OCI also has artifacts that are not images, and that are made for files. Platforms differ in what they do with them. An image
 keeps its folders on those we checked, so the content travels in an ordinary image.
+<!-- only: content-oci -->
+
+## When no platform mounts the image
+
+Some platforms cannot mount an image as a folder. The optional feature `content-oci` is for them: the server reads the
+artifact itself, from a layout folder, under the digest that the operator names. It is the second choice. The server then
+holds code that unpacks files from outside, which the first way leaves to the platform. In return, the server itself compares
+the digest, and it can check a signature, which it cannot do for a folder. The feature also takes artifacts that are not
+images, with one blob for each file. [Mounts](../reference/mounts.md) lists what it reads.
+<!-- end: content-oci -->
 
 ## What a digest proves, and what not
 
@@ -131,7 +143,7 @@ somebody moved a tag, or changed the registry.
 
 A digest does not say who made the content, or whether it is good. For the first, you can sign the image, for example with
 [Cosign](https://docs.sigstore.dev/cosign/signing/signing_with_containers/), and have the platform check the signature before it starts a container.
-This server does not check signatures: it sees a folder, and not the image. For the second, somebody has to read the content. It can
+This server does not check the signature of a mounted folder: it sees a folder, and not the image. For the second, somebody has to read the content. It can
 tell a model what to do, so read it as you read code.
 
 Two builds of the same files can have different digests, because the image also holds times and notes about the build. So approve
