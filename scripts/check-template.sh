@@ -147,7 +147,7 @@ check() {
 # only on the first run. On every run, Cargo lists each crate that the lint uses, built now or before.
 built() {
     local packages lint
-    packages="$(sed -n 's/^    cargo test \(.*\) --all-features$/\1/p' "$work/$1/justfile")"
+    packages="$(sed -n 's/^    cargo test \(.*\) --all-features --lib --bins --tests$/\1/p' "$work/$1/justfile")"
     lint="$(sed -n 's/^    cargo clippy \(.*\) -- -D warnings$/\1/p' "$work/$1/justfile")"
     [ -n "$packages" ] && [ -n "$lint" ] || fail "$1 has no test or no lint in its justfile"
     # Before the list is made, so that a stop here stops the run: the list below is made in a shell of its own.
