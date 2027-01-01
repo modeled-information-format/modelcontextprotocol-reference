@@ -102,10 +102,11 @@ deny:
 msrv:
     cargo +1.95 check --workspace --all-features --target-dir "$(scripts/build-folder.sh)/msrv"
 
-# Workflows, action pins, and shell scripts
+# Workflows, action pins, the Git hooks, and shell scripts
 scripts-lint:
     actionlint
     scripts/check-pins.sh
+    scripts/check-hooks.sh
     git ls-files -z --cached --others --exclude-standard '*.sh' '.githooks/*' | xargs -0 shellcheck
 
 # The form of every Markdown page, and the crates of the template
