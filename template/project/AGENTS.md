@@ -40,9 +40,9 @@ the real result and the level.
 
 | Command | Use | Holds | Limit |
 |---|---|---|---|
-| `just check` | Before every commit, and after each batch of fixes | The format, the lints, the tests, and the form of the pages and the scripts | 2 minutes |
-| `just gate` | When a piece of work is complete, and once before a pull request is published. The CI workflow runs it too | `check`, then coverage, the minimum Rust version, the licences, the documentation build, and every feature set | 15 minutes |
-| `just release` | Before a release, and at no other time | `gate`, then the container for both processors | None |
+| `just check` | Before every commit, and after each batch of fixes | The format, the lints, the tests without the examples in the documentation, and the form of the pages and the scripts | 2 minutes |
+| `just gate` | When a piece of work is complete, and once before a pull request is published. The CI workflow runs it too | `check`, then coverage, the minimum Rust version, the licences, the examples in the documentation, the documentation build, and two feature sets: no feature, and all of them | 15 minutes |
+| `just release` | Before a release, and at no other time | `gate`, then every feature alone, and the container for both processors | None |
 
 - **Never run `gate` or `release` inside a loop of fixes.** Run `just check`, and the tests of what changed, with
   `just test-single NAME`.

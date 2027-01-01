@@ -19,14 +19,15 @@ rust-checks: lint test
 
 # At the end of a phase: `check`, and the checks that take minutes. Each step prints its time
 gate:
-    just check coverage msrv deny doc-build
+    just check coverage doc-test msrv deny doc-build
     # only: template
     just conformance
     # end: template
-    just features
+    just features --ends
 
 # Before a release only: `gate`, and the checks that take longest
 release: gate
+    just features
     just container
     # only: template
     just check-new template
@@ -34,9 +35,9 @@ release: gate
     node scripts/check-requirements.mjs --show
     # end: template
 
-# Build and test with no feature, each one, and all of them
-features:
-    node scripts/features.mjs
+# Build and test with no feature, each one, and all of them. `--ends` takes only the first and the last
+features *OPTIONS:
+    node scripts/features.mjs {{OPTIONS}}
 
 # Add a working sample, with a test: `just new tool NAME`, `just new event NAME`, or `just new feature NAME`
 new KIND NAME:
@@ -67,9 +68,9 @@ template:
 # In a project, each line below names its crates with `-p`. `just new feature` adds its crate to them. Add a
 # crate that you make by hand to each line too, or no check builds it, and its tests never run.
 
-# Runs every test, and the examples in the documentation
+# Runs every test. The examples in the documentation take long to build, so `gate` runs them, as `doc-test`
 test:
-    cargo test --workspace --all-features
+    cargo test --workspace --all-features --lib --bins --tests
 
 # Run one test by name
 test-single NAME:
@@ -79,7 +80,7 @@ test-single NAME:
 coverage:
     cargo llvm-cov --workspace --all-features --fail-under-lines 90
 
-# Only the examples in the documentation. `test` runs them too, and `coverage` leaves them out
+# Only the examples in the documentation. `test` and `coverage` leave them out
 doc-test:
     cargo test --workspace --all-features --doc
 
