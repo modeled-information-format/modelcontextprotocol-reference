@@ -475,7 +475,7 @@ Tests that need the real skopeo and a local registry run in `just gate`, not in 
 | `--skip-bad-content` | 2.5 | Settled: the joining file reads the flag from the matches, by the name that the content feature gave it. It also replaces the option in the command, so that the option asks for `--content`, `--mount`, or `--mounts`, and no longer for `--content` alone. The file of the content feature does not change |
 | The cosign format | 3.1 | What the current cosign writes into a layout, and what skopeo needs in `registries.d` |
 | A change of the list of skills | 4.1 | Settled: `Change::Resources` is enough, and the core does not change. `rmcp` =3.17.1 has no notice and no subscription for the list of skills, so a new entry in `Change` would have nothing to send. Every skill is also a resource, so the list of resources changes whenever the list of skills does. A client that hears `notifications/resources/list_changed` reads `skills/list` again. See the table of what was checked |
-| The base of the second image | 3.5 | The smallest image that holds skopeo and passes the scanner |
+| The base of the second image | 3.5 | Settled by the owner: the official image `quay.io/skopeo/stable`, pinned by its digest, in `fetch.Dockerfile`. It holds skopeo 1.25.1 on Fedora. **Still open:** no scanner has read the image, and no check builds it |
 
 ## Risks
 
