@@ -312,8 +312,8 @@ Corrected when built, from the second spike:
   and settings that the operator did not name. The names of those files are in the program skopeo 1.25.2.
   Their use was not read in the source. The folder of a fetch has the time in its name, so that a folder
   which a killed server left does not stop the next start.
-- **Left open.** A client cannot mount from a registry at run time: `Runtime::mount` gets
-  `OciError::NotFetched` from `Limits::tree`. The fetch at run time needs the allowlist of registries beside
+- **Left open.** A client cannot mount from a registry at run time: `Sources::new` takes only folders, so a
+  registry is never under an allowed source. The fetch at run time needs the allowlist of registries beside
   the allowlist of sources, and a decision on how long a call may wait.
 
 ### Signatures
@@ -389,6 +389,10 @@ Corrected after the review of phase 4:
 - **A backslash.** `Sources` took a backslash as a separator on every system. Elsewhere than on Windows it is
   a part of a name, so `/srv/packs\x` passed an allowlist of `/srv/packs`. It separates names on Windows
   only now. A `..` between backslashes is still refused everywhere. (7.3)
+- **Values that could never work.** `Sources::new` refuses a source that is not a full path and does not
+  start with `./`, which no request could ever be under, and a registry is such a source. `Feature::check`
+  reads the file of `--runtime-key` at the start. Both stop the server with `runtime-mounts-refused`, where
+  before every later mount failed. (7.2, 7.7)
 
 Built in task 4.3:
 

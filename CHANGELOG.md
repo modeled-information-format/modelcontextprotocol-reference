@@ -58,6 +58,7 @@ change when it takes that version. The update script of a project lists these en
   input and output. It needs `--allow-writes` and at least one `--runtime-source`, and `--runtime-key` requires a
   signature. A client that subscribed is told which lists changed, and each change has a record in the audit log. The
   variable `MCPREF_ALLOW_RUNTIME_MOUNTS` turns the switch on too. The new start error is `runtime-mounts-refused`.
+  It also stops a `--runtime-source` that is no folder, and a `--runtime-key` that cannot be used.
 - With `content-oci-fetch`, a mount can name a registry as its source. The server starts skopeo for each registry that
   `--mount-registry` allows, with a cleared environment and a home folder of its own, a time limit, and a size limit, and keeps nothing that skopeo
   prints. The options `--mount-scratch`, `--mount-auth-file`, `--mount-policy`, `--mount-registries-d`, and
