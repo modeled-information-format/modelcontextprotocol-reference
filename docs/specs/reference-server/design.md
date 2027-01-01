@@ -2,7 +2,7 @@
 id: b3654e9c-4d15-4155-be04-48ae93cb9649
 type: semantic
 created: '2026-12-29T13:22:30Z'
-modified: '2026-12-30T04:04:11Z'
+modified: '2027-01-01T00:50:00Z'
 namespace: specs/mcp-server
 title: "Design: MCP reference server template"
 description: "How it is built, and every decision with its source."
@@ -17,6 +17,8 @@ temporal:
 relationships:
   - type: relates-to
     target: /specs/reference-server/requirements.md
+  - type: relates-to
+    target: /specs/immutable-crates/design.md
 ---
 
 # Design: MCP reference server template
@@ -351,6 +353,10 @@ A generated project does not get `mcpref-conformance`. That suite tests the temp
 that a small project does not have.
 
 `cargo-generate` cannot bring later fixes into a project it created. The README says so.
+
+[ADR-014](../../adr/ADR-014-template-crates-are-immutable.md) amends this part. The script no longer renames or removes
+a crate of the template, and a project takes later fixes of those crates with a script of its own. The
+[design for immutable crates](../immutable-crates/design.md) says how.
 
 ## Testing
 

@@ -210,7 +210,8 @@ export function differences(root, record) {
 export function report(found) {
   for (const { what, files } of found) console.error([`Error: ${what}`, ...files.map((file) => `    ${file}`)].join('\n'));
   console.error('  Fix: put each crate back as the record has it, for example with `git restore crates/NAME`, and remove what was added.\n'
-    + '       Put the code of this project in the crates that have its name, and give a crate of its own that name at the start.');
+    + '       Put the code of this project in the crates that have its name, and give a crate of its own that name at the start.\n'
+    + '       To get a newer crate of the template, see docs/how-to/update-from-the-template.md.');
 }
 
 function main() {

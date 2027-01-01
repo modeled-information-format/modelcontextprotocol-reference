@@ -2,7 +2,7 @@
 id: fcf87218-4008-450e-91ff-095676e1a464
 type: procedural
 created: '2026-12-29T13:22:31Z'
-modified: '2026-12-31T22:00:00Z'
+modified: '2027-01-01T00:50:00Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to add a feature"
@@ -24,6 +24,8 @@ relationships:
     target: /reference/command-line.md
   - type: relates-to
     target: /how-to/serve-over-http.md
+  - type: relates-to
+    target: /how-to/update-from-the-template.md
 ontology:
   '@type': OntologyReference
   id: mif-docs
@@ -81,6 +83,11 @@ For a tool, see [Add a tool](add-a-tool.md) instead.
 
 When both commands end without an error, the feature works by itself and with the others. It stays off until you name
 it in a build.
+
+The new crate is one of the project's crates, as the program's crate is. A project that was made from the template also
+holds the template's crates, whose names start like `mcpref-core`. `just check` fails there when one of those differs from
+the record `template.toml`, and an [update from the template](update-from-the-template.md) replaces them. So code that you
+put into your own crates is never overwritten.
 
 In a project that was made from the template, the `justfile` names each crate that the checks build, with `-p`.
 `just new feature` adds the new crate there. If you make a crate by hand, add `-p` and its name to each of those

@@ -2,7 +2,7 @@
 id: 20579d8f-5b9f-4f11-8105-5b5993dd659c
 type: procedural
 created: '2026-12-29T13:22:32Z'
-modified: '2026-12-31T15:40:00Z'
+modified: '2027-01-01T00:50:00Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to create a project from the template"
@@ -24,6 +24,8 @@ relationships:
     target: /how-to/add-a-tool.md
   - type: relates-to
     target: /how-to/run-in-a-container.md
+  - type: relates-to
+    target: /how-to/update-from-the-template.md
 ontology:
   '@type': OntologyReference
   id: mif-docs
@@ -80,6 +82,11 @@ Do this when you start a new MCP server. You get a project of your own that hold
    ```
 
 When `just check` ends without an error, the project is ready for your own code.
+
+The project holds two kinds of crates. Those with the project's name are yours: the program's crate, and the crates
+for your own tools and events. Put your code there. Those whose names start with `mcpref-` are the template's. Do not
+edit, rename, or remove one: `template.toml` records each of them, and `just check` fails when one differs from it. In
+return, the project can [take an update from the template](update-from-the-template.md).
 
 The checks build the crates that the project's `justfile` names with `-p`, and no other. `just new feature` adds
 its crate there. If you add a crate by hand, name it in each of those lines too. Otherwise its tests never run.

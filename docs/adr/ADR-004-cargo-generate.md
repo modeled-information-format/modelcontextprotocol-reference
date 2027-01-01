@@ -8,18 +8,20 @@ tags:
   - tooling
 status: accepted
 created: 2026-12-28
-updated: 2026-12-29
+updated: 2027-01-01
 author: project owner
 project: modelcontextprotocol-reference
 related:
   - ADR-008-script-sets-up-a-project.md
+  - ADR-014-template-crates-are-immutable.md
 ---
 
 # ADR-004: Projects are created with cargo-generate
 
 ## Status
 
-Accepted
+Accepted. [ADR-014](ADR-014-template-crates-are-immutable.md) amends this record: a project now keeps every crate of the
+template unchanged, also those that were not chosen, and a script brings later fixes of those crates into it.
 
 ## Context
 
@@ -124,6 +126,7 @@ Met when `just template` generates three projects and each one passes its own ch
 ## Related Decisions
 
 - [ADR-008](ADR-008-script-sets-up-a-project.md)
+- [ADR-014](ADR-014-template-crates-are-immutable.md), which amends this record
 
 ## Links
 

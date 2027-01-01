@@ -9,6 +9,7 @@ description: Where to find each page about this server.
 ## How to
 
 - [Add a feature](how-to/add-a-feature.md): a crate that can be turned on and off, such as an extension
+- [Take an update from the template](how-to/update-from-the-template.md): replace the template's crates with newer ones
 - [Run the server in a container](how-to/run-in-a-container.md): build a minimal image, and connect a client
 <!-- only: http -->
 - [Serve clients over HTTP](how-to/serve-over-http.md): let many clients use one server, safely

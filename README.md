@@ -53,8 +53,10 @@ cargo generate --git https://github.com/modeled-information-format/modelcontextp
 ```
 
 [Build your first server](docs/tutorials/first-server.md) shows every step up to a tool that a model uses, and
-[Create a project](docs/how-to/create-a-project.md) explains each question. `cargo-generate` cannot bring
-later fixes into a project that it created, so watch the [changelog](CHANGELOG.md).
+[Create a project](docs/how-to/create-a-project.md) explains each question. A project keeps the crates of the
+template as they are, beside crates of its own. So it can take later fixes:
+[Take an update from the template](docs/how-to/update-from-the-template.md) shows how, and the
+[changelog](CHANGELOG.md) says what each version changes.
 
 ## Try the template itself
 

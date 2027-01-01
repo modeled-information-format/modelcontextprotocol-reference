@@ -2,7 +2,7 @@
 id: 9505dbe0-8fd3-4729-82fe-ad5112b62519
 type: semantic
 created: '2026-12-29T13:22:30Z'
-modified: '2026-12-31T20:00:00Z'
+modified: '2027-01-01T00:50:00Z'
 namespace: index/mcp-server
 diataxis_type: reference
 title: "Documentation"
@@ -67,6 +67,7 @@ temporal:
 | [Tell clients about events](how-to/publish-events.md) | Let clients hear what happens in another system |
 | [Send events to webhooks](how-to/send-events-to-webhooks.md) | Let the server call an address that the client names |
 | [Add a feature](how-to/add-a-feature.md) | Add a crate that can be turned on and off, such as an extension |
+| [Take an update from the template](how-to/update-from-the-template.md) | Replace the template's crates in a project with newer ones |
 
 ## Explanation
 

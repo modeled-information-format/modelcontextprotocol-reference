@@ -49,7 +49,7 @@ To serve files, [put them in the folder `content`](docs/how-to/mount-content.md)
 
 This project was made with `cargo generate` from
 [modelcontextprotocol-reference](https://github.com/modeled-information-format/modelcontextprotocol-reference).
-That tool cannot bring later fixes from the template into this project, so watch its changelog.
+To get its later fixes, [take an update from the template](docs/how-to/update-from-the-template.md).
 
 ## License
 

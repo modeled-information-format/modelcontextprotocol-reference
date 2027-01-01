@@ -2,7 +2,7 @@
 id: e0eff7de-7a30-46cb-b122-aacdf2096fa7
 type: semantic
 created: '2026-12-30T03:13:16Z'
-modified: '2026-12-31T19:00:00Z'
+modified: '2027-01-01T00:50:00Z'
 namespace: explanation/mcp-server
 diataxis_type: explanation
 title: "Why the server is built from small crates"
@@ -30,6 +30,10 @@ relationships:
     target: /reference/features.md
   - type: relates-to
     target: /specs/reference-server/design.md
+  - type: relates-to
+    target: /how-to/update-from-the-template.md
+  - type: relates-to
+    target: /reference/template-names.md
 ontology:
   '@type': OntologyReference
   id: mif-docs
@@ -90,10 +94,34 @@ the server uses. The price is that a feature cannot be added later by a command.
 move your own crates there.
 
 <!-- only: template -->
-The tool that makes a project, `cargo-generate`, has a price as well: it cannot bring later fixes of the template into a
-project. Copier can do that, but it needs Python, and the owner preferred a tool that Rust developers know. GitHub's template
-button needs no tool at all, but it asks nothing and removes nothing.
+The tool that makes a project, `cargo-generate`, has a price as well: by itself it cannot bring later fixes of the template
+into a project. Copier can do that, but it needs Python, and the owner preferred a tool that Rust developers know. GitHub's
+template button needs no tool at all, but it asks nothing and removes nothing. The next part says how a project gets the
+fixes all the same.
 <!-- end: template -->
+
+## Two kinds of crates
+
+A project that was made from the template holds two kinds of crates, and it matters which is which.
+
+The **template's crates** are those whose names start like `mcpref-core`. They have the same names and the same bytes in
+every project, also the ones that a project does not use. The **project's crates** have the project's name. They are the
+program's crate, which holds the name, the description, the chosen features, and the list of what the project adds, the
+crates for its own tools and events, and each crate that `just new feature` makes.
+
+The reason is the update. A fix in the template should reach a project without a merge by hand. An earlier form of the
+template gave every crate the project's name and formatted it. No crate in a project was then the same as the template's,
+and nobody could tell the owner's edits from the template's. Now an update replaces the template's crates whole. It cannot
+overwrite your code, because your code is in other crates.
+[Take an update from the template](../how-to/update-from-the-template.md) shows the steps.
+
+This works only while the template's crates stay as they were. So the file `template.toml` records the version of the
+template and a digest of each of its crates, and `just check` fails when a crate differs from the record. The failure is
+meant to be annoying: an edit there would be lost in the next update, or would stop it.
+
+The price has three parts. You cannot repair a crate of the template in place: the fix goes to the template, and comes back
+with an update. The project holds crates that it never builds. And the name of the template stays in the names of those
+crates, which [Names of the template](../reference/template-names.md) lists.
 
 ## What happens to a request
 
