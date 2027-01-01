@@ -90,10 +90,10 @@ struct MountOptions {
     /// option once for each.
     #[arg(long, value_name = "PREFIX", requires = "allow_runtime_mounts")]
     runtime_source: Vec<String>,
-    /// Require a signature under the public key in this file on every artifact that is mounted while the
-    /// server runs. This version cannot check one yet, so it then refuses every such mount.
+    /// Require a cosign signature under the public key in this file on every artifact that is mounted while
+    /// the server runs.
     #[arg(long, value_name = "FILE", requires = "allow_runtime_mounts")]
-    runtime_key: Option<PathBuf>,
+    runtime_key: Option<String>,
 }
 
 impl Feature for Artifacts {
@@ -207,7 +207,7 @@ impl Feature for Artifacts {
             };
             let sources = Sources::new(&chosen.runtime_source).map_err(refused)?;
             let runtime = Runtime::new(Arc::clone(&domains), limits, MAKERS, sources)
-                .signed(chosen.runtime_key.is_some())
+                .key(chosen.runtime_key)
                 .skipping(skips);
             // The other sources are in the builder as it came, before the domains joined it.
             runtime_tools::start(runtime, builder);

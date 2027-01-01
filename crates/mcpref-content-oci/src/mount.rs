@@ -151,6 +151,8 @@ pub struct Mount {
     pub path: String,
     /// What everything under `path` is. `None` for the layout of a content folder.
     pub kind: Option<Kind>,
+    /// The file with the public key that signed the artifact. `None` when no signature is asked for.
+    pub key: Option<PathBuf>,
 }
 
 /// Every mount that the operator wrote, in all three forms, before the check.
@@ -253,19 +255,18 @@ fn checked(written: &Written) -> Result<Mount, String> {
             format!("its kind is '{name}'; use prompts, resources, or skills")
         })
     });
-    if written.key.is_some() {
+    let key = match written.key.as_deref().map(str::trim) {
         // Never serve an artifact unchecked when the operator asked for a check.
-        return Err(
-            "it names a key, and this version cannot check a signature yet; remove the key"
-                .to_owned(),
-        );
-    }
+        Some("") => return Err("its key names no file; name the file of a public key".to_owned()),
+        named => named.map(PathBuf::from),
+    };
     Ok(Mount {
         folder,
         digest,
         domain,
         path,
         kind: kind.transpose()?,
+        key,
     })
 }
 

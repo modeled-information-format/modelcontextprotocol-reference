@@ -41,6 +41,17 @@ pub enum Layer {
     },
 }
 
+/// The annotation with which `cosign save` says what an entry of `index.json` is.
+const SIGNATURE_KIND: &str = "kind";
+/// Its value for the manifest that holds the signatures.
+const SIGNATURES: &str = "dev.cosignproject.cosign/sigs";
+/// The media type of a layer that is the payload of a signature.
+const SIGNED_PAYLOAD: &str = "application/vnd.dev.cosign.simplesigning.v1+json";
+/// The annotation of such a layer that holds the signature, in base64.
+const SIGNATURE: &str = "dev.cosignproject.cosign/signature";
+/// The most signatures that are read from one layout.
+const MOST_SIGNATURES: usize = 64;
+
 /// What a manifest names, with every blob checked against its digest.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
@@ -270,6 +281,60 @@ fn unpack(layer: &Descriptor, bytes: Vec<u8>, most: u64) -> Result<Layer, OciErr
         digest: layer.digest.clone(),
         reason: format!("it is not a tar layer, and has no annotation '{TITLE}' for its path"),
     })
+}
+
+/// A signature that cosign saved into a layout: the payload, and the signature over it in base64.
+pub(crate) struct Signature {
+    pub(crate) payload: Vec<u8>,
+    pub(crate) signature: String,
+}
+
+/// Every cosign signature with a simple signing payload in the layout in `folder`, whatever it
+/// signs. `cosign save` marks the manifest of the signatures in `index.json`, and nothing there
+/// says which artifact they are for: the payload does.
+///
+/// It reads at most `most` bytes of each file, and each blob is checked against its digest.
+pub(crate) fn signatures(folder: &Path, most: u64) -> Result<Vec<Signature>, OciError> {
+    let folder = &fs::canonicalize(folder).map_err(|error| OciError::BadLayout {
+        file: "oci-layout".to_owned(),
+        reason: unreadable(&error),
+    })?;
+    let index: Index = parse(&file(&folder.join("index.json"), most)?, "index.json")?;
+    let mut blobs = Blobs {
+        folder,
+        most,
+        left: most.saturating_mul(2),
+    };
+    let is_marked = |entry: &&Descriptor| {
+        entry.annotations.get(SIGNATURE_KIND).map(String::as_str) == Some(SIGNATURES)
+    };
+    let mut found = Vec::new();
+    for entry in index.manifests.iter().filter(is_marked) {
+        let manifest: Manifest = parse(
+            &blobs.read(&entry.digest.parse()?)?,
+            "the manifest of the signatures",
+        )?;
+        for layer in manifest.layers.unwrap_or_default() {
+            let Some(signature) = layer.annotations.get(SIGNATURE) else {
+                continue;
+            };
+            if layer.media_type != SIGNED_PAYLOAD {
+                continue;
+            }
+            // Each one costs a check of a signature, so a layout cannot ask for many.
+            if found.len() == MOST_SIGNATURES {
+                return Err(OciError::BadLayout {
+                    file: "the manifest of the signatures".to_owned(),
+                    reason: format!("the layout holds more than {MOST_SIGNATURES} signatures"),
+                });
+            }
+            found.push(Signature {
+                payload: blobs.read(&layer.digest.parse()?)?,
+                signature: signature.clone(),
+            });
+        }
+    }
+    Ok(found)
 }
 
 /// The blobs of a layout, and how many bytes of them may still be read.

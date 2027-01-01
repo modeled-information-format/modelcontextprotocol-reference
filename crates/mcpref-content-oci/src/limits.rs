@@ -5,7 +5,7 @@ use std::path::Path;
 use mcpref_content::Refused;
 
 use crate::tree::leaves;
-use crate::{Digest, Mount, OciError, Tree, read, tree};
+use crate::{Digest, Key, Mount, OciError, Tree, read, signature, tree};
 
 /// The most that the server loads. All content is held in memory, so each number is a limit on that.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,8 +72,14 @@ impl Limits {
     /// # Errors
     ///
     /// What [`Self::load`] returns, and [`OciError::NoSuchPath`] when the artifact has nothing at
-    /// the path of the mount.
+    /// the path of the mount. For a mount with a key, also [`OciError::BadKey`], and
+    /// [`OciError::NotSigned`] when the layout holds no signature of the artifact by that key.
     pub fn tree(&self, mount: &Mount) -> Result<Tree, OciError> {
+        if let Some(key) = &mount.key {
+            // Before the artifact is read: nothing of an unsigned artifact is unpacked.
+            let key = Key::read(key)?;
+            signature::check(&mount.folder, &mount.digest, &key, self.bytes)?;
+        }
         let mut tree = self.load(&mount.folder, &mount.digest)?;
         if mount.path.is_empty() {
             return Ok(tree);

@@ -166,9 +166,11 @@ mod mounts {
     }
 
     #[test]
-    fn a_key_is_refused_while_no_signature_can_be_checked() {
-        let found = reason(&format!("{},key=/keys/cosign.pub", good("a")));
-        assert!(found.contains("cannot check a signature yet"), "{found}");
+    fn a_mount_keeps_the_key_that_it_names() {
+        let mut mounts = Mounts::default();
+        mounts.text(&format!("{},key=/keys/cosign.pub", good("a")));
+        let mount = mounts.check(&Limits::DEFAULT).unwrap().remove(0);
+        assert_eq!(mount.key.as_deref(), Some(Path::new("/keys/cosign.pub")));
     }
 
     #[test]

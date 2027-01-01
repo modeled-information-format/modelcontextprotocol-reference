@@ -299,15 +299,38 @@ mod runtime {
     }
 
     #[test]
-    fn a_request_is_refused_while_the_operator_requires_a_signature_that_cannot_be_checked() {
+    fn a_request_needs_the_signature_that_the_operator_requires() {
+        // A layout that cosign saved, with a signature, and the public key beside it.
+        let saved = Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/cosign-3.1.7"
+        ));
+        let key = saved.join("cosign.pub").to_str().unwrap().to_owned();
         let root = root("signature");
         let domains = Arc::new(Domains::default());
-        let runtime = runtime(&root, &domains, Limits::DEFAULT).signed(true);
+        let allowed = [
+            root.join("allowed").to_str().unwrap().to_owned(),
+            saved.to_str().unwrap().to_owned(),
+        ];
+        let sources = Sources::new(&allowed).unwrap();
+        let runtime =
+            Runtime::new(Arc::clone(&domains), Limits::DEFAULT, MAKERS, sources).key(Some(key));
+        // No signature.
         let pack = root.join("allowed/pack");
         let digest = layout(&pack, &["a.md"]);
         let found = runtime.mount(&request(&pack, &digest, "pack"), ACCEPT);
-        assert_eq!(found, Err(OciError::SignatureNotChecked));
+        assert!(
+            matches!(found, Err(OciError::NotSigned { .. })),
+            "{found:?}"
+        );
         assert_eq!(served(&domains), [""; 0]);
+        // A signature by the key.
+        let digest: Digest =
+            "sha256:ed6c036cded2bfe1173dac3942b2772a4bc2e9c0b55c12d3cc70e24260dbd506"
+                .parse()
+                .unwrap();
+        let mounted = runtime.mount(&request(saved, &digest, "signed"), ACCEPT);
+        assert_eq!(mounted.unwrap().counts, [1, 0, 0]);
     }
 
     #[test]
