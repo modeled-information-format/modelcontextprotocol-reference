@@ -19,6 +19,10 @@ fetch = []
 name = "fetch"
 required-features = ["fetch"]
 
+[[test]]
+name = "fetch_real"
+required-features = ["fetch"]
+
 [lints]
 workspace = true
 

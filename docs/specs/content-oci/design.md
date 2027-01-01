@@ -289,7 +289,12 @@ Corrected when built, from the second spike:
   does not turn the check off. skopeo checks the policy before it copies.
 - A scratch folder with a colon in its path is refused, because skopeo reads `oci:FOLDER:TAG`.
 - The server starts whatever `skopeo` the `PATH` of the operator gives. The tests use a stand-in program. One
-  test at the release level uses the real skopeo.
+  test at the release level uses the real skopeo:
+  `cargo test -p mcpref-content-oci --features fetch --test fetch_real -- --ignored`. It starts a registry on
+  this computer from the image `registry:2`, signs an invented artifact with cosign and a key that it makes,
+  and fetches it with a policy for that key, with a policy for another key, and without the `registries.d`
+  folder. Only the first fetch may succeed. A missing program fails the test. The registry of the test speaks
+  HTTP, so the test puts `--src-tls-verify=false` in front of skopeo. The server never passes that option.
 - A mount of a registry with a key needs `--mount-policy`. The server cannot check the key itself there.
 - **Left open.** A client cannot mount from a registry at run time: `Runtime::mount` gets
   `OciError::NotFetched` from `Limits::tree`. The fetch at run time needs the allowlist of registries beside
