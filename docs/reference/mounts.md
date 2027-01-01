@@ -133,11 +133,13 @@ default.
 
 | Option | Default | Rules | Meaning |
 |---|---|---|---|
-| `--allow-runtime-mounts` | Off | Needs `--runtime-source` and `--allow-writes`. Not with the transport `http` | Let a client mount and unmount artifacts while the server runs |
+| `--allow-runtime-mounts`, or `MCPREF_ALLOW_RUNTIME_MOUNTS` | Off | Needs `--runtime-source` and `--allow-writes`. Not with the transport `http` | Let a client mount and unmount artifacts while the server runs |
 | `--runtime-source PREFIX` | None | Needs `--allow-runtime-mounts`. Give it once for each source | A folder that holds layouts. A client may mount a layout that is this folder or is below it |
 | `--runtime-key FILE` | None | Needs `--allow-runtime-mounts` | Require a signature under this public key on every artifact that a client mounts. This version cannot check a signature, so with this option it refuses every mount of a client |
 
-The options have no variable.
+The variable takes a yes or a no: `true`, `yes`, `on`, or `1`, and `false`, `no`, `off`, or `0`. Any other
+word, and an empty value, stops the server with the error `usage-invalid`. In a project, the variable starts with
+the name of the project in place of `MCPREF`. The other two options have no variable.
 
 The server compares the source of a request with each `PREFIX` as text, name by name. `/srv/packs` allows
 `/srv/packs/review` and does not allow `/srv/packs-old/review`. A source with `..` in it is refused. The server

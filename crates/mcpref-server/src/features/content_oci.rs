@@ -4,6 +4,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use clap::builder::BoolishValueParser;
 use clap::parser::ValueSource;
 use clap::{Arg, ArgAction, ArgGroup, ArgMatches, Args, Command, FromArgMatches};
 use mcpref_content::Refused;
@@ -81,7 +82,8 @@ struct MountOptions {
     #[arg(long, value_name = "BYTES", default_value_t = Limits::DEFAULT.bytes)]
     max_mount_bytes: u64,
     /// Let a client mount and unmount artifacts while the server runs. Needs --runtime-source, --allow-writes,
-    /// and a transport that only one copy of the program serves, such as stdio.
+    /// and a transport that only one copy of the program serves, such as stdio. The variable takes a yes or a
+    /// no, such as true or false.
     #[arg(long)]
     allow_runtime_mounts: bool,
     /// A source that a client may mount from while the server runs: a folder that holds layouts. Give the
@@ -110,16 +112,29 @@ impl Feature for Artifacts {
         MountOptions::augment_args(command)
             .mut_arg("mount", |arg| arg.env(app.variable("MOUNT")))
             .mut_arg("mounts", |arg| arg.env(app.variable("MOUNTS_FILE")))
+            // A word that is neither a yes nor a no is an error, so a mistake never turns the switch on.
+            .mut_arg("allow_runtime_mounts", |arg| {
+                arg.env(app.variable("ALLOW_RUNTIME_MOUNTS"))
+                    .value_parser(BoolishValueParser::new())
+            })
             .mut_arg(SKIP, |_| skip)
             .group(sources)
     }
 
     fn check(&self, options: &ArgMatches, transport: &dyn Transport) -> Result<(), StartError> {
         let chosen = MountOptions::from_arg_matches(options).map_err(StartError::parts)?;
+        let refused = |reason: String| StartError::RuntimeMounts { reason };
+        let is_asked_for = !chosen.runtime_source.is_empty() || chosen.runtime_key.is_some();
+        if !chosen.allow_runtime_mounts && is_asked_for {
+            // The variable can say no while an option for run time is given.
+            return Err(refused(
+                "an option for mounts at run time is given, and the variable turns them off"
+                    .to_owned(),
+            ));
+        }
         if !chosen.allow_runtime_mounts {
             return Ok(());
         }
-        let refused = |reason: String| StartError::RuntimeMounts { reason };
         Sources::new(&chosen.runtime_source).map_err(|fault| refused(fault.to_string()))?;
         if transport.is_shared() {
             return Err(refused(format!(
