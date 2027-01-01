@@ -379,7 +379,7 @@ Built in task 4.2:
   text, name by name, before anything of the request is read. It refuses a source with `..`. (7.3)
 - **HTTP.** `Transport::is_shared` of the transport `http` is always true, because the program cannot know
   whether it is the only copy. Task 4.2 therefore refused the switch over HTTP. Task 6.1 lets the operator say
-  it, as [ADR-016](../../adr/ADR-016-operator-states-that-one-copy-runs.md) decides. The function `shared` of
+  it, as [ADR-016](../../adr/ADR-016-run-time-mounting-over-http-for-a-server-with-one-copy.md) decides. The function `shared` of
   the joining file refuses the switch on a shared transport without `--single-instance`, and with it when no
   `--issuer` is given. It reads the issuers with `ArgMatches::try_contains_id`, so a program without the feature
   `auth` has no way to allow HTTP. Neither the core nor the HTTP crate changed. The variable is

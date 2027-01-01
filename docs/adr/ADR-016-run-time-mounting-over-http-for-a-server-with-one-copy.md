@@ -1,5 +1,5 @@
 ---
-title: "The operator states that one copy of the program runs"
+title: "Run-time mounting over HTTP for a server with one copy"
 description: "The option --single-instance is the operator's word that one copy of the program serves the clients. With it, and with authorization, a client may mount an artifact at run time over HTTP."
 type: adr
 category: architecture
@@ -20,7 +20,7 @@ related:
   - ADR-006-no-change-without-audit-record.md
 ---
 
-# ADR-016: The operator states that one copy of the program runs
+# ADR-016: Run-time mounting over HTTP for a server with one copy
 
 ## Status
 
