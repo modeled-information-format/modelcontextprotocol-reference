@@ -4,6 +4,7 @@ use std::path::Path;
 
 use mcpref_content::Refused;
 
+use crate::tree::leaves;
 use crate::{Digest, Mount, OciError, Tree, read, tree};
 
 /// The most that the server loads. All content is held in memory, so each number is a limit on that.
@@ -65,6 +66,9 @@ impl Limits {
     /// A path in the result starts below the path of the mount. The result does not say what a
     /// file becomes: the mapping to a URI or a name is not applied.
     ///
+    /// A refused entry whose path leaves the artifact is in no folder, so it is kept whatever the
+    /// path of the mount is, with its path as the artifact writes it.
+    ///
     /// # Errors
     ///
     /// What [`Self::load`] returns, and [`OciError::NoSuchPath`] when the artifact has nothing at
@@ -79,7 +83,7 @@ impl Limits {
         let refused_start = Refused::new(&start, "").path;
         tree.files.retain_mut(|file| below(&mut file.path, &start));
         tree.refused
-            .retain_mut(|file| below(&mut file.path, &refused_start));
+            .retain_mut(|file| leaves(&file.path) || below(&mut file.path, &refused_start));
         if tree.files.is_empty() && tree.refused.is_empty() {
             return Err(OciError::NoSuchPath {
                 domain: mount.domain.clone(),

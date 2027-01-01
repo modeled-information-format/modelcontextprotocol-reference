@@ -190,6 +190,36 @@ mod map {
     }
 
     #[test]
+    fn a_refusal_that_leaves_the_artifact_reaches_every_skill_of_the_mount() {
+        let files = [
+            ("skills/review/SKILL.md", "s"),
+            ("skills/deep/other/SKILL.md", "s"),
+            ("prompts/p.md", "p"),
+        ];
+        let tree = holding(&files, &["../x.md", "/skills/review/y.md"]);
+        let mapped = map(&tree, &mount(",path=pack"), &Kind::ALL).unwrap();
+        // Nobody can say where such a file is, so it is named as the artifact writes it.
+        assert_eq!(shape(&mapped).1, ["../x.md", "/skills/review/y.md"]);
+        let lost = |mapped: &Mapped, at: usize, folder: &str| {
+            let start = format!("/handbook/{folder}/");
+            let lost = mapped.parts[at].lost.iter();
+            lost.filter(|file| file.path.starts_with(&start)).count()
+        };
+        assert_eq!(mapped.parts[1].kind, Kind::Skills);
+        assert_eq!(lost(&mapped, 1, "review"), 2);
+        assert_eq!(lost(&mapped, 1, "deep/other"), 2);
+        let only = holding(&[("review/SKILL.md", "s")], &["skills/../x.md"]);
+        let with_kind = map(&only, &mount(",path=skills,kind=skills"), &Kind::ALL).unwrap();
+        assert_eq!(shape(&with_kind).1, ["skills/../x.md"]);
+        assert_eq!(lost(&with_kind, 0, "review"), 1);
+        // Without a skill, the refusal makes no part of skills.
+        let none = holding(&[("prompts/p.md", "p")], &["../x.md"]);
+        let mapped = map(&none, &mount(""), &[Kind::Prompts]).unwrap();
+        assert_eq!(mapped.parts.len(), 1);
+        assert_eq!(shape(&mapped).1, ["../x.md"]);
+    }
+
+    #[test]
     fn a_skill_file_at_the_top_cannot_make_one_skill_of_the_whole_mount() {
         let tree = holding(
             &[("skills/SKILL.md", "all"), ("skills/review/SKILL.md", "s")],

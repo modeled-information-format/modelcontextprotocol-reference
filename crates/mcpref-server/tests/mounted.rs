@@ -523,6 +523,158 @@ mod mounted {
         assert_eq!(problem(&alone).0, "usage-invalid");
     }
 
+    /// One entry of a tar archive with this exact name: a file with this text, or a symbolic link
+    /// without one.
+    fn entry(name: &str, text: Option<&str>) -> Vec<u8> {
+        let text = text.map(str::as_bytes);
+        let mut block = vec![0_u8; 512];
+        let mut put = |at: usize, bytes: &[u8]| block[at..at + bytes.len()].copy_from_slice(bytes);
+        put(0, name.as_bytes());
+        put(100, b"0000644\0");
+        put(108, b"0000000\0");
+        put(116, b"0000000\0");
+        put(
+            124,
+            format!("{:011o}\0", text.map_or(0, <[u8]>::len)).as_bytes(),
+        );
+        put(136, b"00000000000\0");
+        put(148, b"        ");
+        put(156, if text.is_some() { b"0" } else { b"2" });
+        if text.is_none() {
+            put(157, b"elsewhere");
+        }
+        put(257, b"ustar\x0000");
+        let sum: u32 = block.iter().map(|byte| u32::from(*byte)).sum();
+        block[148..156].copy_from_slice(format!("{sum:06o}\0 ").as_bytes());
+        let text = text.unwrap_or_default();
+        block.extend_from_slice(text);
+        block.resize(512 + text.len().div_ceil(512) * 512, 0);
+        block
+    }
+
+    /// A layout with one manifest and one tar layer with these entries, in which each name is
+    /// written exactly as it is given. An entry without a text is a symbolic link.
+    fn packed(name: &str, entries: &[(&str, Option<&str>)]) -> (PathBuf, Digest) {
+        let root = folder(name);
+        let blobs = root.join("blobs/sha256");
+        fs::create_dir_all(&blobs).unwrap();
+        let store = |bytes: &[u8]| {
+            let digest = Digest::of(bytes);
+            fs::write(blobs.join(digest.hex()), bytes).unwrap();
+            digest
+        };
+        let mut layer: Vec<u8> = Vec::new();
+        for (name, text) in entries {
+            layer.extend(entry(name, *text));
+        }
+        layer.resize(layer.len() + 1024, 0);
+        let layer = store(&layer);
+        let manifest = store(
+            format!(
+                r#"{{"schemaVersion":2,"layers":[{{"mediaType":"application/vnd.oci.image.layer.v1.tar","digest":"{layer}"}}]}}"#
+            )
+            .as_bytes(),
+        );
+        fs::write(root.join("oci-layout"), r#"{"imageLayoutVersion":"1.0.0"}"#).unwrap();
+        let index = format!(r#"{{"manifests":[{{"digest":"{manifest}"}}]}}"#);
+        fs::write(root.join("index.json"), index).unwrap();
+        (root, manifest)
+    }
+
+    const OTHER: &str = "---\nname: other-text\ndescription: Another\n---\nSteps\n";
+
+    /// What `tar -cf layer.tar -C content .` writes: every name starts with `./`. One skill holds
+    /// a symbolic link, which is written in the way that `written` gives.
+    fn dotted(name: &str, written: &str) -> (PathBuf, Digest) {
+        packed(
+            name,
+            &[
+                ("./skills/review-text/SKILL.md", Some(SKILL)),
+                (written, None),
+                ("./skills/other-text/SKILL.md", Some(OTHER)),
+            ],
+        )
+    }
+
+    /// A skill is served whole, or not at all, however the archive writes the name of the file
+    /// that it lost, and whatever the mount says of its path and its kind.
+    #[test]
+    fn a_skill_that_lost_a_file_is_not_served_however_the_archive_writes_its_name() {
+        let names = [
+            "./skills/review-text/checklist.md",
+            "skills//review-text/checklist.md",
+            "./skills/./review-text//checklist.md",
+        ];
+        for (at, written) in names.into_iter().enumerate() {
+            let (pack, digest) = dotted(&format!("dotted-{at}"), written);
+            let whole = mount(&pack, &digest, "handbook");
+            for mounted in [whole.clone(), format!("{whole},path=skills,kind=skills")] {
+                let stopped = run(&["--mount", &mounted], &[], &[]);
+                assert_eq!(stopped.status.code(), Some(4), "{written} {mounted}");
+                let (kind, detail) = problem(&stopped);
+                assert_eq!(kind, "content-invalid");
+                let line =
+                    "\n  mount 'handbook': skills/review-text/checklist.md: it is a symbolic link";
+                assert_eq!(detail.matches(line).count(), 1, "{written}: {detail}");
+                let skipped = run(&["--mount", &mounted, "--skip-bad-content"], &[], &lists());
+                assert_eq!(skipped.status.code(), Some(0), "{:?}", problem(&skipped));
+                assert_eq!(
+                    named(&read(&skipped)[3], "skills", "uri"),
+                    ["skill://handbook/other-text/SKILL.md"],
+                    "{written} {mounted}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_path_under_which_every_file_is_refused_names_the_files_and_not_the_path() {
+        let (pack, digest) = packed("dotted-all", &[("./skills/review-text/link.md", None)]);
+        let mounted = format!(
+            "{},path=skills,kind=skills",
+            mount(&pack, &digest, "handbook")
+        );
+        let stopped = run(&["--mount", &mounted], &[], &[]);
+        assert_eq!(stopped.status.code(), Some(4));
+        let (kind, detail) = problem(&stopped);
+        assert_eq!(kind, "content-invalid");
+        assert!(detail.contains("skills/review-text/link.md"), "{detail}");
+    }
+
+    /// Nobody can say which folder a file is in whose path leaves the artifact, so no skill of the
+    /// mount is served without it.
+    #[test]
+    fn a_file_that_leaves_the_artifact_stops_the_server_and_no_skill_is_served_without_it() {
+        for (at, written) in ["./skills/review-text/../x.md", "/skills/x.md"]
+            .into_iter()
+            .enumerate()
+        {
+            let (pack, digest) = packed(
+                &format!("leaves-{at}"),
+                &[
+                    ("./skills/review-text/SKILL.md", Some(SKILL)),
+                    (written, Some("outside")),
+                ],
+            );
+            let mounted = format!(
+                "{},path=skills,kind=skills",
+                mount(&pack, &digest, "handbook")
+            );
+            let stopped = run(&["--mount", &mounted], &[], &[]);
+            assert_eq!(stopped.status.code(), Some(4), "{written}");
+            let (kind, detail) = problem(&stopped);
+            assert_eq!(kind, "content-invalid");
+            assert!(detail.contains("x.md: its path "), "{detail}");
+            let skipped = run(&["--mount", &mounted, "--skip-bad-content"], &[], &lists());
+            assert_eq!(skipped.status.code(), Some(0), "{:?}", problem(&skipped));
+            assert_eq!(
+                named(&read(&skipped)[3], "skills", "uri"),
+                [""; 0],
+                "{written}"
+            );
+        }
+    }
+
     #[test]
     fn the_option_does_not_excuse_a_wrong_digest_a_wrong_manifest_or_a_wrong_mount() {
         let (pack, digest) = layout("not-excused", &FAULTY);

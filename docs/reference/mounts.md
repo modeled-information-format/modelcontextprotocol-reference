@@ -2,7 +2,7 @@
 id: a6b43b9c-bf0a-4893-babe-72cb3af1ed6d
 type: semantic
 created: '2026-12-31T19:00:00Z'
-modified: '2026-12-31T19:00:00Z'
+modified: '2026-12-31T20:00:00Z'
 namespace: reference/mcp-server
 diataxis_type: reference
 title: "Mounts"
@@ -113,6 +113,14 @@ The limits have no variable.
 | The layout, the manifest, or a digest is wrong, or a limit is passed | [`artifact-invalid`](errors.md#artifact-invalid) | Does not help |
 | A file cannot be served | [`content-invalid`](errors.md#content-invalid) | The server starts without the file |
 | Another source gives the same URI or name | [`content-clash`](errors.md#content-clash) | Does not help |
+
+The error names a file that cannot be served by the path that it would have if it were served. A layer that
+writes `./skills/review-text/notes.md` or `skills//review-text/notes.md` names `skills/review-text/notes.md`.
+A skill that lost a file is not served.
+
+A file whose path starts with `/` or has `..` in it is in no folder of the artifact. The error names it as the
+artifact writes it, for every mount of that artifact, whatever its `path`. With `--skip-bad-content`, no skill
+of such a mount is served.
 
 Each mount that is loaded writes the event [`mount_loaded`](logs.md#events-of-the-log) to the log.
 

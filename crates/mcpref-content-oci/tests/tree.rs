@@ -385,6 +385,63 @@ mod tree {
         assert_eq!(tree.refused[0].path, "resources/link.md");
     }
 
+    /// The paths of what one layer with these entries refuses.
+    fn refused(entries: &[(EntryType, &[u8])]) -> Vec<String> {
+        let mut tar = Tar::new();
+        for (kind, name) in entries {
+            tar = tar.entry(*kind, name, b"");
+        }
+        let refused = of(vec![tar.layer()]).refused;
+        refused.into_iter().map(|file| file.path).collect()
+    }
+
+    #[test]
+    fn a_refusal_gets_the_path_that_a_served_file_would_get() {
+        // `tar -cf layer.tar -C content .` starts every name with `./`.
+        for name in [
+            &b"./skills/review/checklist.md"[..],
+            b"skills//review/checklist.md",
+            b"skills/./review/checklist.md",
+            b"././skills/review//checklist.md",
+        ] {
+            let found = refused(&[(EntryType::Symlink, name)]);
+            assert_eq!(found, ["skills/review/checklist.md"], "{name:?}");
+        }
+        let hidden = refused(&[(EntryType::Regular, b"./skills/review/.env")]);
+        assert_eq!(hidden, ["skills/review/.env"]);
+        let folder = refused(&[(EntryType::Symlink, b"./skills/review/")]);
+        assert_eq!(folder, ["skills/review"]);
+        let blob = Layer::File {
+            path: "./skills//review/.env".to_owned(),
+            bytes: Vec::new(),
+        };
+        assert_eq!(of(vec![blob]).refused[0].path, "skills/review/.env");
+    }
+
+    #[test]
+    fn a_refusal_that_leaves_the_artifact_keeps_a_form_that_no_served_file_has() {
+        let found = refused(&[
+            (EntryType::Regular, b"/skills/./review//x.md"),
+            (EntryType::Regular, b"./skills/review/../x.md"),
+            (EntryType::Regular, b"../x.md"),
+            (EntryType::Symlink, b"./"),
+        ]);
+        assert_eq!(
+            found,
+            [
+                "/skills/review/x.md",
+                "skills/review/../x.md",
+                "../x.md",
+                "."
+            ]
+        );
+        let blob = Layer::File {
+            path: String::new(),
+            bytes: Vec::new(),
+        };
+        assert_eq!(of(vec![blob]).refused[0].path, ".");
+    }
+
     #[test]
     fn an_archive_that_ends_too_soon_is_an_error() {
         let Layer::Archive(mut bytes) = Tar::new().file("a.md", &"long ".repeat(400)).layer()
