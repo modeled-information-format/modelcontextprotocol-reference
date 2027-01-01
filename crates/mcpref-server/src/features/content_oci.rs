@@ -162,7 +162,12 @@ impl Feature for Artifacts {
         }
         let mut faults = Faults::default();
         let mut loaded = Vec::new();
-        let domains = Arc::new(Domains::default());
+        // Only domains that can change say so to the clients.
+        let domains = Arc::new(if chosen.allow_runtime_mounts {
+            Domains::reporting()
+        } else {
+            Domains::default()
+        });
         for mount in &mounts {
             let added = Domain::load(mount, &limits, MAKERS).and_then(|(domain, refused)| {
                 faults.refuse(&mount.domain, refused);

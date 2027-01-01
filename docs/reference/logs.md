@@ -2,7 +2,7 @@
 id: 9893bb28-e058-4d9b-aecc-123a6bf246b6
 type: semantic
 created: '2026-12-29T13:22:31Z'
-modified: '2026-12-30T03:33:55Z'
+modified: '2026-12-31T23:00:00Z'
 namespace: reference/mcp-server
 diataxis_type: reference
 title: "Logs"
@@ -20,6 +20,8 @@ relationships:
     target: /explanation/what-keeps-the-server-safe.md
   - type: relates-to
     target: /reference/errors.md
+  - type: relates-to
+    target: /reference/mounts.md
 ontology:
   '@type': OntologyReference
   id: mif-docs
@@ -145,6 +147,11 @@ pipe, the server waits at the start until a program reads it.
 | `client`, `client_verified` | `started` | Who asked, and whether a token proved it |
 | `target` | `started` | What the call changes, as the tool's author worded it |
 | `outcome` | `ended` | As in the log, with the exception below |
+
+<!-- only: content-oci -->
+For the tools `mount_artifact` and `unmount_artifact`, the `target` is the domain and the digest of the
+artifact, and never the source. [Mounts](mounts.md#mounting-at-run-time) gives its form.
+<!-- end: content-oci -->
 
 ### Special cases
 

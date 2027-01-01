@@ -121,7 +121,7 @@ After this phase a client can add and remove a domain while the server runs.
   the lists before and after a refused request (7.4 to 7.8, 7.12). Corrected when built: there is no test for
   a missing scope, because the tools do not run over HTTP (task 4.2). Until phase 3 can check a signature, a
   mount is refused whenever the operator requires one
-- [ ] 4.4 The audit records and the list changes. A test reads the record of a mount and of a refusal, and a
+- [x] 4.4 The audit records and the list changes. A test reads the record of a mount and of a refusal, and a
   test with a subscription receives the change (7.10, 7.11)
 
 ## Phase 5: The template and the documents

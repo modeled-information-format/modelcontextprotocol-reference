@@ -2,7 +2,7 @@
 id: a6b43b9c-bf0a-4893-babe-72cb3af1ed6d
 type: semantic
 created: '2026-12-31T19:00:00Z'
-modified: '2026-12-31T22:00:00Z'
+modified: '2026-12-31T23:00:00Z'
 namespace: reference/mcp-server
 diataxis_type: reference
 title: "Mounts"
@@ -159,6 +159,17 @@ tool that does not exist. Both are tools that write: each call gets two records 
 | `unmount_artifact` | `domain` | Removes a domain that `mount_artifact` added |
 
 A request has no `key`. Only the operator names a key, with `--runtime-key`.
+
+In the [audit log](logs.md#the-audit-log), the `target` of a call is `domain`, the name of the domain, and the
+digest of the artifact, such as `domain handbook sha256:…`. The source is never there. A name that a domain
+cannot have is written as `(no valid name)`, and a digest that cannot be read as `(no digest)`. A request that
+the server refuses has the outcome `error`.
+
+With the switch, the server tells its clients that the lists of resources and of prompts can change. A client
+with a subscription gets `notifications/resources/list_changed` when a mount or an unmount changed the
+resources or the skills, and `notifications/prompts/list_changed` when it changed the prompts. MCP has no
+notification for the list of skills, so a client reads that list again when the resources changed. A request
+that is refused sends none.
 
 A mount of a client passes every check that a mount of the start passes: the digest in the source, the digest
 of every file, the limits, and the rules for content. It is lost when the server stops.
