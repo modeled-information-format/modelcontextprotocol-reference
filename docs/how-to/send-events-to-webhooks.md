@@ -2,7 +2,7 @@
 id: daf026da-dc65-4306-83f1-32a1ddc6a051
 type: procedural
 created: '2026-12-29T22:38:57Z'
-modified: '2026-12-30T03:33:55Z'
+modified: '2027-01-01T05:40:00Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to send events to webhooks"
@@ -28,6 +28,8 @@ relationships:
     target: /explanation/what-keeps-the-server-safe.md
   - type: relates-to
     target: /reference/command-line.md
+  - type: relates-to
+    target: /reference/webhooks.md
 ontology:
   '@type': OntologyReference
   id: mif-docs
@@ -124,3 +126,5 @@ Do this only if all addresses on a host belong to you. The server then does not 
   for this caller or on this host. Wait a minute, or trust the host.
 - **If there are too many subscriptions,** change the limit with `--max-webhooks`.
   [Command line](../reference/command-line.md) describes this option and the others.
+
+[Webhooks](../reference/webhooks.md) lists the request, its signature, the attempts, the limits, and the errors.

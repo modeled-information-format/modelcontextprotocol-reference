@@ -2,7 +2,7 @@
 id: f980a232-9abb-432f-8638-21309c7cbe38
 type: semantic
 created: '2026-12-29T13:22:31Z'
-modified: '2026-12-30T04:09:07Z'
+modified: '2027-01-01T05:40:00Z'
 namespace: reference/mcp-server
 diataxis_type: reference
 title: "Command line"
@@ -48,6 +48,20 @@ relationships:
     target: /reference/errors.md
   - type: relates-to
     target: /reference/server-card.md
+  - type: relates-to
+    target: /reference/http.md
+  - type: relates-to
+    target: /reference/authorization.md
+  - type: relates-to
+    target: /reference/telemetry.md
+  - type: relates-to
+    target: /reference/tools.md
+  - type: relates-to
+    target: /reference/tasks.md
+  - type: relates-to
+    target: /reference/events.md
+  - type: relates-to
+    target: /reference/webhooks.md
 ontology:
   '@type': OntologyReference
   id: mif-docs
@@ -103,6 +117,7 @@ An option whose default is "Off" takes no value. An option that "can be repeated
 ### HTTP
 
 These options are for `http`. Guide: [Serve clients over HTTP](../how-to/serve-over-http.md).
+Reference: [HTTP](http.md).
 
 | Option | Default | Rules | Meaning |
 |---|---|---|---|
@@ -127,6 +142,7 @@ and the AI Catalog at `/.well-known/ai-catalog.json`. [Server card](server-card.
 ### Authorization
 
 These options are for `http` too. Guide: [Check who calls](../how-to/check-callers.md).
+Reference: [Authorization](authorization.md).
 
 | Option | Default | Rules | Meaning |
 |---|---|---|---|
@@ -148,6 +164,7 @@ A reply to a question of a task needs the scope that the task's tool needs.
 ### Traces and metrics
 
 Guide: [Watch the server](../how-to/watch-the-server.md).
+Reference: [Traces and metrics](telemetry.md).
 
 | Option | Default | Rules | Meaning |
 |---|---|---|---|
@@ -170,6 +187,7 @@ This option is for every request that the server itself makes to another system.
 ### Tools
 
 Guide: [Add a tool](../how-to/add-a-tool.md).
+Reference: [Tools](tools.md).
 
 | Option | Default | Rules | Meaning |
 |---|---|---|---|
@@ -236,6 +254,7 @@ Guide: [Ask the user](../how-to/ask-the-user.md).
 ### Events
 
 Guide: [Tell clients about events](../how-to/publish-events.md).
+Reference: [Events](events.md).
 
 | Option | Default | Rules | Meaning |
 |---|---|---|---|
@@ -247,6 +266,7 @@ Guide: [Tell clients about events](../how-to/publish-events.md).
 
 These options have no effect without `--issuer`. Guide:
 [Send events to webhooks](../how-to/send-events-to-webhooks.md).
+Reference: [Webhooks](webhooks.md).
 
 | Option | Default | Rules | Meaning |
 |---|---|---|---|
@@ -268,6 +288,7 @@ A trusted host gets no first message, so the last two do not count there.
 ### Tasks
 
 Guide: [Run long work as a task](../how-to/run-long-work.md).
+Reference: [Tasks](tasks.md).
 
 | Option | Default | Rules | Meaning |
 |---|---|---|---|

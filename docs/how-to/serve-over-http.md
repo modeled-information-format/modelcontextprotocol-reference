@@ -2,7 +2,7 @@
 id: 40568b81-eb31-447e-90e3-2349fab1a245
 type: procedural
 created: '2026-12-29T17:28:44Z'
-modified: '2026-12-30T03:33:55Z'
+modified: '2027-01-01T05:40:00Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to serve clients over HTTP"
@@ -26,6 +26,8 @@ relationships:
     target: /reference/errors.md
   - type: relates-to
     target: /reference/command-line.md
+  - type: relates-to
+    target: /reference/http.md
 ontology:
   '@type': OntologyReference
   id: mif-docs
@@ -116,6 +118,7 @@ that you give a public address, or another host with `--allow-host`.
 To accept a network without encryption, use `--allow-plain-http` in place of `--public-url`. Also name each host that
 clients use, such as `--allow-host 192.0.2.10:8080`. Requests for any other host get the status 403.
 [Command line](../reference/command-line.md) describes each option.
+[HTTP](../reference/http.md) lists every path, header, status, and limit.
 
 ## Let a web page use it
 

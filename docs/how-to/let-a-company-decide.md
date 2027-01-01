@@ -2,7 +2,7 @@
 id: 6f8acb28-6cde-40ea-aeb6-e2251e026228
 type: procedural
 created: '2026-12-29T17:28:46Z'
-modified: '2026-12-30T03:33:55Z'
+modified: '2027-01-01T05:40:00Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to let a company decide who may call"
@@ -22,6 +22,8 @@ relationships:
     target: /reference/command-line.md
   - type: relates-to
     target: /explanation/what-keeps-the-server-safe.md
+  - type: relates-to
+    target: /reference/authorization.md
 ontology:
   '@type': OntologyReference
   id: mif-docs
@@ -69,5 +71,6 @@ If a token is refused, [find the reason in the log](check-callers.md#if-a-token-
 that the client sent the grant itself, and not an access token.
 
 [Command line](../reference/command-line.md) describes the options.
+[Authorization](../reference/authorization.md) lists the rules for a token, and each refusal.
 [Understanding what keeps the server safe](../explanation/what-keeps-the-server-safe.md#a-token-proves-who-calls) says how the server
 checks a token.

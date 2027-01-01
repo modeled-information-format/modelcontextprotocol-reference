@@ -2,7 +2,7 @@
 id: d79d1ee2-9e4d-4358-9a54-a366710c7054
 type: procedural
 created: '2026-12-29T17:28:46Z'
-modified: '2026-12-31T20:00:00Z'
+modified: '2027-01-01T05:40:00Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to watch the server"
@@ -22,6 +22,8 @@ relationships:
     target: /explanation/what-keeps-the-server-safe.md
   - type: relates-to
     target: /reference/command-line.md
+  - type: relates-to
+    target: /reference/telemetry.md
 ontology:
   '@type': OntologyReference
   id: mif-docs
@@ -116,3 +118,4 @@ These are the metrics:
 | `mcpref_events_total` | `event`, `subject`, `status` | How often each other event of the log happened, whatever `--log-level` says. Without a subject, `subject` is empty, and without an HTTP status, `status` is 0 |
 
 [Command line](../reference/command-line.md) describes the options.
+[Traces and metrics](../reference/telemetry.md) lists every metric, label, and attribute of a span.

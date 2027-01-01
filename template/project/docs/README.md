@@ -67,6 +67,27 @@ description: Where to find each page about this server.
 ## Reference
 
 - [Command line](reference/command-line.md): options, defaults, and exit codes
+<!-- only: http -->
+- [HTTP](reference/http.md): every path, header, status, check, and limit of the transport `http`
+<!-- end: http -->
+<!-- only: auth -->
+- [Authorization](reference/authorization.md): the rules for a token, the scopes, the metadata, and each refusal
+<!-- end: auth -->
+<!-- only: telemetry -->
+- [Traces and metrics](reference/telemetry.md): every option, metric, span, and attribute
+<!-- end: telemetry -->
+<!-- only: tools -->
+- [Tools](reference/tools.md): what a tool declares, its arguments, limits, results, and errors
+<!-- end: tools -->
+<!-- only: tasks -->
+- [Tasks](reference/tasks.md): the states and fields of a task, its limits, its store, and its errors
+<!-- end: tasks -->
+<!-- only: events -->
+- [Events](reference/events.md): the types of events, the methods of a client, their limits, and their errors
+<!-- end: events -->
+<!-- only: events-webhook -->
+- [Webhooks](reference/webhooks.md): the subscription, the request and its signature, the retries, the limits, and the errors
+<!-- end: events-webhook -->
 <!-- only: content-oci -->
 - [Mounts](reference/mounts.md): every key of a mount, its forms, and its limits
 <!-- end: content-oci -->

@@ -2,7 +2,7 @@
 id: 2bd0dff8-02c8-44b1-bb8f-682ba0c80048
 type: procedural
 created: '2026-12-29T20:04:13Z'
-modified: '2026-12-30T03:33:55Z'
+modified: '2027-01-01T05:40:00Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to run long work as a task"
@@ -26,6 +26,8 @@ relationships:
     target: /reference/command-line.md
   - type: relates-to
     target: /explanation/how-the-server-is-built.md
+  - type: relates-to
+    target: /reference/tasks.md
 ontology:
   '@type': OntologyReference
   id: mif-docs
@@ -126,6 +128,7 @@ let reply = task
   it, whoever knows the ID can.
 
 [Command line](../reference/command-line.md) lists the options for tasks, with the limits for one caller.
+[Tasks](../reference/tasks.md) lists the states, the fields, the limits, and the errors of a task.
 [Why the server is built from small crates](../explanation/how-the-server-is-built.md#little-is-remembered) says why tasks are in memory.
 
 The feature `tasks` always keeps the tasks in memory. The server takes one `TaskProvider` and refuses a second, so a

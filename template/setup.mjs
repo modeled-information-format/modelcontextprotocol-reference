@@ -264,17 +264,17 @@ function setUp() {
     writeFileSync(path, read(file));
   }
   TEMPLATE_ONLY.forEach(remove);
-  if (!on.has('http')) remove('docs/how-to/serve-over-http.md');
-  if (!on.has('auth')) ['check-callers', 'let-programs-in', 'let-a-company-decide'].map((page) => `docs/how-to/${page}.md`).concat('scripts/test-issuer.mjs').forEach(remove);
-  if (!on.has('telemetry')) remove('docs/how-to/watch-the-server.md');
-  if (!on.has('tools')) remove('docs/how-to/add-a-tool.md');
+  if (!on.has('http')) ['how-to/serve-over-http.md', 'reference/http.md'].forEach((page) => remove(`docs/${page}`));
+  if (!on.has('auth')) ['check-callers', 'let-programs-in', 'let-a-company-decide'].map((page) => `docs/how-to/${page}.md`).concat('docs/reference/authorization.md', 'scripts/test-issuer.mjs').forEach(remove);
+  if (!on.has('telemetry')) ['how-to/watch-the-server.md', 'reference/telemetry.md'].forEach((page) => remove(`docs/${page}`));
+  if (!on.has('tools')) ['how-to/add-a-tool.md', 'reference/tools.md'].forEach((page) => remove(`docs/${page}`));
   if (!on.has('input')) remove('docs/how-to/ask-the-user.md');
-  if (!on.has('tasks')) remove('docs/how-to/run-long-work.md');
+  if (!on.has('tasks')) ['how-to/run-long-work.md', 'reference/tasks.md'].forEach((page) => remove(`docs/${page}`));
   if (!on.has('apps')) remove('docs/how-to/show-a-page.md');
   if (!on.has('server-card')) ['how-to/publish-a-card.md', 'reference/server-card.md'].forEach((page) => remove(`docs/${page}`));
   if (!on.has('subscriptions')) remove('docs/how-to/report-changes.md');
-  if (!on.has('events')) remove('docs/how-to/publish-events.md');
-  if (!on.has('events-webhook')) remove('docs/how-to/send-events-to-webhooks.md');
+  if (!on.has('events')) ['how-to/publish-events.md', 'reference/events.md'].forEach((page) => remove(`docs/${page}`));
+  if (!on.has('events-webhook')) ['how-to/send-events-to-webhooks.md', 'reference/webhooks.md'].forEach((page) => remove(`docs/${page}`));
   if (!on.has('content')) ['content', 'content.Dockerfile', 'docs/how-to/mount-content.md', 'docs/explanation/content-in-an-image.md'].forEach(remove);
   if (!on.has('content-oci')) ['how-to/serve-a-local-layout.md', 'reference/mounts.md'].forEach((page) => remove(`docs/${page}`));
   if (!on.has('content-oci-fetch')) ['fetch.Dockerfile', 'docs/how-to/serve-from-a-registry.md'].forEach(remove);
