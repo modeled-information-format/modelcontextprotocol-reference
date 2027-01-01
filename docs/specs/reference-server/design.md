@@ -430,7 +430,7 @@ result. The status says that it came from a local run.
 | D5 | Private repository. `just check` runs locally; workflows are written but do not run until the project is ready to be public | Owner, 2026-12-28 |
 | D6 | Stacked pull requests; `health-review` before each phase release | Owner, 2026-12-28 |
 | D7 | Skills and prompts are mounted from OCI | Owner, 2026-12-28 |
-| D8 | Resources are mounted too; tasks are not | Derived; the owner said "perhaps" for tasks |
+| D8 | Resources are mounted too; tasks are not | Derived; the owner left tasks open |
 | D9 | Features are chosen when building, not while running | Derived from 2.3 |
 | D10 | The platform mounts content; the server never downloads it | Derived from D7: no registry code or credentials in the server |
 | D11 | The server stops when content is bad | Derived from 5.4 |

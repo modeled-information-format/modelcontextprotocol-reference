@@ -199,7 +199,7 @@ Mitigations:
 
 - **Date:** 2026-12-31
 - **Source of the levels:** project-standards 0.12.0, the testing skill, "Three levels".
-- **Source:** The owner's words of 2026-12-31: "the gates must be progressive the final checks aka the release get the most attention and take the longest", and that they run the fewest, only after highly proven code. The owner then chose three levels with the long checks at release, and a written rule for what to run again after a failure, not a script that remembers passed steps.
+- **Source:** The owner decided on 2026-12-31 that the checks are progressive: the last ones take the longest, run least often, and run only on proven code. The owner then chose three levels with the long checks at release, and a written rule for what to run again after a failure, not a script that remembers passed steps.
 - **Measured before:** one `just gate` held 45 Cargo builds with 184 minutes of build time in all, and 7 minutes of tests.
 
 ## Audit
