@@ -539,4 +539,142 @@ mod runtime_mounts {
         assert!(said.contains("the limit is 2"), "{said}");
         assert_eq!(session.served(), before);
     }
+
+    /// The records of the audit file of this root.
+    fn audit(root: &Path) -> Vec<Value> {
+        let text = fs::read_to_string(root.join("audit.jsonl")).unwrap();
+        let lines = text.lines().filter(|line| !line.is_empty());
+        lines
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn a_mount_a_refusal_and_an_unmount_are_in_the_audit_log_without_the_source() {
+        let (root, pack, fixed) = prepared("audit");
+        let digest = pack.rsplit_once('@').unwrap().1.to_owned();
+        let mut session = Session::start(&root, &["--mount", &fixed]);
+        let (failed, said) = session.mount(&pack, "pack");
+        assert!(!failed, "{said}");
+        // A refusal: the domain exists.
+        let (failed, said) = session.mount(&pack, "pack");
+        assert!(failed, "{said}");
+        // A refusal before anything is read, with a source that must stay out of every log.
+        let marked = format!("{}/marked-secret@{digest}", root.join("outside").display());
+        let (failed, said) = session.mount(&marked, "Marked_Secret");
+        assert!(failed, "{said}");
+        let (failed, said) = session.unmount("pack");
+        assert!(!failed, "{said}");
+        let (failed, said) = session.unmount("fixed");
+        assert!(failed, "{said}");
+        let log = session.log();
+        let records = audit(&root);
+        let told: Vec<_> = records
+            .iter()
+            .map(|record| {
+                let word = |field: &str| record[field].as_str().unwrap_or("-").to_owned();
+                [
+                    word("record"),
+                    word("action"),
+                    word("target"),
+                    word("outcome"),
+                ]
+                .join(" ")
+            })
+            .collect();
+        let target = format!("domain pack {digest}");
+        let fixed_digest = fixed.split(['@', ',']).nth(2).unwrap();
+        assert_eq!(
+            told,
+            [
+                format!("started mount_artifact {target} -"),
+                "ended mount_artifact - ok".to_owned(),
+                format!("started mount_artifact {target} -"),
+                "ended mount_artifact - error".to_owned(),
+                format!("started mount_artifact domain (no valid name) {digest} -"),
+                "ended mount_artifact - error".to_owned(),
+                format!("started unmount_artifact {target} -"),
+                "ended unmount_artifact - ok".to_owned(),
+                format!("started unmount_artifact domain fixed {fixed_digest} -"),
+                "ended unmount_artifact - error".to_owned(),
+            ]
+        );
+        for text in [fs::read_to_string(root.join("audit.jsonl")).unwrap(), log] {
+            assert!(!text.to_lowercase().contains("marked"), "{text}");
+            assert!(!text.contains(root.to_str().unwrap()), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_client_with_a_subscription_hears_which_lists_a_mount_and_an_unmount_changed() {
+        let (root, pack, _) = prepared("subscription");
+        let only_prompts = layout(
+            &root.join("allowed/prompts"),
+            &[("prompts/summarize.md", PROMPT)],
+        );
+        let mut session = Session::start(&root, &[]);
+        let filter =
+            json!({"notifications": {"promptsListChanged": true, "resourcesListChanged": true}});
+        session.send("subscriptions/listen", filter);
+        // An answer to a later request shows that the subscription is open.
+        session.served();
+        let heard = |session: &mut Session| {
+            // The notices come beside the answers, so a few more requests give them time.
+            for _ in 0..20 {
+                session.ask("tools/list", json!({}));
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+            let methods = session.notices.drain(..);
+            let mut methods: Vec<String> = methods
+                .filter_map(|notice| notice["method"].as_str().map(str::to_owned))
+                .filter(|method| method.ends_with("list_changed"))
+                .collect();
+            methods.sort();
+            methods
+        };
+        assert_eq!(heard(&mut session), [""; 0]);
+        let (failed, said) = session.mount(&pack, "pack");
+        assert!(!failed, "{said}");
+        let both = [
+            "notifications/prompts/list_changed",
+            "notifications/resources/list_changed",
+        ];
+        assert_eq!(heard(&mut session), both);
+        // A refusal changes no list, so nobody hears of one.
+        let (failed, said) = session.mount(&pack, "pack");
+        assert!(failed, "{said}");
+        assert_eq!(heard(&mut session), [""; 0]);
+        let (failed, said) = session.unmount("pack");
+        assert!(!failed, "{said}");
+        assert_eq!(heard(&mut session), both);
+        // Only the list that changed.
+        let (failed, said) = session.mount(&only_prompts, "short");
+        assert!(!failed, "{said}");
+        assert_eq!(heard(&mut session), ["notifications/prompts/list_changed"]);
+    }
+
+    #[test]
+    fn the_server_says_that_its_lists_can_change_only_with_the_switch() {
+        let (root, _, fixed) = prepared("capability");
+        let mut session = Session::start(&root, &["--mount", &fixed]);
+        let with = session.ask("server/discover", json!({}));
+        let capabilities = &with["result"]["capabilities"];
+        assert_eq!(capabilities["resources"]["listChanged"], true, "{with}");
+        assert_eq!(capabilities["prompts"]["listChanged"], true, "{with}");
+        drop(session);
+        let writing = writing(&root);
+        let mut options: Vec<&str> = writing.iter().map(String::as_str).collect();
+        options.extend(["--mount", &fixed]);
+        let output = run("stdio", &options, &[("server/discover", json!({}))]);
+        let without = &read(&output)[0];
+        let capabilities = &without["result"]["capabilities"];
+        assert!(
+            capabilities["resources"]["listChanged"].is_null(),
+            "{without}"
+        );
+        assert!(
+            capabilities["prompts"]["listChanged"].is_null(),
+            "{without}"
+        );
+    }
 }

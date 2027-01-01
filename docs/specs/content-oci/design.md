@@ -312,6 +312,14 @@ Built in task 4.2:
 - The switch needs `--allow-writes` and `--audit-file`, because the two tools are tools that write, and the
   core turns such tools off without an audit log. (7.10)
 
+Built in task 4.4:
+
+- `Domains::reporting` makes domains that hold a `Changes` of the core, and the joining file uses it only with
+  the switch. So a server without the switch still tells its clients that its lists never change.
+  `Domains::admit` and `Domains::remove` report after the change: `Change::Prompts` when the domain has
+  prompts, and `Change::Resources` when it has resources or skills. (7.11)
+- The audit records come from the `Registry` of the tools, with the outcome `ok` or `error`. (7.10)
+
 Built in task 4.3:
 
 - `Runtime` in `mcpref-content-oci` holds the rules. `Runtime::mount` checks in this order, and reads nothing
@@ -337,6 +345,9 @@ Built in task 4.3:
   domain alone, and the core names what is there twice. This is the check of the start. (2.9)
 - The audit target of a call is the domain and the digest, and never the source, which can name a folder of
   the operator. A domain that is not a valid name is not written.
+- **Left open: a refusal for wrong arguments.** A request with a field that is not known, or without a source,
+  is refused by the core before the tool runs. Such a call has no audit record, as for every tool: the log
+  shows it as `refused`. Rule 7.10 holds for every refusal that the rules of mounting make.
 - **Left open: the count of files and bytes.** The limits on files and bytes hold for each artifact, as at the
   start. Nothing limits the sum over all mounts but `--max-mounts`.
 

@@ -4,7 +4,9 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, PoisonError, RwLock};
 
 use mcpref_content::{File, Refused};
-use mcpref_core::{Answer, CallContext, PromptProvider, ResourceProvider, SkillProvider};
+use mcpref_core::{
+    Answer, CallContext, Change, Changes, PromptProvider, ResourceProvider, SkillProvider,
+};
 use rmcp::ErrorData;
 use rmcp::model::{
     GetPromptRequestParams, GetPromptResponse, Prompt, ReadResourceRequestParams,
@@ -131,6 +133,8 @@ impl Domain {
 #[derive(Default)]
 pub struct Domains {
     map: RwLock<BTreeMap<String, Arc<Domain>>>,
+    /// Where a change of the domains is reported, if the domains can change while the server runs.
+    changes: Option<Changes>,
 }
 
 impl Domains {
@@ -155,6 +159,30 @@ impl Domains {
         Ok(())
     }
 
+    /// Domains that can change while the server runs, and that report each change. With
+    /// [`Self::default`], the server tells its clients that the lists never change.
+    #[must_use]
+    pub fn reporting() -> Self {
+        Self {
+            map: RwLock::default(),
+            changes: Some(Changes::default()),
+        }
+    }
+
+    /// Says which lists a domain changed that was added or removed. A skill has no list that can
+    /// report a change, so it counts as its files, which are resources.
+    fn report(&self, domain: &Domain) {
+        let Some(changes) = &self.changes else {
+            return;
+        };
+        if domain.count(Kind::Prompts) > 0 {
+            changes.report(&Change::Prompts);
+        }
+        if domain.count(Kind::Resources) + domain.count(Kind::Skills) > 0 {
+            changes.report(&Change::Resources);
+        }
+    }
+
     /// Adds a domain that a request asked for while the server runs, unless its name is taken or
     /// there are `most` domains already. Both are decided in one step, so two requests at once
     /// cannot pass the limit together. Nothing changes when it fails.
@@ -165,6 +193,7 @@ impl Domains {
         most: usize,
     ) -> Result<(), OciError> {
         domain.at_run_time = true;
+        let domain = Arc::new(domain);
         let mut domains = self.map.write().unwrap_or_else(PoisonError::into_inner);
         let fault = if domains.contains_key(name) {
             Some(OciError::DomainTaken {
@@ -176,11 +205,16 @@ impl Domains {
                 found: domains.len() + 1,
             })
         } else {
-            domains.insert(name.to_owned(), Arc::new(domain));
+            domains.insert(name.to_owned(), Arc::clone(&domain));
             None
         };
         drop(domains);
-        fault.map_or(Ok(()), Err)
+        if let Some(fault) = fault {
+            return Err(fault);
+        }
+        // After the change, so that a client that reads again gets the new lists.
+        self.report(&domain);
+        Ok(())
     }
 
     /// Removes a domain that a request added while the server runs, and gives its digest. A domain
@@ -194,7 +228,10 @@ impl Domains {
         };
         drop(domains);
         match (removed, at_run_time) {
-            (Some(domain), _) => Ok(domain.digest),
+            (Some(domain), _) => {
+                self.report(&domain);
+                Ok(domain.digest)
+            },
             (None, Some(_)) => Err(OciError::StartUpDomain {
                 domain: name.to_owned(),
             }),
@@ -261,6 +298,10 @@ impl Domains {
 }
 
 impl ResourceProvider for Domains {
+    fn changes(&self) -> Option<Changes> {
+        self.changes.clone()
+    }
+
     fn resources(&self) -> Vec<Resource> {
         self.resource_providers()
             .flat_map(|one| one.resources())
@@ -321,6 +362,10 @@ impl SkillProvider for Domains {
 
 /// Each prompt has the domain before its name: `summarize` in `handbook` is `handbook_summarize`.
 impl PromptProvider for Domains {
+    fn changes(&self) -> Option<Changes> {
+        self.changes.clone()
+    }
+
     fn prompts(&self) -> Vec<Prompt> {
         let mut prompts = Vec::new();
         for (name, domain) in self.all() {
