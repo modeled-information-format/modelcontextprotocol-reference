@@ -160,6 +160,61 @@ pub enum OciError {
         /// The first of them, each on a line with its reason.
         files: String,
     },
+    /// The source of a mount is a registry, and nothing fetched it.
+    #[error(
+        "the source is a registry, and not a folder: a registry is fetched only for a mount that the operator names when the server starts"
+    )]
+    NotFetched,
+    /// A fetch was asked for a mount whose source is a folder.
+    #[error("the source is a folder, and only a registry is fetched")]
+    NotARegistry,
+    /// The registry of a mount is not one that the operator allows.
+    #[error(
+        "the registry '{host}' is not allowed: name it with --mount-registry, with its port if it has one"
+    )]
+    RegistryNotAllowed {
+        /// The host of the source, with its port.
+        host: String,
+    },
+    /// A mount of a registry names a key, and the operator gave no signature policy.
+    #[error(
+        "the mount names a key and its source is a registry, where skopeo checks the signature: give its policy file with --mount-policy"
+    )]
+    NoPolicy,
+    /// The folder for the fetches cannot be used.
+    #[error("the folder of --mount-scratch cannot be used: {reason}")]
+    NoScratch {
+        /// What is wrong with it.
+        reason: &'static str,
+    },
+    /// skopeo cannot be started.
+    #[error(
+        "skopeo cannot be started, and it fetches from a registry: install skopeo, and put its folder in the PATH"
+    )]
+    NoSkopeo,
+    /// A fetch took longer than the operator allows.
+    #[error(
+        "the fetch took longer than {seconds} seconds and was stopped: raise --mount-fetch-seconds, or check the registry"
+    )]
+    FetchTooSlow {
+        /// The limit.
+        seconds: u64,
+    },
+    /// A fetch wrote more than the limit on an artifact allows.
+    #[error("the fetch wrote more than {most} bytes and was stopped: raise --max-mount-bytes")]
+    FetchTooLarge {
+        /// The most bytes that a fetched layout may hold.
+        most: u64,
+    },
+    /// skopeo ended with an error. What it printed is not kept.
+    #[error(
+        "skopeo could not fetch the artifact{}: run the same 'skopeo copy' by hand to see why; the server keeps nothing that skopeo prints",
+        status.map_or_else(String::new, |status| format!(" (exit status {status})"))
+    )]
+    FetchFailed {
+        /// The exit status, if skopeo ended by itself.
+        status: Option<i32>,
+    },
     /// The key of a mount cannot be used.
     #[error("the key of a mount cannot be used: {reason}")]
     BadKey {

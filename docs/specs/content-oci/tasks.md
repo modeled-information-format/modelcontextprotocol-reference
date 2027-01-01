@@ -99,7 +99,7 @@ After this phase an operator can require a signature and fetch from a registry.
   2026-12-31, and the [design](design.md#signatures) holds the decisions
 - [x] 3.2 The signature check for a layout, with a key. Tests, each watched failing first: no signature, a
   signature by another key, and a signature for another digest (5.1, 5.2, 5.4)
-- [ ] 3.3 The fetch: the allowlist of registries, the temporary folder, the start of skopeo, the time limit, the
+- [x] 3.3 The fetch: the allowlist of registries, the temporary folder, the start of skopeo, the time limit, the
   size limit, and the removal. Tests use a stand-in program. A build without the feature names what is
   missing (4.1 to 4.4, 4.8 to 4.10)
 - [ ] 3.4 Credentials, output, and policy. Tests, each watched failing first: a stand-in that prints a marked

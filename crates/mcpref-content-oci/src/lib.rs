@@ -6,6 +6,8 @@
 mod digest;
 mod domains;
 mod error;
+#[cfg(feature = "fetch")]
+mod fetch;
 mod layout;
 mod limits;
 mod map;
@@ -17,6 +19,8 @@ mod tree;
 pub use digest::Digest;
 pub use domains::{Domain, Domains, Make, Served};
 pub use error::OciError;
+#[cfg(feature = "fetch")]
+pub use fetch::{Fetch, Fetched};
 pub use layout::{Artifact, Layer, read};
 pub use limits::Limits;
 pub use map::{Mapped, Part, map};

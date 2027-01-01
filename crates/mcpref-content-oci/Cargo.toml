@@ -15,6 +15,10 @@ publish = false
 # Lets skopeo fetch an artifact from a registry. Without it, the crate starts no other program.
 fetch = []
 
+[[test]]
+name = "fetch"
+required-features = ["fetch"]
+
 [lints]
 workspace = true
 

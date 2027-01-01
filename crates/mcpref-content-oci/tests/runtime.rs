@@ -388,6 +388,7 @@ mod runtime {
         let found = runtime.mount(&request, ACCEPT);
         let reason = found.unwrap_err().to_string();
         assert!(reason.contains("not a folder"), "{reason}");
+        assert_eq!(served(&domains), [""; 0]);
     }
 
     #[test]

@@ -8,7 +8,7 @@ use clap::builder::BoolishValueParser;
 use clap::parser::ValueSource;
 use clap::{Arg, ArgAction, ArgGroup, ArgMatches, Args, Command, FromArgMatches};
 use mcpref_content::Refused;
-use mcpref_content_oci::{Domain, Domains, Kind, Limits, Make, Mounts, OciError, Sources};
+use mcpref_content_oci::{Domain, Domains, Kind, Limits, Make, Mount, Mounts, OciError, Sources};
 // only: tools
 #[cfg(feature = "tools")]
 use mcpref_content_oci::Runtime;
@@ -108,6 +108,8 @@ impl Feature for Artifacts {
         let sources = ArgGroup::new(SOURCES)
             .args(["content", "mount", "mounts"])
             .multiple(true);
+        #[cfg(feature = "content-oci-fetch")]
+        let command = fetching::options(command);
         // The variables carry the name of the project, which only the program knows.
         MountOptions::augment_args(command)
             .mut_arg("mount", |arg| arg.env(app.variable("MOUNT")))
@@ -175,6 +177,16 @@ impl Feature for Artifacts {
         if mounts.is_empty() && !chosen.allow_runtime_mounts {
             return Ok(builder);
         }
+        #[cfg(feature = "content-oci-fetch")]
+        let fetch = fetching::new(options, &mounts)?;
+        // A mount of a registry is fetched first. Only a program that is built to fetch has such a mount.
+        let load = |mount: &Mount| {
+            #[cfg(feature = "content-oci-fetch")]
+            if mount.registry.is_some() {
+                return fetching::load(&fetch, mount, &limits);
+            }
+            Domain::load(mount, &limits, MAKERS)
+        };
         let mut faults = Faults::default();
         let mut loaded = Vec::new();
         // Only domains that can change say so to the clients.
@@ -184,7 +196,7 @@ impl Feature for Artifacts {
             Domains::default()
         });
         for mount in &mounts {
-            let added = Domain::load(mount, &limits, MAKERS).and_then(|(domain, refused)| {
+            let added = load(mount).and_then(|(domain, refused)| {
                 faults.refuse(&mount.domain, refused);
                 loaded.push(Loaded::new(&mount.domain, &domain));
                 domains.add(&mount.domain, domain)
@@ -215,6 +227,96 @@ impl Feature for Artifacts {
         // end: tools
         loaded.iter().for_each(Loaded::log);
         Ok(joined)
+    }
+}
+
+/// The fetch from a registry, in a program that is built to fetch.
+#[cfg(feature = "content-oci-fetch")]
+mod fetching {
+    use std::path::PathBuf;
+    use std::time::Duration;
+
+    use clap::{ArgMatches, Args, Command, FromArgMatches};
+    use mcpref_content::Refused;
+    use mcpref_content_oci::{Domain, Fetch, Limits, Mount, OciError};
+
+    use super::MAKERS;
+    use crate::StartError;
+
+    #[derive(Args)]
+    struct FetchOptions {
+        /// Allow a fetch from this registry: a host, with its port if it has one. Give the option once for
+        /// each registry.
+        #[arg(id = "mount_registry", long = "mount-registry", value_name = "HOST")]
+        registry: Vec<String>,
+        /// Make the folder of each fetch in this folder. The server removes it when the artifact is loaded.
+        /// Without the option, it is the folder for temporary files of the system.
+        #[arg(id = "mount_scratch", long = "mount-scratch", value_name = "FOLDER")]
+        scratch: Option<PathBuf>,
+        /// Give skopeo this file of registry credentials. The server never reads it.
+        #[arg(id = "mount_auth_file", long = "mount-auth-file", value_name = "FILE")]
+        auth_file: Option<PathBuf>,
+        /// Give skopeo this signature policy in place of the policy of the system.
+        #[arg(id = "mount_policy", long = "mount-policy", value_name = "FILE")]
+        policy: Option<PathBuf>,
+        /// Give skopeo this registries.d folder, which says where it finds signatures.
+        #[arg(
+            id = "mount_registries_d",
+            long = "mount-registries-d",
+            value_name = "FOLDER"
+        )]
+        registries_d: Option<PathBuf>,
+        /// Stop a fetch that takes longer than this.
+        #[arg(
+            id = "mount_fetch_seconds",
+            long = "mount-fetch-seconds",
+            value_name = "SECONDS",
+            default_value_t = 300
+        )]
+        fetch_seconds: u64,
+    }
+
+    /// Adds the options of the fetch.
+    pub(super) fn options(command: Command) -> Command {
+        FetchOptions::augment_args(command)
+    }
+
+    /// What fetches, as the operator set it. A mount of a registry that may not be fetched stops the server
+    /// here, before skopeo is started for any mount.
+    pub(super) fn new(options: &ArgMatches, mounts: &[Mount]) -> Result<Fetch, StartError> {
+        let chosen = FetchOptions::from_arg_matches(options).map_err(StartError::parts)?;
+        let scratch = chosen.scratch.unwrap_or_else(std::env::temp_dir);
+        let fetch = Fetch::new(&chosen.registry, scratch)
+            .auth_file(chosen.auth_file)
+            .policy(chosen.policy)
+            .lookaside(chosen.registries_d)
+            .time(Duration::from_secs(chosen.fetch_seconds));
+        let of_a_registry = mounts.iter().filter(|mount| mount.registry.is_some());
+        let faults: Vec<String> = of_a_registry
+            .filter_map(|mount| {
+                let fault = fetch.allow(mount).err()?;
+                Some(format!(
+                    "the mount of the domain '{}' cannot be used: {fault}",
+                    mount.domain
+                ))
+            })
+            .collect();
+        if faults.is_empty() {
+            Ok(fetch)
+        } else {
+            Err(StartError::Mounts { faults })
+        }
+    }
+
+    /// Fetches a mount of a registry, and loads it as a mount of a folder. The folder of the fetch is
+    /// removed when this returns, because everything that is served is in memory by then.
+    pub(super) fn load(
+        fetch: &Fetch,
+        mount: &Mount,
+        limits: &Limits,
+    ) -> Result<(Domain, Vec<Refused>), OciError> {
+        let fetched = fetch.fetch(mount, limits)?;
+        Domain::load(fetched.mount(), limits, MAKERS)
     }
 }
 
