@@ -2,7 +2,7 @@
 id: 23af16fc-bb0c-41c2-a8dd-56456763b7ca
 type: procedural
 created: '2026-12-29T13:22:31Z'
-modified: '2027-01-01T05:40:00Z'
+modified: '2027-01-01T06:10:00Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to add a tool"
@@ -144,5 +144,4 @@ the program without it:
 2. Run `just check`.
 
 The program then holds no sample, and nothing builds the crate.
-6. Delete this section and the sentence before it. Then run `just fmt` and `just check`.
 <!-- end: example -->

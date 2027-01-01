@@ -18,6 +18,9 @@ change when it takes that version. The update script of a project lists these en
 - `scripts/update-template.mjs` replaces the template's crates of a project from a newer copy of the template, and says
   what is left to do by hand. Each project has a skill, `update-template`, that leads an agent through it on a branch.
 - A page on how to take an update from the template.
+- Seven reference pages, one for each of these features: HTTP, authorization, traces and metrics, tools, tasks, events,
+  and webhooks. Each lists the options, the limits, and the errors of its feature. A project gets the pages of the
+  features that it chose.
 
 ### Changed
 

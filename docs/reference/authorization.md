@@ -2,7 +2,7 @@
 id: 0f23e9a6-a99d-481b-ab09-bdabdd792804
 type: semantic
 created: '2027-01-01T05:24:02Z'
-modified: '2027-01-01T05:24:02Z'
+modified: '2027-01-01T06:10:00Z'
 namespace: reference/mcp-server
 diataxis_type: reference
 title: "Authorization"
@@ -84,9 +84,7 @@ These options of other features also count:
 |---|---|---|
 | `--public-url URL` | None | The address that tokens are made for. `resource` in the [metadata](#metadata-of-the-server) and the default of `--audience` repeat it to the letter |
 | `--allow-no-authorization` | Off | No effect with `--issuer`. See [Without an issuer](#without-an-issuer) |
-<!-- only: https -->
 | `--ca-file PATH` | None | Also trust the certificate authorities in this file for requests to an issuer |
-<!-- end: https -->
 
 [Command line](command-line.md) describes them.
 
@@ -292,9 +290,7 @@ Without `--issuer`, authorization is off:
 | `--issuer` without `--public-url` | [`usage-invalid`](errors.md#usage-invalid) | 2 |
 | `--audience`, `--scope`, `--write-scope`, `--client-credentials`, or `--enterprise-managed` without `--issuer` | [`usage-invalid`](errors.md#usage-invalid) | 2 |
 | An issuer or a scope that breaks its rules | [`usage-invalid`](errors.md#usage-invalid) | 2 |
-<!-- only: https -->
 | The file of `--ca-file` cannot be read, or holds something that is not a valid certificate | [`certificates-invalid`](errors.md#certificates-invalid) | 4 |
-<!-- end: https -->
 | Other computers can reach the server, and there is no `--issuer` and no `--allow-no-authorization` | [`authorization-missing`](errors.md#authorization-missing) | 2 |
 | Other computers can reach the server, `--public-url` is not `https`, and there is no `--allow-plain-http` | [`https-missing`](errors.md#https-missing) | 2 |
 

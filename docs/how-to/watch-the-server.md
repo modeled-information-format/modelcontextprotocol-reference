@@ -2,7 +2,7 @@
 id: d79d1ee2-9e4d-4358-9a54-a366710c7054
 type: procedural
 created: '2026-12-29T17:28:46Z'
-modified: '2027-01-01T05:40:00Z'
+modified: '2027-01-01T06:10:00Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to watch the server"
@@ -98,7 +98,8 @@ collector is away, and those traces are lost.
    ```
 
 3. Give that address to Prometheus, or to the other program that reads the metrics. Use `localhost` or a local IP
-   address. The server refuses any other host with the status 403.
+   address. While the address of `--metrics` is local, the server refuses any other host with the status 403. With
+   `--allow-open-metrics` and an address that is not local, it answers every host.
 4. Set up alerts in that program if you want them. The server sends none.
 
 If the server runs in a container, another container or computer has to reach the port:

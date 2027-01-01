@@ -2,7 +2,7 @@
 id: 7c70c7ef-2aab-4d54-a5dd-6c072fbe185c
 type: semantic
 created: '2026-12-29T13:22:31Z'
-modified: '2026-12-31T20:00:00Z'
+modified: '2027-01-01T06:10:00Z'
 namespace: reference/mcp-server
 diataxis_type: reference
 title: "Errors"
@@ -233,6 +233,11 @@ address of the collector is neither `https` nor on this computer. Or one of the 
 **The address cannot be used.** Another program uses the port, the address is not one of this computer, or this user
 may not use the port, such as one under 1024. The address can be that of `--listen` or `--metrics`.
 
+<!-- only: telemetry -->
+With `--metrics`, the program also stops with this problem when the system cannot start the thread or the runtime that
+serves the metrics.
+<!-- end: telemetry -->
+
 | Status | Exit code | What to do |
 |---|---|---|
 | 500 | 5 | stop the other program that uses the port, or choose another address |
@@ -275,6 +280,15 @@ connection broke.
 
 **The parts of this server do not fit together.** Two tools or features have the same name, or the
 name, version, or description of the server is not valid. This is a mistake in the source code.
+
+<!-- only: events -->
+With the feature `events`, the problem also names two types of events with one name, and arguments of an event that
+cannot be used.
+<!-- end: events -->
+<!-- only: events-webhook -->
+With the feature `events-webhook`, it also says that webhooks cannot start, because the system gives no random numbers.
+That is no mistake in the source code.
+<!-- end: events-webhook -->
 
 | Status | Exit code | What to do |
 |---|---|---|
