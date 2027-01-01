@@ -199,6 +199,16 @@ mod fetch {
             .filter_map(|line| line.split_once('=').map(|(name, _)| name))
             .collect();
         assert!(names.contains(&"PATH"), "{names:?}");
+        // The home folder is one that the server made for this fetch, and not that of the operator, where
+        // skopeo would find credentials and settings that the operator did not name.
+        let home = told.lines().find_map(|line| line.strip_prefix("HOME="));
+        let home = home.unwrap_or_default();
+        let scratch = format!("{}/fetch-", scene.root.join("scratch").display());
+        assert!(
+            home.starts_with(&scratch) && home.ends_with("/home"),
+            "{home}"
+        );
+        assert_ne!(Some(home.to_owned()), std::env::var("HOME").ok());
         // The shell of the stand-in adds these itself.
         let of_the_shell = ["PWD", "SHLVL", "_", "OLDPWD"];
         for name in names {

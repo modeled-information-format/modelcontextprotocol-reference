@@ -307,7 +307,10 @@ Corrected when built, from the second spike:
   shows with the real skopeo that an unsigned artifact and one that another key signed are both refused while
   a policy of the operator accepts everything. `keyData` was confirmed by that test with skopeo 1.25.2, and
   not in the source of containers/image, which is not on the computer of the build.
-- **Corrected after the review of phase 3.** The folder of a fetch has the time in its name, so that a folder
+- **Corrected after the review of phase 3.** skopeo gets a `HOME` that is an empty folder in the folder of
+  the fetch, and not that of the operator, where it reads `.config/containers/auth.json`, `.docker/config.json`,
+  and settings that the operator did not name. The names of those files are in the program skopeo 1.25.2.
+  Their use was not read in the source. The folder of a fetch has the time in its name, so that a folder
   which a killed server left does not stop the next start.
 - **Left open.** A client cannot mount from a registry at run time: `Runtime::mount` gets
   `OciError::NotFetched` from `Limits::tree`. The fetch at run time needs the allowlist of registries beside

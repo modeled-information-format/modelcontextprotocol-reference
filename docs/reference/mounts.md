@@ -94,7 +94,9 @@ The options have no variable, and none of them holds a secret.
 
 What the server does for safety:
 
-- skopeo gets an environment with only `PATH` and `HOME`, and no standard input.
+- skopeo gets an environment with only `PATH` and `HOME`, and no standard input. `HOME` is an empty folder in the
+  folder of the fetch. So skopeo reads no credentials and no settings from the home folder of the operator: give
+  the credentials with `--mount-auth-file`.
 - The server keeps nothing that skopeo prints: not in the log, not in an error, and not in an answer. An error
   gives the exit status only.
 - A fetch that writes more than twice `--max-mount-bytes` is stopped.
