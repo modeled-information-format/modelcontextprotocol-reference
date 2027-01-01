@@ -97,9 +97,11 @@ scripts-lint:
     scripts/check-pins.sh
     git ls-files -z --cached --others --exclude-standard '*.sh' '.githooks/*' | xargs -0 shellcheck
 
-# The form of every Markdown page
+# The form of every Markdown page, and the crates of the template
 docs-lint:
     npx --yes markdownlint-cli2@0.25.0 '**/*.md' '#target' '#node_modules'
+    # Each crate of the template is as the record says. The template itself has no record
+    node scripts/check-template-crates.mjs
     # only: template
     # Every requirement has a task
     node scripts/check-requirements.mjs

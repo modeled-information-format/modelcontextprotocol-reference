@@ -2,7 +2,7 @@
 id: ca00aabe-9a07-4822-b6ec-092daf881e69
 type: procedural
 created: '2026-12-31T05:55:54Z'
-modified: '2026-12-31T22:00:00Z'
+modified: '2027-01-01T00:30:00Z'
 namespace: specs/mcp-server
 title: "Tasks: template crates that a project never edits"
 description: "Six phases, each with a gate, from the decision record to the pages."
@@ -89,13 +89,14 @@ and task 3.3 removed the exception.
 
 ## Phase 4: Record and check
 
-- [ ] 4.1 `template/setup.mjs` writes `template.toml` with the version, the commit where it is known, the
+- [x] 4.1 `template/setup.mjs` writes `template.toml` with the version, the commit where it is known, the
   answers, and the digests. (3.1)
-- [ ] 4.2 `scripts/check-template-crates.mjs` computes the digests again, and the project's `just check` runs
+- [x] 4.2 `scripts/check-template-crates.mjs` computes the digests again, and the project's `just check` runs
   it. (3.2 to 3.6)
   - Fails first, each as a case in `scripts/check-template.sh`, written before the script exists:
     one byte changed in `crates/mcpref-core/src/lib.rs` (3.7), a file added to a template crate (3.4), a
-    template crate removed (3.4), and the record removed (3.3).
+    template crate removed (3.4), and the record removed (3.3). The case for one byte runs the step of
+    `just check` that holds the script, and the other cases run the script.
 
 ## Phase 5: Update procedure
 

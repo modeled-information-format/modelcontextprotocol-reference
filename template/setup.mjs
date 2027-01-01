@@ -1,14 +1,16 @@
 // Turns a copy of the template into a project: checks the answers, removes what was not chosen, gives the
-// project's own crates its name, and formats them. `cargo generate` runs it through `hook.rhai`, in a
-// temporary copy.
+// project's own crates its name, formats them, and writes the record. `cargo generate` runs it through
+// `hook.rhai`, in a temporary copy.
 //
 // The template's crates keep their names and their files (ADR-014). The answers and the chosen features go
-// into the program's crate, which belongs to the project.
+// into the program's crate, which belongs to the project. The record, `template.toml`, holds the version of the
+// template, the answers, and a digest of each of its crates, so that a check can show that none has changed.
 //
 // exit: 0 ok, 2 an answer cannot be used, 4 a file is not as expected, 5 Cargo failed
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { RECORD, commitOf, digests, recordText, templateCrates } from '../scripts/check-template-crates.mjs';
 
 const PREFIX = 'mcpref';
 // The crates that hold the project's own code: the program, its tools, and its events. They take the
@@ -245,6 +247,10 @@ function setUp() {
   known.delete('default');
   const answers = readAnswers();
   checkAnswers(answers, known);
+  // Of the template, before anything here changes. The commit is known only when this copy is a Git folder.
+  const version = /^version = "([^"]+)"$/m.exec(section(read('Cargo.toml'), 'workspace.package'))?.[1];
+  if (!version) throw new Stop(4, 'the workspace has no version', 'report this fault in the template');
+  const commit = commitOf('.');
 
   // The samples include a skill, so the template tests them only with that feature. A project keeps only the
   // folders that it can serve.
@@ -254,6 +260,7 @@ function setUp() {
   const { on, unbuilt } = removeFeatures(answers.features, known);
   for (const file of files('template/project')) {
     const path = file.slice('template/project/'.length);
+    mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, read(file));
   }
   TEMPLATE_ONLY.forEach(remove);
@@ -327,6 +334,9 @@ function setUp() {
   if (!lock.ok) throw new Stop(5, `Cargo could not read the new project: ${lock.why}`, 'install a current stable Rust and try again');
   const format = cargo('fmt', ...own.flatMap((crate) => ['-p', crate]));
   if (!format.ok) throw new Stop(5, `Cargo could not format the new project: ${format.why}`, 'install rustfmt and try again');
+
+  // Last of all, so that the record holds each crate of the template as the project gets it.
+  writeFileSync(RECORD, recordText({ version, commit, ...answers, crates: digests('.', templateCrates('.')) }));
 }
 
 try {

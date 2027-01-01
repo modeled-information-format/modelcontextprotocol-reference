@@ -2,7 +2,7 @@
 id: c09f56a5-f125-459a-929a-e02db9b4f37e
 type: semantic
 created: '2026-12-31T05:55:54Z'
-modified: '2026-12-31T22:00:00Z'
+modified: '2027-01-01T00:30:00Z'
 namespace: specs/mcp-server
 title: "Design: template crates that a project never edits"
 description: "How generation, the program's crate, the record, the check, and the update are built, with what was checked in the source and what was not."
@@ -221,7 +221,10 @@ features = ["stdio", "tools"]
 
 [crates.mcpref-core]
 digest = "sha256:…"               # of the whole crate
-files = { "Cargo.toml" = "sha256:…", "src/lib.rs" = "sha256:…" }
+
+[crates.mcpref-core.files]
+"Cargo.toml" = "sha256:…"
+"src/lib.rs" = "sha256:…"
 ```
 
 - The digest of a crate is SHA-256 over its files in the order of their paths. Each file adds its path, its
@@ -229,8 +232,17 @@ files = { "Cargo.toml" = "sha256:…", "src/lib.rs" = "sha256:…" }
 - The record also holds a digest of each file, so that the check can name the files that differ. That makes
   the record long, and it is the price of requirement 3.2.
 - The commit is known only when generation runs from a Git folder. `scripts/check-template.sh` generates from a
-  plain copy, and `cargo generate` clones a repository to a temporary folder. Whether that folder still has its
-  `.git` is **not tested**. The digests name the content in any case.
+  plain copy, and `cargo generate` clones a repository to a temporary folder. The digests name the content in
+  any case.
+- **Built in task 4.1.** The first sketch had the digests of the files in one line for each crate, which TOML
+  asks of a table in braces. Such a line would be thousands of characters long. Each crate now has a table
+  `files` of its own, with one line for each file. The record holds the answers as they were given.
+- **Tested in task 4.1.** `cargo generate` 0.26.1 gives the script a copy without `.git`, both with `--path` and
+  with `--git`. So generation writes an empty `commit`. The script still asks Git, and writes the commit if a
+  later `cargo generate` keeps the folder. The update learns the commit from the newer copy, which is a clone.
+- **Built in task 4.2.** Build output is the folder `target` at the top of a crate. Where the project is in a Git
+  repository, `git check-ignore` names the other files to leave out. Without Git, every other file counts. A
+  link counts by the path that it holds, and is never followed.
 
 ## The check
 
@@ -244,7 +256,12 @@ files = { "Cargo.toml" = "sha256:…", "src/lib.rs" = "sha256:…" }
 | A crate that the record names, and that is gone | The crate (3.4) |
 | A folder `crates/mcpref-*` that the record does not name | The folder |
 
-In the template the script has nothing to check, because the template has no record. It says so and passes.
+In the template the script has nothing to check, because the template has no record. It says so and passes. It
+knows the template by its file `cargo-generate.toml`, which no project has.
+
+Generation and the update take the functions that read, write, and compute a record from this script, so that
+all three count the same files in the same way. The script reads only a record in the form that it writes, and
+refuses every other line. So a record cannot name a path outside the crates of the template.
 
 ## The update
 
@@ -338,7 +355,7 @@ The owner's list came before the spike. The spike and the source change it in th
 | Question | Task |
 |---|---|
 | Whether `-p` keeps every crate that was not chosen out of the build, the lint, and the coverage. Settled: it does, when each chosen crate is named | 2.4 |
-| Whether generation can learn the template's commit | 4.1 |
+| Whether generation can learn the template's commit. Settled: not with `cargo generate` 0.26.1, which removes `.git` first | 4.1 |
 | How `App` takes a feature that the project adds. Settled: `App::feature` | 3.6 |
 | Whether the metrics can take their prefix at run time without a change to their names in the pages. Settled: they can | 3.4 |
 | What the update does when the template renames a crate | 5.1 |

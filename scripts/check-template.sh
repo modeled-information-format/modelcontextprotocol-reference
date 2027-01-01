@@ -95,9 +95,9 @@ template_crates="$(cd "$work/template/crates" && printf '%s\n' mcpref-* | grep -
 search() {
     git grep "$@" -- ':!crates/mcpref-*' ':!docs/reference/template-names.md' || true
 }
-# The lines of the workspace and of the lock file that name a crate of the template. Every such crate stays in
+# The lines of the workspace, of the lock file, and of the record that name a crate of the template. Every such crate stays in
 # a project, so these lines do not refer to a thing that was removed. No other line is left out.
-listed="^Cargo\\.(toml|lock):[0-9]+:.*($(printf '%s' "$template_crates" | tr '\n' '|'))([^a-z0-9-]|\$)"
+listed="^(Cargo\\.(toml|lock)|template\\.toml):[0-9]+:.*($(printf '%s' "$template_crates" | tr '\n' '|'))([^a-z0-9-]|\$)"
 
 # Runs a project's own checks, and looks for names that should be gone.
 check() {
@@ -155,12 +155,68 @@ built() {
     } | grep '^mcpref-' | sort -u | xargs
 }
 
+# The record of a project, and the check that compares the template's crates with it. Each case breaks the
+# project in one way, expects the check to say so, and puts the project back.
+crates_differ() {
+    if node scripts/check-template-crates.mjs >"$work/log" 2>&1; then fail "the check of the template's crates passed, and not: $*"; fi
+    for want in "$@"; do
+        grep -qF -- "$want" "$work/log" || fail "the check of the template's crates did not say '$want', and said: $(cat "$work/log")"
+    done
+}
+check_record() {
+    local name="$1" version
+    version="$(sed -n '/^\[workspace\.package\]/,/^$/s/^version = "\(.*\)"$/\1/p' "$work/template/Cargo.toml")"
+    cd "$work/$name"
+    for line in "version = \"$version\"" "name = \"$name\"" 'namespace = "com.example"' 'description = "A server"' 'features = ["stdio"]'; do
+        grep -qxF -- "$line" template.toml || fail "the record of $name lacks the line: $line"
+    done
+    for crate in $template_crates; do
+        grep -qxF "[crates.$crate]" template.toml || fail "the record of $name lacks the crate $crate"
+    done
+    node scripts/check-template-crates.mjs >"$work/log" 2>&1 || fail "$name does not pass the check of the template's crates: $(cat "$work/log")"
+    # One byte of one file, and the file keeps its length. The step is one of `just check`.
+    printf 'X' | dd of=crates/mcpref-core/src/lib.rs bs=1 conv=notrunc 2>/dev/null
+    if just docs-lint >"$work/log" 2>&1; then fail "$name passed 'just docs-lint' with a changed crate of the template"; fi
+    grep -qF 'the crate mcpref-core of the template is not as the record says' "$work/log" || fail "'just docs-lint' in $name gave: $(cat "$work/log")"
+    crates_differ 'the crate mcpref-core of the template' 'src/lib.rs: changed'
+    git checkout -- crates/mcpref-core/src/lib.rs
+    : >crates/mcpref-core/src/added.rs
+    crates_differ 'the crate mcpref-core of the template' 'src/added.rs: added'
+    rm crates/mcpref-core/src/added.rs
+    rm crates/mcpref-stdio/Cargo.toml
+    crates_differ 'the crate mcpref-stdio of the template' 'Cargo.toml: removed'
+    git checkout -- crates/mcpref-stdio/Cargo.toml
+    # A crate that this project does not build is checked too.
+    mv crates/mcpref-apps "$work/held"
+    crates_differ 'the crate mcpref-apps of the template is missing'
+    mv "$work/held" crates/mcpref-apps
+    mkdir crates/mcpref-mine
+    : >crates/mcpref-mine/Cargo.toml
+    crates_differ 'crates/mcpref-mine is named as a crate of the template'
+    rm -r crates/mcpref-mine
+    mv template.toml "$work/held"
+    crates_differ 'there is no template.toml' 'git restore template.toml'
+    mv "$work/held" template.toml
+    echo 'not a record' >>template.toml
+    crates_differ 'of template.toml cannot be read' 'git restore template.toml'
+    git checkout -- template.toml
+    # Build output, and a file that Git ignores, are not part of a crate.
+    mkdir crates/mcpref-core/target
+    : >crates/mcpref-core/target/built
+    : >crates/mcpref-core/src/notes.log
+    node scripts/check-template-crates.mjs >"$work/log" 2>&1 || fail "the check of the template's crates counts a file that Git ignores: $(cat "$work/log")"
+    rm -r crates/mcpref-core/target crates/mcpref-core/src/notes.log
+    [ -z "$(git status --porcelain | grep -v '^A ' || true)" ] || fail "a case for the record of $name left a change behind"
+    cd - >/dev/null
+}
+
 generate my-smallest "A server" com.example stdio || fail "$(cat "$work/log")"
 check my-smallest '(mcpref|my[-_]smallest)[-_](https?|auth|tools|custom(-events)?|example|testkit|content(-oci(-fetch)?)?|resources|prompts|skills|completion|input|tasks|apps|subscriptions|events|server-card|telemetry)' \
     'feature = "(https?|auth|tools|example|content(-oci(-fetch)?)?|resources|prompts|skills|completion|input|tasks|apps|subscriptions|events(-webhook)?|server-card|telemetry)"' 'mount-content|content\.Dockerfile|ask-the-user|run-long-work|show-a-page|publish-a-card|publish-events|send-events|report-changes|serve-over-http|check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
 # A crate that was not chosen is in the project, and nothing there builds it.
 smallest="$(built my-smallest)" || exit 1
 [ "$smallest" = "mcpref-core mcpref-server mcpref-stdio" ] || fail "my-smallest builds: $smallest"
+check_record my-smallest
 
 generate my-small "A server" org.example.tools-team stdio,http,tools,tasks || fail "$(cat "$work/log")"
 check my-small '(mcpref|my[-_]small)[-_](https|auth|example|content(-oci(-fetch)?)?|resources|prompts|skills|completion|input|apps|subscriptions|events|server-card|telemetry)' 'feature = "(https|auth|example|content(-oci(-fetch)?)?|resources|prompts|skills|completion|input|apps|subscriptions|events(-webhook)?|server-card|telemetry)"' 'publish-a-card|publish-events|send-events|check-callers|let-programs-in|let-a-company|test-issuer|watch-the-server'
