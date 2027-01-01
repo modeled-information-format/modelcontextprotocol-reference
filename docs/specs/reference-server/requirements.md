@@ -171,8 +171,12 @@ that I can sign, approve, and roll back each one.*
 
 ## 8. Quality
 
-- 8.1 `just check` SHALL run the quick checks and SHALL fail below 90% line coverage. `just gate` SHALL
-  add the slow ones. Together they SHALL cover every check that needs no GitHub service.
+- 8.1 THE checks SHALL have three levels, and each level SHALL hold the one before it. `just check` SHALL run the
+  format check, the lints, the tests, and the checks of the pages and the scripts. `just gate` SHALL add coverage,
+  and SHALL fail below 90% line coverage. It SHALL also add the minimum Rust version, the licences, the
+  documentation build, the conformance suite, and every feature set. `just release` SHALL add the container, the
+  copy that `just check-new` makes, the generated projects, and the list of evidence. Together they SHALL cover
+  every check that needs no GitHub service.
 - 8.2 THE server SHALL pass every server scenario that the official conformance suite requires for
   2026-07-28, except the four in the list of known gaps in `design.md`.
 - 8.3 THE conformance check SHALL fail when a scenario outside the lists in `design.md` fails, and when

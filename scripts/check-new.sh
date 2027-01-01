@@ -14,7 +14,8 @@ git ls-files -z --cached --others --exclude-standard |
     tar --null -T - -cf - | tar -xf - -C "$copy"
 # The copy's scripts ask Git which files there are.
 git -C "$copy" init -q
-export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}/check-new"
+CARGO_TARGET_DIR="$(scripts/build-folder.sh)/check-new"
+export CARGO_TARGET_DIR
 cd "$copy"
 git add -A
 
@@ -81,5 +82,4 @@ fi
 refuse 3 tool say_hello
 refuse 3 event water_rose
 refuse 3 feature odd-jobs
-just check
-just features
+just gate

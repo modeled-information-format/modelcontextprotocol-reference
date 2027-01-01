@@ -1,23 +1,33 @@
-# Task runner. `just check` runs before every commit. `just gate` adds the slow checks.
+# Task runner. Three levels of checks, each one longer and run less often than the one before:
+# `just check` before every commit, `just gate` at the end of a phase, `just release` before a release.
 set shell := ["bash", "-euo", "pipefail", "-c"]
+
+# A `just` that a recipe starts prints the time of each recipe that it runs
+export JUST_TIME := "true"
 
 # List recipes
 default:
     @just --list
 
-# The quick gate. Groups that do not share a build folder run at the same time.
+# Before every commit. Groups that do not share a build folder run at the same time.
 [parallel]
-check: fmt-check rust-checks coverage msrv deny scripts-lint docs-lint
+check: fmt-check rust-checks scripts-lint docs-lint
 
 # These share a build folder, so they take turns
 [private]
-rust-checks: lint doc-test doc-build
-    # only: template
-    node scripts/conformance.mjs
-    # end: template
+rust-checks: lint test
 
-# Everything, with the slow checks that are not in `check`
-gate: check features container
+# At the end of a phase: `check`, and the checks that take minutes. Each step prints its time
+gate:
+    just check coverage msrv deny doc-build
+    # only: template
+    just conformance
+    # end: template
+    just features
+
+# Before a release only: `gate`, and the checks that take longest
+release: gate
+    just container
     # only: template
     just check-new template
     # What shows that each requirement is met
@@ -57,6 +67,7 @@ template:
 # In a project, each line below names its crates with `-p`. `just new feature` adds its crate to them. Add a
 # crate that you make by hand to each line too, or no check builds it, and its tests never run.
 
+# Runs every test, and the examples in the documentation
 test:
     cargo test --workspace --all-features
 
@@ -68,7 +79,7 @@ test-single NAME:
 coverage:
     cargo llvm-cov --workspace --all-features --fail-under-lines 90
 
-# Coverage leaves out the examples in the documentation, so they run here
+# Only the examples in the documentation. `test` runs them too, and `coverage` leaves them out
 doc-test:
     cargo test --workspace --all-features --doc
 
@@ -89,7 +100,7 @@ deny:
 
 # Build on the minimum supported Rust version
 msrv:
-    cargo +1.95 check --workspace --all-features --target-dir "${CARGO_TARGET_DIR:-target}/msrv"
+    cargo +1.95 check --workspace --all-features --target-dir "$(scripts/build-folder.sh)/msrv"
 
 # Workflows, action pins, and shell scripts
 scripts-lint:
@@ -107,6 +118,6 @@ docs-lint:
     node scripts/check-requirements.mjs
     # end: template
 
-# Run the gates from Git: once per clone
+# Run `check` from Git at each commit and merge: once per clone
 hooks:
     git config core.hooksPath .githooks

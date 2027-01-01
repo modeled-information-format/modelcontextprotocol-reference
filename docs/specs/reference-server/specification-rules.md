@@ -2,7 +2,7 @@
 id: bee2747c-4c71-4090-83bc-e8950a405e89
 type: semantic
 created: '2026-12-30T01:25:03Z'
-modified: '2026-12-30T03:33:55Z'
+modified: '2026-12-31T23:15:00Z'
 namespace: specs/mcp-server
 diataxis_type: reference
 title: "Rules of the specification"
@@ -39,7 +39,8 @@ Server Cards, and [Evidence](evidence.md) for this project's own requirements.
 - `suite: server-stateless` is a scenario of the official conformance suite.
 - "Does not apply" comes with the reason, and "Known gap" with the date on which the owner accepted it.
 
-`just check` fails if a rule has none of these, if a test does not exist, or if a scenario did not pass.
+`just check` fails if a rule has none of these, or if a test does not exist. `just gate` fails if a scenario did
+not pass.
 
 ## Where the rules come from
 

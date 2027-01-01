@@ -34,13 +34,26 @@ server from it and keep only the features they need. Read `README.md`, then `doc
 
 ## Gates
 
-Run `just check` before every commit and report the real result. GitHub Actions is off while the
-repository is private, so nothing else will catch a mistake.
+There are three levels. The longest runs least often, last, and only on code that passed the levels below
+([ADR-015](docs/adr/ADR-015-three-levels-of-checks.md)). Report the real result and the level. GitHub Actions is off
+while the repository is private, so nothing else will catch a mistake.
 
-| Command | Use |
-|---|---|
-| `just check` | Before every commit |
-| `just gate` | At the end of a phase. It adds the slow checks |
+| Command | Use | Holds | Limit |
+|---|---|---|---|
+| `just check` | Before every commit, and after each batch of fixes | The format, the lints, the tests, and the form of the pages and the scripts | 2 minutes |
+| `just gate` | At the end of a phase, and once before a pull request or a stack is published | `check`, then coverage, the minimum Rust version, the licences, the documentation build, the conformance suite, and every feature set | 15 minutes |
+| `just release` | Before a release, and at no other time | `gate`, then the container for both processors, `check-new`, the five generated projects, and the list of evidence | None |
+
+- **Never run `gate` or `release` inside a loop of fixes.** Run `just check`, and the tests of what changed, with
+  `just test-single NAME`.
+- **After a failure, do not start again from the top.** Fix it, then run the failed step, every step whose input
+  the fix touched, and those that had not run yet. Each step is a recipe, such as `just coverage`. If you cannot
+  tell what a step reads, run it. Report which steps ran on which commit. The exception is `release`: it needs one
+  complete run on the commit to be released.
+- **Run one long level at a time on a computer, and keep the build folder between runs.** A new build folder
+  compiles everything again.
+- **A check that breaks its level's limit** is made faster or moves up a level. `gate` and `release` print the time
+  of each step, and `just --time check` does so for `check`.
 
 ## Documentation
 

@@ -103,11 +103,13 @@ change when it takes that version. The update script of a project lists these en
   has to say who may hear of each event. `just new event NAME` adds one with a test.
 - Events by webhook, off by default and only with authorization. The server sends to an address only if it is on the
   public internet, and has agreed or is on a host that the operator trusts. It signs each message, and sends it again if it does not arrive.
-- The official conformance suite runs in `just check`. A result that is not the listed one fails it.
+- The official conformance suite runs in `just gate`. A result that is not the listed one fails it.
 - A sample content image that holds only files, and a guide to mount it in Docker and Kubernetes.
 - A page that maps each rule of the specification to its test, and one that shows the evidence for each requirement.
   `just check` fails when either names something that does not exist.
 - A slow log, a slow audit disk, or a provider that panics does not leave clients without an answer, and one caller with
   a token cannot use up all tasks.
 - A tutorial, and a page that says what each feature adds and needs.
+- Three levels of checks, each longer than the one before: `just check` before every commit, `just gate` at the end
+  of a phase, and `just release` before a release. `gate` and `release` print the time of each step.
 - `just evaluate` asks a model ten questions about invented documents through a real client.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Generates projects from this template and runs each one's own checks:
 #   smallest   only standard input and output
-#   small      with tools and tasks; then adds a tool, which has to answer from a container
+#   small      with tools and tasks; then adds a tool, which has to pass all three levels and answer from a container
 #   web-only   over HTTP alone, with skills and other files
 #   by-auth    authorization, which turns HTTP on, pages without tasks, a server card, and events
 #   everything all features, with a description full of marks that mean something to a shell or to Rust
@@ -19,7 +19,10 @@ mkdir "$work/template"
 git ls-files -z --cached --others --exclude-standard |
     while IFS= read -r -d '' file; do [ ! -e "$file" ] || printf '%s\0' "$file"; done |
     tar --null -T - -cf - | tar -xf - -C "$work/template"
-builds="${CARGO_TARGET_DIR:-$PWD/target}/check-template"
+builds="$(scripts/build-folder.sh)/check-template"
+# What `just gate` runs in a project, apart from each feature set: `coverage` runs the tests of `check`, and
+# `doc-test` its examples, so that nothing is built twice. `my-small` runs all three levels as they are.
+own='fmt-check lint scripts-lint docs-lint coverage doc-test msrv deny doc-build'
 
 fail() {
     echo "check-template: $1" >&2
@@ -130,7 +133,8 @@ check() {
     cargo metadata --locked --format-version 1 >/dev/null
     needed="$(project_needed)" || fail "Cargo could not list the crates of $name"
     [ -z "$needed" ] || fail "in $name, a crate of the template depends on a crate of the project: $needed"
-    just check 2>&1 | tee "$work/check-$name.log"
+    # shellcheck disable=SC2086 # Each recipe is an argument of its own.
+    just $own 2>&1 | tee "$work/check-$name.log"
     cd - >/dev/null
 }
 
@@ -344,7 +348,6 @@ check my-small '(mcpref|my[-_]small)[-_](https|auth|example|content(-oci(-fetch)
     sed -n '/^```rust$/,/^```$/p' "$work/template/docs/tutorials/first-server.md" | sed -e '/^```/d' -e 's/trails/my_small/g' >crates/my-small-custom/src/plan_walk.rs
     just fmt
     git add -A
-    just check
     # A tool of the project that breaks a rule of the safety kit stops the project's own checks. The test is the
     # program's, and it reads every tool that the program offers.
     just new tool unsafe_tool
@@ -355,7 +358,8 @@ check my-small '(mcpref|my[-_]small)[-_](https|auth|example|content(-oci(-fetch)
     rm crates/my-small-custom/src/unsafe_tool.rs
     git checkout -- crates/my-small-custom/src/lib.rs
     [ -z "$(git status --porcelain | grep -v '^A ' || true)" ] || fail "the unsafe tool of my-small is not gone"
-    just container
+    # `release` runs `gate`, which runs `check`.
+    just release
     image="check-template-$$"
     docker build --quiet --tag "$image" . >/dev/null
     trap 'docker image rm -f "$image" >/dev/null' EXIT
@@ -396,7 +400,8 @@ check by-auth 'events[-_]webhook' 'send-events'
     done
     grep -qF -- '-p mcpref-server-card ' justfile || fail "by-auth no longer names the crate mcpref-server-card"
     git add -A
-    just check
+    # shellcheck disable=SC2086
+    just $own
 )
 
 # None of this may run, and all of it has to come back as it was.
