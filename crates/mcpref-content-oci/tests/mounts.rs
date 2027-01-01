@@ -6,7 +6,7 @@ mod mounts {
     use std::path::{Path, PathBuf};
 
     use mcpref_content::File;
-    use mcpref_content_oci::{Digest, Kind, Limits, Mount, Mounts, OciError, Written};
+    use mcpref_content_oci::{Digest, Kind, Limits, Mount, Mounts, OciError, Tree, Written};
 
     const DIGEST: &str = "sha256:0000000000000000000000000000000000000000000000000000000000000000";
 
@@ -343,6 +343,103 @@ mod mounts {
             .tree(&mount(&folder, &digest, ",path=/docs/deep/"))
             .unwrap();
         assert_eq!(deep.files, [File::new("more.md", "more")]);
+    }
+
+    /// A layout with one manifest and one tar layer, as `tar -cf layer.tar -C content .` writes it:
+    /// every name starts with `./`. A name that ends with `@` is a symbolic link.
+    fn packed(name: &str, names: &[&str]) -> (PathBuf, Digest) {
+        let mut builder = tar::Builder::new(Vec::new());
+        for name in names {
+            let mut header = tar::Header::new_ustar();
+            let link = name.strip_suffix('@');
+            let kind = link.map_or(tar::EntryType::Regular, |_| tar::EntryType::Symlink);
+            let name = link.unwrap_or(name);
+            header.as_old_mut().name[..name.len()].copy_from_slice(name.as_bytes());
+            header.set_entry_type(kind);
+            header.set_size(0);
+            header.set_mode(0o644);
+            if kind == tar::EntryType::Symlink {
+                header.set_link_name("elsewhere").unwrap();
+            }
+            header.set_cksum();
+            builder.append(&header, &b""[..]).unwrap();
+        }
+        let layer = builder.into_inner().unwrap();
+        let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+        let _ = fs::remove_dir_all(&root);
+        let blobs = root.join("blobs/sha256");
+        fs::create_dir_all(&blobs).unwrap();
+        let store = |bytes: &[u8]| {
+            let digest = Digest::of(bytes);
+            fs::write(blobs.join(digest.hex()), bytes).unwrap();
+            digest
+        };
+        let layer = store(&layer);
+        let manifest = store(
+            format!(
+                r#"{{"schemaVersion":2,"layers":[{{"mediaType":"application/vnd.oci.image.layer.v1.tar","digest":"{layer}"}}]}}"#
+            )
+            .as_bytes(),
+        );
+        fs::write(root.join("oci-layout"), r#"{"imageLayoutVersion":"1.0.0"}"#).unwrap();
+        let index = format!(r#"{{"manifests":[{{"digest":"{manifest}"}}]}}"#);
+        fs::write(root.join("index.json"), index).unwrap();
+        (root, manifest)
+    }
+
+    fn refused_paths(tree: &Tree) -> Vec<&str> {
+        tree.refused.iter().map(|one| one.path.as_str()).collect()
+    }
+
+    #[test]
+    fn the_tree_of_a_mount_keeps_a_refusal_under_its_path_however_the_archive_writes_it() {
+        let (folder, digest) = packed(
+            "mount-tree-dot",
+            &[
+                "./skills/review/SKILL.md",
+                "./skills/review/checklist.md@",
+                "skills//review/other.md@",
+                "./prompts/link.md@",
+            ],
+        );
+        let tree = Limits::DEFAULT
+            .tree(&mount(&folder, &digest, ",path=skills,kind=skills"))
+            .unwrap();
+        assert_eq!(tree.files, [File::new("review/SKILL.md", "")]);
+        assert_eq!(
+            refused_paths(&tree),
+            ["review/checklist.md", "review/other.md"]
+        );
+    }
+
+    #[test]
+    fn a_path_under_which_everything_is_refused_is_there() {
+        let (folder, digest) = packed("mount-tree-all-refused", &["./skills/review/link.md@"]);
+        let tree = Limits::DEFAULT
+            .tree(&mount(&folder, &digest, ",path=skills"))
+            .unwrap();
+        assert_eq!(tree.files, []);
+        assert_eq!(refused_paths(&tree), ["review/link.md"]);
+    }
+
+    #[test]
+    fn the_tree_of_a_mount_keeps_a_refusal_that_leaves_the_artifact_whatever_its_path() {
+        let (folder, digest) = packed(
+            "mount-tree-leaves",
+            &[
+                "./skills/review/SKILL.md",
+                "./skills/review/../x.md",
+                "/skills/review/y.md",
+                "../z.md",
+            ],
+        );
+        let tree = Limits::DEFAULT
+            .tree(&mount(&folder, &digest, ",path=skills"))
+            .unwrap();
+        assert_eq!(
+            refused_paths(&tree),
+            ["skills/review/../x.md", "/skills/review/y.md", "../z.md"]
+        );
     }
 
     #[test]

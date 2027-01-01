@@ -15,7 +15,9 @@ use crate::{Artifact, Layer, OciError};
 pub struct Tree {
     /// The files, sorted by path. A path has `/` between its names, and none at its start.
     pub files: Vec<File>,
-    /// What was refused, in the order of the layers.
+    /// What was refused, in the order of the layers. A path is written as the path of a file is,
+    /// so that it is known which folder lost it. Only a path that leaves the artifact is not: it
+    /// starts with `/`, has `..` in it, or is `.` for an entry without a name.
     pub refused: Vec<Refused>,
 }
 
@@ -48,7 +50,7 @@ pub fn tree(artifact: &Artifact, most: usize) -> Result<Tree, OciError> {
                 Ok(path) => files.add(path, bytes.clone())?,
                 Err(reason) => {
                     files.displace(path.as_bytes(), false);
-                    refused.push(Refused::new(path, reason));
+                    refused.push(Refused::new(shown(path.as_bytes()), reason));
                 },
             },
         }
@@ -185,7 +187,7 @@ fn archive(
             Ok(Found::Nothing) => {},
             Err(Stop::Refuse(reason)) => {
                 files.displace(&name, is_folder);
-                refused.push(Refused::new(String::from_utf8_lossy(&name), reason));
+                refused.push(Refused::new(shown(&name), reason));
             },
             Err(Stop::Broken) => return Err(OciError::BadArchive { layer: at }),
         }
@@ -269,4 +271,30 @@ fn clean(path: &[u8]) -> Result<String, &'static str> {
         return Err("it has no name");
     }
     Ok(names.join("/"))
+}
+
+/// The path of a refused entry: the path that it would have if it were served, so that its folder
+/// is the folder of the files next to it. An empty name and `.` are passed over wherever they
+/// stand, as tar writes `./` before every name, and bytes that are not UTF-8 are replaced.
+///
+/// A path that leaves the artifact has no such place. It keeps its `/` at the start and its `..`,
+/// and an entry without a name is `.`, so that [`leaves`] knows each of them.
+fn shown(name: &[u8]) -> String {
+    let name = String::from_utf8_lossy(name);
+    let names = name.split('/');
+    let names: Vec<&str> = names.filter(|one| !matches!(*one, "" | ".")).collect();
+    let path = names.join("/");
+    if path.is_empty() {
+        ".".to_owned()
+    } else if name.starts_with('/') {
+        format!("/{path}")
+    } else {
+        path
+    }
+}
+
+/// Whether the path of a refused entry leaves the artifact, or names nothing. Such an entry is in no
+/// folder of the artifact, so it belongs to every mount of the artifact, whatever its path.
+pub(crate) fn leaves(path: &str) -> bool {
+    path == "." || path.starts_with('/') || path.split('/').any(|name| name == "..")
 }

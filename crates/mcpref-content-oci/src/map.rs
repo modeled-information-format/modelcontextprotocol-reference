@@ -6,6 +6,7 @@ use std::fmt::Write as _;
 use mcpref_content::{File, Refused};
 use toml::Table;
 
+use crate::tree::leaves;
 use crate::{Kind, Mount, OciError, Tree};
 
 /// The file in a folder of resources that describes the others.
@@ -26,7 +27,8 @@ pub struct Part {
     /// URI carries it. A prompt has not, because its name gets the domain when it is served.
     pub files: Vec<File>,
     /// What could not be read in that folder, with a path in the form of [`Part::files`] after a `/`.
-    /// A skill that lost a file is not served.
+    /// A skill that lost a file is not served. A refused entry that leaves the artifact is in no
+    /// folder, so every skill of the mount loses it.
     pub lost: Vec<Refused>,
 }
 
@@ -36,7 +38,8 @@ pub struct Part {
 pub struct Mapped {
     /// The files of each kind that the mount holds, in the order of [`Kind::ALL`].
     pub parts: Vec<Part>,
-    /// What cannot be served, with its path in the artifact.
+    /// What cannot be served, with its path in the artifact. A path that leaves the artifact is as
+    /// the artifact writes it.
     pub refused: Vec<Refused>,
 }
 
@@ -60,14 +63,20 @@ pub fn map(tree: &Tree, mount: &Mount, built: &[Kind]) -> Result<Mapped, OciErro
         for file in &tree.files {
             part.files.push(file.clone());
         }
-        part.lost.extend(tree.refused.iter().cloned());
+        let inside = tree.refused.iter().filter(|file| !leaves(&file.path));
+        part.lost.extend(inside.cloned());
     } else {
         found.folders(tree, built);
+    }
+    let outside = tree.refused.iter().filter(|file| leaves(&file.path));
+    let outside: Vec<&Refused> = outside.collect();
+    if let Some(skills) = found.parts.get_mut(&Kind::Skills) {
+        lose(skills, &outside);
     }
     found
         .refused
         .extend(tree.refused.iter().map(|file| Refused {
-            path: join(&mount.path, &file.path),
+            path: placed(&mount.path, &file.path),
             reason: file.reason.clone(),
         }));
     if let Some(kind) = found.parts.keys().find(|kind| !built.contains(kind)) {
@@ -140,7 +149,7 @@ impl Found<'_> {
                 },
             }
         }
-        for file in &tree.refused {
+        for file in tree.refused.iter().filter(|file| !leaves(&file.path)) {
             let (top, rest) = file.path.split_once('/').unwrap_or((&file.path, ""));
             if let Some(kind) = Kind::named(top).filter(|_| !rest.is_empty()) {
                 let lost = Refused {
@@ -160,6 +169,32 @@ impl Found<'_> {
     fn refuse(&mut self, path: &str, reason: String) {
         let path = join(&self.mount.path, path);
         self.refused.push(Refused::new(path, reason));
+    }
+}
+
+/// The path in the artifact of a refused entry of a mount. One that leaves the artifact is in no
+/// folder, and keeps its path as the artifact writes it.
+fn placed(folder: &str, path: &str) -> String {
+    if leaves(path) {
+        path.to_owned()
+    } else {
+        join(folder, path)
+    }
+}
+
+/// Takes from every skill the refused entries that leave the artifact. Nobody can say which folder
+/// such an entry is in, and a skill is served whole, or not at all.
+fn lose(skills: &mut Part, outside: &[&Refused]) {
+    let main = format!("/{SKILL}");
+    let folders = skills.files.iter();
+    let folders: BTreeSet<&str> = folders
+        .filter_map(|file| file.path.strip_suffix(&main))
+        .collect();
+    for folder in folders {
+        skills.lost.extend(outside.iter().map(|file| Refused {
+            path: format!("{folder}/{}", file.path.trim_start_matches('/')),
+            reason: file.reason.clone(),
+        }));
     }
 }
 

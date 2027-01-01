@@ -2,7 +2,7 @@
 id: cd7d9c20-9c37-450a-b5bc-96fdc25ec7f0
 type: semantic
 created: '2026-12-31T06:30:00Z'
-modified: '2026-12-31T18:00:00Z'
+modified: '2026-12-31T20:00:00Z'
 namespace: specs/mcp-server
 title: "Design: OCI artifacts named by argument"
 description: "How the optional feature content-oci is built, what was checked in the source, and what is still open."
@@ -191,6 +191,12 @@ name in a tar layer. It does not choose a domain, a kind, or a served name, so r
 Each entry passes one function before it enters the tree. It refuses a symbolic link, a hard link, a device, a
 pipe, a hidden file, a path with `..`, and a path that starts with `/`. The reasons use the words of
 `mcpref-content`, so an operator reads the same message for a folder and for an artifact. (2.4, 2.5)
+
+A refusal has the path that the entry would have if it were served: `./` at the start and an empty name are
+dropped, however the layer writes them. So `path` and the folder of a skill find a refused entry as they find a
+file, and a skill that lost one is not served. An entry whose path starts with `/` or has `..` is in no
+folder. Its refusal keeps that form, `Limits::tree` keeps it for every `path`, and the mapper takes it from
+every skill of the mount. (2.4, 2.5, 2.9)
 
 The limits are counted here. The reader also counts the blobs as they are stored, manifests included, and
 stops at twice the size limit, so that an index cannot make it read one blob many times. The gzip reader is wrapped in a reader that stops at the size limit, so a small
