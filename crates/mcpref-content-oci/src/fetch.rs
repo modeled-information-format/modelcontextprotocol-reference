@@ -139,7 +139,11 @@ impl Fetch {
             Some(key) => self.signed(&folder.0, reference, key)?,
             None => (self.policy.clone(), self.lookaside.clone()),
         };
-        let mut skopeo = self.command(reference, mount, &layout, files);
+        let home = folder.0.join("home");
+        fs::create_dir(&home).map_err(|_| OciError::NoScratch {
+            reason: "no folder can be made in it",
+        })?;
+        let mut skopeo = self.command(reference, mount, &folder.0, files);
         let child = skopeo.spawn().map_err(|_| OciError::NoSkopeo)?;
         self.watch(child, &folder.0, limits.bytes.saturating_mul(2))?;
         let mut fetched = mount.clone();
@@ -206,9 +210,11 @@ impl Fetch {
         Ok((Some(file), Some(lookaside)))
     }
 
-    /// The command that copies the artifact. The reference is one argument, and no argument holds a
-    /// credential. The environment is empty but for what skopeo needs to find its files.
-    fn command(&self, reference: &str, mount: &Mount, layout: &Path, files: Files) -> Command {
+    /// The command that copies the artifact into the folder `layout` of the folder of a fetch. The
+    /// reference is one argument, and no argument holds a credential. The environment holds the
+    /// `PATH` and a home folder that is empty, in the folder of the fetch: in the home folder of the
+    /// operator, skopeo would find credentials and settings that the operator did not name.
+    fn command(&self, reference: &str, mount: &Mount, folder: &Path, files: Files) -> Command {
         let mut skopeo = Command::new(&self.program);
         skopeo.arg("copy");
         let (policy, lookaside) = files;
@@ -226,14 +232,13 @@ impl Fetch {
         skopeo.arg("--remove-signatures");
         skopeo.arg(format!("docker://{reference}@{}", mount.digest));
         let mut destination = std::ffi::OsString::from("oci:");
-        destination.push(layout);
+        destination.push(folder.join("layout"));
         skopeo.arg(destination);
         skopeo.env_clear();
-        for name in ["PATH", "HOME"] {
-            if let Some(value) = std::env::var_os(name) {
-                skopeo.env(name, value);
-            }
+        if let Some(path) = std::env::var_os("PATH") {
+            skopeo.env("PATH", path);
         }
+        skopeo.env("HOME", folder.join("home"));
         skopeo
             .stdin(Stdio::null())
             .stdout(Stdio::null())
