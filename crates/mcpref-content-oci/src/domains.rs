@@ -1,7 +1,7 @@
 //! One provider for every domain, so that the server has one place to add a mount to.
 
 use std::collections::BTreeMap;
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::{Arc, OnceLock, PoisonError, RwLock};
 
 use mcpref_content::{File, Refused};
 use mcpref_core::{
@@ -218,9 +218,20 @@ impl Domains {
     }
 
     /// Removes a domain that a request added while the server runs, and gives its digest. A domain
-    /// of the start stays, whoever asks.
-    pub(crate) fn remove(&self, name: &str) -> Result<Digest, OciError> {
+    /// of the start stays, whoever asks. When something is in `named`, the domain stays too unless it
+    /// holds that: this artifact, or nothing.
+    pub(crate) fn remove(
+        &self,
+        name: &str,
+        named: &OnceLock<Option<Digest>>,
+    ) -> Result<Digest, OciError> {
         let mut domains = self.map.write().unwrap_or_else(PoisonError::into_inner);
+        let held = domains.get(name).map(|domain| domain.digest);
+        if held.is_some() && named.get().is_some_and(|named| *named != held) {
+            return Err(OciError::DomainChanged {
+                domain: name.to_owned(),
+            });
+        }
         let at_run_time = domains.get(name).map(|domain| domain.at_run_time);
         let removed = match at_run_time {
             Some(true) => domains.remove(name),

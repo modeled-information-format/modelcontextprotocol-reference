@@ -528,16 +528,18 @@ pub mod runtime_tools {
         type Output = Text;
 
         fn target(input: &UnmountRequest) -> String {
+            // The record is written before the change. The request keeps the digest that is named here, and
+            // the change then removes that artifact or nothing.
             let work = WORK.get();
             target(
                 &input.domain,
-                work.and_then(|work| work.runtime.digest(&input.domain)),
+                work.and_then(|work| work.runtime.named(input)),
             )
         }
 
         fn stand_in() -> (Self, UnmountRequest) {
             let domain = sample().domain;
-            (Self { is_real: false }, UnmountRequest { domain })
+            (Self { is_real: false }, UnmountRequest::new(domain))
         }
 
         async fn run(&self, input: UnmountRequest, _: CallContext) -> Result<Text, ToolError> {

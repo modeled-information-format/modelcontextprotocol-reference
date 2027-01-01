@@ -270,6 +270,7 @@ result of the call has `isError` and says which case it is.
 | A file of the artifact cannot be served, and the operator did not give `--skip-bad-content` | `mount_artifact` |
 | A resource, a prompt, or a skill of the artifact has a URI or a name that another source of the server gives | `mount_artifact` |
 | There is no domain with this name | `unmount_artifact` |
+| Another request put another artifact under this name after the call was recorded in the audit log | `unmount_artifact` |
 | The operator gave the domain when the server started | `unmount_artifact` |
 
 ## In Rust
