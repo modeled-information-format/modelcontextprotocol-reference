@@ -265,9 +265,7 @@ mod runtime {
         assert_eq!((mounted.counts, mounted.skipped), ([2, 0, 0], 0));
         assert_eq!(served(&domains), ["fixed_first", "pack_a", "pack_b"]);
         assert_eq!(runtime.digest("pack"), Some(digest));
-        let gone = UnmountRequest {
-            domain: "pack".to_owned(),
-        };
+        let gone = UnmountRequest::new("pack");
         assert_eq!(runtime.unmount(&gone), Ok(digest));
         assert_eq!(served(&domains), ["fixed_first"]);
         assert_eq!(
@@ -276,6 +274,49 @@ mod runtime {
                 domain: "pack".to_owned()
             })
         );
+    }
+
+    #[test]
+    fn a_request_removes_only_the_artifact_that_its_record_named() {
+        let root = root("named");
+        let domains = Arc::new(Domains::default());
+        let runtime = runtime(&root, &domains, Limits::DEFAULT);
+        let (first, second) = (root.join("allowed/first"), root.join("allowed/second"));
+        let (old, new) = (layout(&first, &["a.md"]), layout(&second, &["b.md"]));
+        runtime
+            .mount(&request(&first, &old, "pack"), ACCEPT)
+            .unwrap();
+        // The record of the change is written before the change, with the digest of that moment.
+        let gone = UnmountRequest::new("pack");
+        assert_eq!(runtime.named(&gone), Some(old));
+        // Before the change, another request puts another artifact under the same name.
+        runtime.unmount(&UnmountRequest::new("pack")).unwrap();
+        runtime
+            .mount(&request(&second, &new, "pack"), ACCEPT)
+            .unwrap();
+        assert_eq!(
+            runtime.unmount(&gone),
+            Err(OciError::DomainChanged {
+                domain: "pack".to_owned()
+            })
+        );
+        assert_eq!(served(&domains), ["pack_b"]);
+        // The request still names what its record named, however often it is asked.
+        assert_eq!(runtime.named(&gone), Some(old));
+        // A request that was recorded when there was no such domain removes none that came later.
+        let early = UnmountRequest::new("other");
+        assert_eq!(runtime.named(&early), None);
+        runtime
+            .mount(&request(&first, &old, "other"), ACCEPT)
+            .unwrap();
+        assert!(matches!(
+            runtime.unmount(&early),
+            Err(OciError::DomainChanged { .. })
+        ));
+        // A new request names the artifact that is there now, and removes it.
+        let again = UnmountRequest::new("pack");
+        assert_eq!(runtime.named(&again), Some(new));
+        assert_eq!(runtime.unmount(&again), Ok(new));
     }
 
     #[test]
@@ -330,9 +371,7 @@ mod runtime {
         let root = root("start-up");
         let domains = with_a_start_up_domain(&root);
         let runtime = runtime(&root, &domains, Limits::DEFAULT);
-        let fixed = UnmountRequest {
-            domain: "fixed".to_owned(),
-        };
+        let fixed = UnmountRequest::new("fixed");
         assert_eq!(
             runtime.unmount(&fixed),
             Err(OciError::StartUpDomain {

@@ -233,6 +233,14 @@ pub enum OciError {
         /// The domain, shortened.
         domain: String,
     },
+    /// The domain holds another artifact than when the request was recorded.
+    #[error(
+        "the domain '{domain}' changed while the call waited, so nothing was removed: read the lists and call again"
+    )]
+    DomainChanged {
+        /// The domain, shortened.
+        domain: String,
+    },
     /// The domain was mounted when the server started, so no request can remove it.
     #[error(
         "the domain '{domain}' was mounted when the server started: only the operator can remove it"

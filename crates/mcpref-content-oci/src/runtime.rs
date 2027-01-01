@@ -2,7 +2,7 @@
 
 use std::fmt::Write as _;
 use std::path::Path;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use mcpref_content::Refused;
 use schemars::JsonSchema;
@@ -114,6 +114,19 @@ pub struct MountRequest {
 pub struct UnmountRequest {
     /// The name of the domain. Only a domain that was mounted while the server ran can be removed.
     pub domain: String,
+    /// What [`Runtime::named`] found in the domain, once it was asked. No client can give it.
+    #[serde(skip)]
+    named: OnceLock<Option<Digest>>,
+}
+
+impl UnmountRequest {
+    /// A request to remove this domain.
+    pub fn new(domain: impl Into<String>) -> Self {
+        Self {
+            domain: domain.into(),
+            named: OnceLock::new(),
+        }
+    }
 }
 
 /// What a request added.
@@ -251,14 +264,24 @@ impl Runtime {
         })
     }
 
+    /// The digest of the artifact that the domain of a request holds now, if there is such a
+    /// domain. The request keeps the answer, and [`Self::unmount`] then removes only that artifact.
+    /// Call it for the record of a change that is written before the change.
+    pub fn named(&self, request: &UnmountRequest) -> Option<Digest> {
+        let now = || self.domains.digest(&request.domain);
+        *request.named.get_or_init(now)
+    }
+
     /// Removes a domain that a request added, and gives the digest of its artifact.
     ///
     /// # Errors
     ///
-    /// [`OciError::NoSuchDomain`] when there is none with this name, and
-    /// [`OciError::StartUpDomain`] when the operator gave it at the start.
+    /// [`OciError::NoSuchDomain`] when there is none with this name,
+    /// [`OciError::StartUpDomain`] when the operator gave it at the start, and
+    /// [`OciError::DomainChanged`] when [`Self::named`] was asked for this request and the domain
+    /// holds another artifact now.
     pub fn unmount(&self, request: &UnmountRequest) -> Result<Digest, OciError> {
-        self.domains.remove(&request.domain)
+        self.domains.remove(&request.domain, &request.named)
     }
 }
 

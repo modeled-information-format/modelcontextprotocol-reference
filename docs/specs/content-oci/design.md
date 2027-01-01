@@ -398,6 +398,11 @@ Corrected after the review of phase 4:
   thread that reads its artifact goes on. So `Runtime::mount` holds a lock from the read to the admission.
   One artifact of up to `--max-mount-bytes` is in memory beside those that are served, however many calls
   there are. (6.3)
+- **The digest in the audit record of an unmount.** The record is written before the change, so it cannot
+  hold what `unmount` returns. `Runtime::named` gives the digest for the record and keeps it in the request,
+  and `Runtime::unmount` then removes the domain only while it holds that artifact. A request whose domain
+  changed in between is refused with `OciError::DomainChanged`, and its record has the outcome `error`.
+  (7.10)
 
 Built in task 4.3:
 
