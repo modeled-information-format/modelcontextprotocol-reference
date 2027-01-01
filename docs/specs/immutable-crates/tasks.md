@@ -110,7 +110,7 @@ and task 3.3 removed the exception.
   clean. It writes nowhere but the template crates and the record. (4.2 to 4.4)
   - Fails first, three cases: an edited template crate, a file that is not committed, and a comparison of
     every other file before and after an update.
-- [ ] 5.3 The skill `template/project/.claude/skills/update-template/SKILL.md`. It works on a branch, reports
+- [x] 5.3 The skill `template/project/.claude/skills/update-template/SKILL.md`. It works on a branch, reports
   the real result of `just check`, and never merges. (4.10 to 4.12)
 
 ## Phase 6: Documents
