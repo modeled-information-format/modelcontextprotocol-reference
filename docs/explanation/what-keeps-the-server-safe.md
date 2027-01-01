@@ -30,6 +30,8 @@ relationships:
     target: /reference/logs.md
   - type: relates-to
     target: /reference/errors.md
+  - type: relates-to
+    target: /reference/mounts.md
 ontology:
   '@type': OntologyReference
   id: mif-docs
@@ -161,6 +163,25 @@ The server reads the folder once, at the start, and refuses every symbolic link,
 server does not start, and lists every mistake. You can accept the gaps with an option, `--skip-bad-content`. Leaving out the bad file would be friendlier at first, but a missing prompt
 looks the same as one that never existed, and nobody reads the warning in the log. The price is that one bad file stops the whole
 server, also when it belongs to a feature that is not built in.
+<!-- only: content-oci -->
+
+Some platforms cannot mount an image. For those, the optional feature `content-oci` lets the server read an OCI artifact
+itself, from a folder. This adds the code that unpacks files from outside, so the feature is off by default and the program
+without it holds none of that code. The server serves an artifact only under the digest that the operator names, checks every
+byte against a digest before it uses it, and never writes to the folder. A link, a device, and a path that leads out are
+refused, as in a content folder. A public key in the mount makes a signature necessary too.
+<!-- only: content-oci-fetch -->
+
+With `content-oci-fetch`, the server can also fetch the artifact from a registry. It does not speak to the registry itself: it
+starts the program skopeo, only for a registry that the operator allowed. skopeo gets the path of the credential file and
+never a credential, and nothing that it prints reaches the log or a client. The bytes that it wrote are checked against the
+digest again. The price is a second program in the image, and a network at the start.
+<!-- end: content-oci-fetch -->
+
+A client can mount an artifact while the server runs only when the operator turns that on. It then works only from the
+folders that the operator listed, only with the tools that write, and each change has a record in the audit log.
+[Mounts](../reference/mounts.md) has the rules.
+<!-- end: content-oci -->
 
 The server checks the form of content, and not what it says. A prompt or a skill gives instructions to a model. Whoever may change that image
 can change what the model does, so approve it as you approve code.

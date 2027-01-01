@@ -31,6 +31,8 @@ relationships:
   - type: relates-to
     target: /how-to/watch-the-server.md
   - type: relates-to
+    target: /reference/mounts.md
+  - type: relates-to
     target: /how-to/add-a-tool.md
   - type: relates-to
     target: /how-to/mount-content.md
@@ -194,6 +196,29 @@ Guide: [Mount content](../how-to/mount-content.md).
 
 With mounts, `--skip-bad-content` needs `--content`, `--mount`, or `--mounts`. It also passes over the content of
 a mount that cannot be served. It does not excuse a wrong mount, manifest, or digest.
+
+### Mounts
+
+[Mounts](mounts.md) has the keys of a mount, the rules of each option, and the variables.
+
+| Option | Default | Rules | Meaning |
+|---|---|---|---|
+| `--mount MOUNT` | None | `KEY=VALUE` pairs with commas. Give it once for each mount | Serve an OCI artifact, pinned by its digest, under a domain |
+| `--mounts FILE` | None | A TOML file | Read mounts from this file too |
+| `--max-mounts COUNT` | 16 | None | How many artifacts the server loads |
+| `--max-mount-files COUNT` | 10000 | None | How many files one artifact may hold |
+| `--max-mount-bytes BYTES` | 67108864 | None | How many bytes one artifact may hold, unpacked |
+| `--allow-runtime-mounts` | Off | Needs `--runtime-source` and `--allow-writes`. Not with `http` | Offer the tools `mount_artifact` and `unmount_artifact` |
+| `--runtime-source PREFIX` | None | Needs `--allow-runtime-mounts`. Give it once for each source | A folder of layouts that a client may mount from |
+| `--runtime-key FILE` | None | Needs `--allow-runtime-mounts` | Require a signature under this public key on every artifact that a client mounts |
+<!-- only: content-oci-fetch -->
+| `--mount-registry HOST` | None | Give it once for each registry | Allow a fetch from this registry |
+| `--mount-scratch FOLDER` | The folder for temporary files of the system | No colon in the path | Where the folder of each fetch is made |
+| `--mount-auth-file FILE` | None | None | The file of registry credentials that skopeo reads |
+| `--mount-policy FILE` | The policy of the system | A mount of a registry with a `key` needs it | The signature policy that skopeo applies |
+| `--mount-registries-d FOLDER` | The folder of the system | None | The folder that tells skopeo where signatures are |
+| `--mount-fetch-seconds SECONDS` | 300 | None | Stop a fetch that takes longer |
+<!-- end: content-oci-fetch -->
 <!-- end: content-oci -->
 <!-- end: content -->
 

@@ -51,17 +51,17 @@ After this phase the crate can turn a local layout into files in memory. The ser
 
 - [x] 1.1 The owner accepts ADR-011, ADR-012, and ADR-013, and settles the open questions in the requirements.
   This task holds no code
-- [ ] 1.2 The crate `mcpref-content-oci` with its digest type, the Cargo features `content-oci` and
+- [x] 1.2 The crate `mcpref-content-oci` with its digest type, the Cargo features `content-oci` and
   `content-oci-fetch`, and the joining file, with nothing to serve yet. The template offers both features from
   this task on, because its checks refuse a Cargo feature that is not offered (8.1, 8.3, 8.4, 8.7, 8.8)
-- [ ] 1.3 Choose and pin the tar and gzip crates, where they are first used: Cargo warns about a dependency
+- [x] 1.3 Choose and pin the tar and gzip crates, where they are first used: Cargo warns about a dependency
   that no code uses. A check shows that the program without the feature holds neither (8.2). The layout reader: `index.json`, the manifest by its digest, and each blob hashed before use. Tests,
   each watched failing first: a layer with changed data under its old digest, a manifest that the digest does not
   name, a tar layer with and without gzip, a plain blob, an entry for another platform, and a read-only
   folder (2.1 to 2.3, 2.6 to 2.8)
-- [ ] 1.4 The tree and its refusals, with one test for each: a symbolic link, a hard link, a device, a pipe, a
+- [x] 1.4 The tree and its refusals, with one test for each: a symbolic link, a hard link, a device, a pipe, a
   hidden file, a path with `..`, and a path that starts with `/`. Tests with random input for the reader (2.4, 2.5)
-- [ ] 1.5 The limits on mounts, files, and size in the crate, each with a test at the limit and above it. The
+- [x] 1.5 The limits on mounts, files, and size in the crate, each with a test at the limit and above it. The
   options that raise them come in task 2.1, with the option that names a mount. Task 1.3 has the test with a
   small layer that unpacks past the limit (6.1 to 6.3)
 
@@ -135,7 +135,7 @@ After this phase a client can add and remove a domain while the server runs.
 
 - [x] 5.1 `scripts/check-template.sh` generates a project with the feature and a layout, and asks it for a
   resource of the layout. Task 1.2 made the feature a choice of the template (8.8)
-- [ ] 5.2 The pages: the command line, the features, the errors, the logs, the two explanation pages on content
+- [x] 5.2 The pages: the command line, the features, the errors, the logs, the two explanation pages on content
   and on safety, a short part in the content tutorial, the index, and the changelog. The out-of-scope list of the
   template's requirements names this feature as the exception (9.3, 9.4)
 

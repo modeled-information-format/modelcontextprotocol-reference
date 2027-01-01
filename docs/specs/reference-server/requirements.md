@@ -19,6 +19,8 @@ relationships:
     target: /specs/reference-server/design.md
   - type: relates-to
     target: /specs/immutable-crates/requirements.md
+  - type: relates-to
+    target: /specs/content-oci/requirements.md
 ---
 
 # Requirements: MCP reference server template
@@ -244,4 +246,6 @@ the safe way is also the easy way.*
 - Experimental extensions, including DPoP and Workload Identity Federation.
 - Sending alerts, or choosing who receives them. The server only emits signals.
 - An MCP client, and an OAuth authorization server.
-- Downloading content from a registry inside the server. The container platform mounts it.
+- Downloading content from a registry inside the server. The container platform mounts it. The one exception is the
+  optional feature `content-oci-fetch`, which is off by default and has
+  [requirements of its own](../content-oci/requirements.md).
