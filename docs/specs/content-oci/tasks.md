@@ -133,7 +133,7 @@ After this phase a client can add and remove a domain while the server runs.
 
 ## Phase 5: The template and the documents
 
-- [ ] 5.1 `scripts/check-template.sh` generates a project with the feature and a layout, and asks it for a
+- [x] 5.1 `scripts/check-template.sh` generates a project with the feature and a layout, and asks it for a
   resource of the layout. Task 1.2 made the feature a choice of the template (8.8)
 - [ ] 5.2 The pages: the command line, the features, the errors, the logs, the two explanation pages on content
   and on safety, a short part in the content tutorial, the index, and the changelog. The out-of-scope list of the
