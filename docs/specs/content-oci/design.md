@@ -2,7 +2,7 @@
 id: cd7d9c20-9c37-450a-b5bc-96fdc25ec7f0
 type: semantic
 created: '2026-12-31T06:30:00Z'
-modified: '2026-12-31T20:00:00Z'
+modified: '2026-12-31T21:00:00Z'
 namespace: specs/mcp-server
 title: "Design: OCI artifacts named by argument"
 description: "How the optional feature content-oci is built, what was checked in the source, and what is still open."
@@ -72,6 +72,9 @@ Each takes `mcpref_content::File` values, which hold a path and bytes, and retur
 | Two skills with one name may be in one list | `src/model/skill.rs`: `validate_skills` refuses a URI that is there twice, and never compares names. `src/handler/server.rs` line 346 calls it on the result of `skills/list` | Confirmed. The name needs no domain |
 | A file of a skill must be under the folder of its `SKILL.md` | `src/model/skill.rs`: `manifest_resource_key` | Confirmed. The domain is above that folder, so it changes nothing |
 | A prompt's name is the name of its file | `crates/mcpref-prompts/src/files.rs`, `read` | Confirmed. The header may repeat the name, and may not change it |
+| `rmcp` =3.17.1 can tell a client that the list of skills changed | `src/model.rs`: `SubscriptionFilter` has four fields, for the lists of tools, prompts, and resources, and for single resources. `src/service/server.rs`: the sink has `notify_tool_list_changed`, `notify_prompt_list_changed`, `notify_resource_list_changed`, and `notify_resource_updated`. `src/model/skill.rs`: `SkillsCapability` has only `directory_read` | Not so. It has no notice and no subscription for skills |
+| Every file of a skill is a resource | `crates/mcpref-core/src/server.rs`, `check_skills`, and `Served::skills` of the new crate | Confirmed. A new skill adds `skill://DOMAIN/NAME/SKILL.md` to `resources/list` |
+| The core passes on the changes of a provider of resources and of prompts | `crates/mcpref-core/src/server.rs`, where the server is built: it asks the providers of tools, resources, and prompts for `changes()` | Confirmed. It does not ask a provider of skills |
 
 Not checked yet: how the core finds a clash between two providers. It is in
 [Settled when built](#settled-when-built).
@@ -284,6 +287,9 @@ in `features.rs`, and only when the option is given. (7.1)
 - The core gives them the audit record, the time limit, and the write scope. (7.8, 7.10)
 - `Feature::check` refuses the option on a shared transport, and over HTTP without authorization. (7.9)
 - After a change the provider reports `Change::Resources` and `Change::Prompts`. (7.11)
+- A client learns of a new or a removed skill from `notifications/resources/list_changed`, and then reads
+  `skills/list` again. Task 4.1 settled this: the protocol library has no notice for the list of skills, and
+  each skill is also a resource. The core's `Change` needs no new entry.
 - A mount made at run time is marked so, and only such a mount can be removed. (7.6)
 
 ## Data models
@@ -361,7 +367,7 @@ Tests that need the real skopeo and a local registry run in `just gate`, not in 
 | How a clash is found | 2.4 | Settled: the core reports it when the server is built, as a fault of the program. The joining file asks the core early, and reports a clash that a mount causes as the operator's fault |
 | `--skip-bad-content` | 2.5 | Settled: the joining file reads the flag from the matches, by the name that the content feature gave it. It also replaces the option in the command, so that the option asks for `--content`, `--mount`, or `--mounts`, and no longer for `--content` alone. The file of the content feature does not change |
 | The cosign format | 3.1 | What the current cosign writes into a layout, and what skopeo needs in `registries.d` |
-| A change of the list of skills | 4.1 | `Change` has no entry for skills. Either `Change::Resources` is enough, or the core needs a new entry, which the owner must approve |
+| A change of the list of skills | 4.1 | Settled: `Change::Resources` is enough, and the core does not change. `rmcp` =3.17.1 has no notice and no subscription for the list of skills, so a new entry in `Change` would have nothing to send. Every skill is also a resource, so the list of resources changes whenever the list of skills does. A client that hears `notifications/resources/list_changed` reads `skills/list` again. See the table of what was checked |
 | The base of the second image | 3.5 | The smallest image that holds skopeo and passes the scanner |
 
 ## Risks

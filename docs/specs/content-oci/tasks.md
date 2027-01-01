@@ -2,7 +2,7 @@
 id: 221b8e4a-8dfb-49ef-afd1-a951bb1c4024
 type: procedural
 created: '2026-12-31T06:30:00Z'
-modified: '2026-12-31T18:00:00Z'
+modified: '2026-12-31T21:00:00Z'
 namespace: specs/mcp-server
 title: "Tasks: OCI artifacts named by argument"
 description: "Five phases, each with a gate."
@@ -109,8 +109,9 @@ After this phase an operator can require a signature and fetch from a registry.
 
 After this phase a client can add and remove a domain while the server runs.
 
-- [ ] 4.1 Settle how a client learns that the list of skills changed. If it needs a new entry in the core's
-  `Change`, **stop and ask the owner**, because a feature does not edit `mcpref-core`. No code
+- [x] 4.1 Settle how a client learns that the list of skills changed. If it needs a new entry in the core's
+  `Change`, **stop and ask the owner**, because a feature does not edit `mcpref-core`. No code. Settled: it needs
+  none. The [design](design.md#settled-when-built) says why
 - [ ] 4.2 The switch, the allowlist of sources, and the refusal to start on a shared transport or over HTTP
   without authorization. A test finds neither tool without the switch (7.1 to 7.3, 7.9)
 - [ ] 4.3 The tools `mount_artifact` and `unmount_artifact`. One test for each refusal: a source off the
