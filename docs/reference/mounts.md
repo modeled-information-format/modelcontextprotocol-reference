@@ -20,6 +20,8 @@ relationships:
   - type: relates-to
     target: /how-to/serve-a-local-layout.md
   - type: relates-to
+    target: /how-to/serve-from-a-registry.md
+  - type: relates-to
     target: /how-to/mount-content.md
   - type: relates-to
     target: /reference/errors.md
@@ -43,6 +45,10 @@ A mount names one OCI artifact in a layout folder, and says what the server serv
 mounts once, when it starts. The feature `content-oci` adds them.
 
 Guide: [Serve a local layout](../how-to/serve-a-local-layout.md).
+
+<!-- only: content-oci-fetch -->
+Guide for a registry: [Serve an artifact from a registry](../how-to/serve-from-a-registry.md).
+<!-- end: content-oci-fetch -->
 
 ## Synopsis
 

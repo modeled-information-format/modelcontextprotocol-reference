@@ -59,6 +59,7 @@ temporal:
 | [Watch the server](how-to/watch-the-server.md) | Send traces, and serve metrics |
 | [Mount content](how-to/mount-content.md) | Serve files from an image of their own |
 | [Serve a local layout](how-to/serve-a-local-layout.md) | Serve an OCI artifact from a folder, pinned by its digest |
+| [Serve an artifact from a registry](how-to/serve-from-a-registry.md) | Let the server fetch an OCI artifact from a registry that you allow |
 | [Ask the user](how-to/ask-the-user.md) | Let a tool ask a question before it goes on |
 | [Run long work as a task](how-to/run-long-work.md) | Answer at once, and let the client fetch the result later |
 | [Show a result as a page](how-to/show-a-page.md) | Link a tool to a page, such as a chart |

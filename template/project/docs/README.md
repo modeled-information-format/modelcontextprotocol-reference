@@ -43,6 +43,9 @@ description: Where to find each page about this server.
 <!-- only: content-oci -->
 - [Serve a local layout](how-to/serve-a-local-layout.md): serve an OCI artifact from a folder, pinned by its digest
 <!-- end: content-oci -->
+<!-- only: content-oci-fetch -->
+- [Serve an artifact from a registry](how-to/serve-from-a-registry.md): let the server fetch an OCI artifact from a registry that you allow
+<!-- end: content-oci-fetch -->
 <!-- only: subscriptions -->
 - [Tell clients what changed](how-to/report-changes.md): report a change while the server runs
 <!-- end: subscriptions -->

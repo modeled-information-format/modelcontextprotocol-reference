@@ -2,7 +2,7 @@
 id: 18410cdd-f8c9-4690-9b0b-d441e436feb4
 type: semantic
 created: '2026-12-31T20:00:00Z'
-modified: '2026-12-31T20:00:00Z'
+modified: '2026-12-31T23:50:00Z'
 namespace: specs/mcp-server
 title: "Spike report: cosign signatures for OCI artifacts"
 description: "What cosign 3.1.7 writes when it signs with a key, what skopeo 1.25.2 needs to check it, and the decisions that the owner has to take before phase 3."
@@ -253,6 +253,21 @@ repository.
    registry: sign with cosign 3.1.7 in the old format, run `cosign save --dir`, and keep the `index.json` and
    the signature manifest as the model for invented fixtures. That settles 1.24 and confirms 1.22 and 1.23.
 2. Build from the source reading alone, and let the test of task 3.4 in `just gate` find a difference.
+
+## What the owner decided
+
+The owner took the recommended option of each decision, before task 3.2 was built.
+
+| Decision | Choice |
+|---|---|
+| D1 | The older format with a simple signing payload only |
+| D2 | ECDSA P-256 keys only |
+| D3 | The crate's own check for a local layout, and skopeo's check for a registry |
+| D4 | The crate names `aws-lc-rs` and `base64`. The lock file gained no package |
+| D5 | The digest and the type of the payload are checked. The repository name is not |
+| D6 | The test was run first, with cosign 3.1.7, skopeo 1.25.2, and a registry on the computer of the build. The layout that `cosign save --dir` wrote is the fixture of task 3.2, and skopeo fetched the signed artifact |
+
+The [design](design.md#signatures) holds what was built from them.
 
 ## What was not verified
 
