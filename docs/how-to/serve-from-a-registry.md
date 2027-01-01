@@ -118,6 +118,27 @@ error never repeats what skopeo printed. To see it, run the same `skopeo copy` y
 The server now starts only if the key signed the artifact. It writes the signature policy for skopeo from the
 key, and uses no policy of yours for this mount.
 
+## Let a client mount from the registry
+
+1. Allow the repository as a source for run time, beside the registry, and name your public key.
+
+   ```sh
+   cargo run -- stdio \
+     --allow-writes --audit-file audit.jsonl \
+     --allow-runtime-mounts \
+     --runtime-source registry.example/team \
+     --runtime-key "$PWD/cosign.pub" \
+     --mount-registry registry.example
+   ```
+
+   The server starts only with `--runtime-key` or with a signature policy of your own in `--mount-policy`.
+
+2. Let the client call the tool `mount_artifact` with the source `registry.example/team/handbook@$DIGEST` and a
+   new domain.
+
+The server fetches the artifact, checks its signature under your key, and serves it under the new domain until
+it stops. [Mounts](../reference/mounts.md#from-a-registry-at-run-time) has the rules.
+
 ## Serve it from a container
 
 The image of the program alone holds no skopeo. A second image adds the program to the official image of skopeo.

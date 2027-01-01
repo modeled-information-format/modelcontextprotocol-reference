@@ -312,9 +312,21 @@ Corrected when built, from the second spike:
   and settings that the operator did not name. The names of those files are in the program skopeo 1.25.2.
   Their use was not read in the source. The folder of a fetch has the time in its name, so that a folder
   which a killed server left does not stop the next start.
-- **Left open.** A client cannot mount from a registry at run time: `Sources::new` takes only folders, so a
-  registry is never under an allowed source. The fetch at run time needs the allowlist of registries beside
-  the allowlist of sources, and a decision on how long a call may wait.
+- **At run time.** Task 6.2 lets a client mount from a registry. With the feature `fetch`, `Sources::new`
+  takes a registry with a repository as a source, and `Runtime::fetch` gives the run time the same `Fetch` as
+  the start has. `Runtime::mount` first compares the source with the run-time sources, then asks
+  `Fetch::allow`, so a registry has to be on both lists. The mount carries the key of `--runtime-key`, and
+  `Fetch::fetch_until` writes the policy from it. Without a key the policy of the operator holds, and without
+  either the request ends with `OciError::NoRuntimePolicy`: skopeo never follows the policy of the computer
+  for a client. (7.14, 7.15)
+- **One fetch at a time.** A request waits for the lock of `Runtime` and looks every 50 ms. One moment ends
+  both the wait and the fetch: the start of the request plus `--mount-fetch-seconds`. A request whose turn did
+  not come ends with `OciError::FetchTooSlow` and starts no skopeo. The tool `mount_artifact` has a time limit
+  of 360 seconds in a program that fetches, and `fetching::fits` of the joining file stops the server when
+  `--mount-fetch-seconds` is not less, when a registry among the sources is off `--mount-registry`, and when
+  neither a key nor a policy is given. A call that is given up mounts nothing, because the last check reads
+  the cancellation. `OciError::NotFetched` is now only what `Limits::tree` says to a caller that did not
+  fetch first. (7.16)
 
 ### Signatures
 

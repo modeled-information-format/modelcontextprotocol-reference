@@ -184,6 +184,12 @@ folders that the operator listed, only with the tools that write, and each chang
 A mount lives in one copy of the program, and the program cannot see whether other copies run. So over HTTP the
 operator has to state that one copy runs, and every caller needs a token with the scope for writing. The server
 trusts that statement: with two copies, a client would see a mount in one request and not in the next.
+<!-- only: content-oci-fetch -->
+A client can name a registry only when the operator allowed it twice: as a source for run time, and as a registry
+that may be fetched from. The server then asks for a key or a signature policy of the operator before it starts,
+so that skopeo never follows the policy of the computer for a client. With a key, the server writes the policy
+itself, and a client gets only what that key signed.
+<!-- end: content-oci-fetch -->
 [Mounts](../reference/mounts.md) has the rules.
 <!-- end: content-oci -->
 

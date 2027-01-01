@@ -92,7 +92,8 @@ struct MountOptions {
     /// them. The variable takes a yes or a no, such as true or false.
     #[arg(long)]
     single_instance: bool,
-    /// A source that a client may mount from while the server runs: a folder that holds layouts. Give the
+    /// A source that a client may mount from while the server runs: a folder that holds layouts, or, in a
+    /// program that fetches, a registry with a repository, which --mount-registry must allow too. Give the
     /// option once for each.
     #[arg(long, value_name = "PREFIX", requires = "allow_runtime_mounts")]
     runtime_source: Vec<String>,
@@ -147,7 +148,13 @@ impl Feature for Artifacts {
         if !chosen.allow_runtime_mounts {
             return Ok(());
         }
-        Sources::new(&chosen.runtime_source).map_err(|fault| refused(fault.to_string()))?;
+        let sources =
+            Sources::new(&chosen.runtime_source).map_err(|fault| refused(fault.to_string()))?;
+        // A registry among the sources needs what the fetch needs, or every later mount from it would fail.
+        #[cfg(feature = "content-oci-fetch")]
+        fetching::fits(options, &sources, chosen.runtime_key.is_some())?;
+        #[cfg(not(feature = "content-oci-fetch"))]
+        drop(sources);
         // A key that cannot be used would refuse every later mount, so it stops the start.
         if let Some(key) = &chosen.runtime_key {
             Key::read(Path::new(key)).map_err(|fault| refused(fault.to_string()))?;
@@ -232,6 +239,9 @@ impl Feature for Artifacts {
             let runtime = Runtime::new(Arc::clone(&domains), limits, MAKERS, sources)
                 .key(chosen.runtime_key)
                 .skipping(skips);
+            // The same fetch as at the start: its registries, its files, its folder, and its time limit.
+            #[cfg(feature = "content-oci-fetch")]
+            let runtime = runtime.fetch(fetch.clone());
             // The other sources are in the builder as it came, before the domains joined it.
             runtime_tools::start(runtime, builder);
         }
@@ -268,10 +278,14 @@ mod fetching {
 
     use clap::{ArgMatches, Args, Command, FromArgMatches};
     use mcpref_content::Refused;
-    use mcpref_content_oci::{Domain, Fetch, Limits, Mount, OciError};
+    use mcpref_content_oci::{Domain, Fetch, Limits, Mount, OciError, Sources};
 
     use super::MAKERS;
     use crate::StartError;
+
+    /// How long a call of `mount_artifact` may take, in seconds, in a program that fetches. A fetch with
+    /// its wait takes `--mount-fetch-seconds` at most, so that has to be less.
+    pub(super) const CALL_SECONDS: u64 = 360;
 
     #[derive(Args)]
     struct FetchOptions {
@@ -311,6 +325,36 @@ mod fetching {
     /// Adds the options of the fetch.
     pub(super) fn options(command: Command) -> Command {
         FetchOptions::augment_args(command)
+    }
+
+    /// Makes sure that a client can mount from each registry among the sources for run time. Such a
+    /// registry has to be one that may be fetched from. A key or a policy of the operator has to say what
+    /// skopeo accepts. And a fetch has to end before the call of the tool is given up.
+    pub(super) fn fits(
+        options: &ArgMatches,
+        sources: &Sources,
+        has_key: bool,
+    ) -> Result<(), StartError> {
+        let mut hosts = sources.registries().peekable();
+        if hosts.peek().is_none() {
+            return Ok(());
+        }
+        let chosen = FetchOptions::from_arg_matches(options).map_err(StartError::parts)?;
+        let allowed = Fetch::new(&chosen.registry, PathBuf::new());
+        let reason = if let Some(host) = hosts.find(|host| !allowed.allows(host)) {
+            format!(
+                "a source for run time is at the registry '{host}', which is not allowed: name it with --mount-registry too"
+            )
+        } else if !has_key && chosen.policy.is_none() {
+            "a source for run time is a registry, and nothing says which signatures count: name a key with --runtime-key, or a signature policy with --mount-policy".to_owned()
+        } else if chosen.fetch_seconds >= CALL_SECONDS {
+            format!(
+                "a source for run time is a registry, and a call of mount_artifact is given up after {CALL_SECONDS} seconds: give --mount-fetch-seconds less than that"
+            )
+        } else {
+            return Ok(());
+        };
+        Err(StartError::RuntimeMounts { reason })
     }
 
     /// What fetches, as the operator set it. A mount of a registry that may not be fetched stops the server
@@ -502,11 +546,17 @@ pub mod runtime_tools {
         const DESCRIPTION: &'static str = "Adds the prompts, resources, and skills of an OCI artifact \
             to this server under a new domain, until the server stops. Use it to bring in a pack of \
             content for the work at hand. The source is a layout folder under a folder that the \
-            operator allows, and ends with `@sha256:` and the digest of the artifact. It returns the \
+            operator allows, or a registry with a repository that the operator allows, and ends \
+            with `@sha256:` and the digest of the artifact. It returns the \
             domain, the digest, and how many files of each kind were added. Read the lists of \
             prompts, resources, and skills again afterwards.";
         const DESTRUCTIVE: bool = false;
-        const OPEN_WORLD: bool = false;
+        // Only a program that fetches reaches a registry.
+        const OPEN_WORLD: bool = cfg!(feature = "content-oci-fetch");
+        // A fetch from a registry takes longer than the half minute of a tool.
+        #[cfg(feature = "content-oci-fetch")]
+        const TIME_LIMIT: std::time::Duration =
+            std::time::Duration::from_secs(super::fetching::CALL_SECONDS);
         type Input = MountRequest;
         type Output = Text;
 

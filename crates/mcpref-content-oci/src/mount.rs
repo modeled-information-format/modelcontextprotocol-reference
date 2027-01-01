@@ -314,7 +314,7 @@ fn source(written: Option<&str>) -> Result<(PathBuf, Option<String>, Digest), St
 /// The registry and the repository of a source that is not a folder. Only a plain host and plain
 /// names are read, so that the reference can stand in one argument of skopeo as it is.
 #[cfg(feature = "fetch")]
-fn registry(place: &str) -> Result<String, String> {
+pub(crate) fn registry(place: &str) -> Result<String, String> {
     const BAD: &str = "its source is not a folder, and not a registry with a repository in lower case either, such as registry.example/team/pack; write a folder as a full path, or start it with './'";
     let starts_well = |name: &str| name.starts_with(|c: char| c.is_ascii_alphanumeric());
     let is_plain = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit();

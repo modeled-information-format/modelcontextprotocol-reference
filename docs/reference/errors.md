@@ -163,6 +163,10 @@ source names nothing, has `..` in it, or is not a folder as a full path or with 
 `--runtime-key` holds no key that can be used, the tools that write are off, several copies of the program can serve
 one client over the transport and `--single-instance` does not state that one copy runs, or the transport is `http`
 and no `--issuer` turns authorization on. A mount at run time lives in one copy of the program only.
+<!-- only: content-oci-fetch -->
+A source that is a registry needs more: its registry is given with `--mount-registry`, `--runtime-key` or
+`--mount-policy` says which signatures count, and `--mount-fetch-seconds` is less than 360.
+<!-- end: content-oci-fetch -->
 
 | Status | Exit code | What to do |
 |---|---|---|

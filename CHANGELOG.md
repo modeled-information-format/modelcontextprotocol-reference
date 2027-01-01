@@ -66,6 +66,10 @@ change when it takes that version. The update script of a project lists these en
 - With `content-oci`, `--single-instance`, or the variable `MCPREF_SINGLE_INSTANCE`, states that one copy of the
   program serves the clients. With it and with `--issuer`, `--allow-runtime-mounts` also works over HTTP, and a caller
   needs the scope for writing for the two tools. Without either, the server still refuses the switch over HTTP.
+- With `content-oci-fetch`, a client can mount from a registry while the server runs. `--runtime-source` takes a
+  registry with a repository, which `--mount-registry` has to allow too. The server needs `--runtime-key` or
+  `--mount-policy` for it, and with the key it writes the signature policy of each fetch itself. One fetch runs at a
+  time, and a call of `mount_artifact` may take 360 seconds in such a program.
   ADR-016 records the decision.
 - With `content-oci-fetch`, a mount can name a registry as its source. The server starts skopeo for each registry that
   `--mount-registry` allows, with a cleared environment and a home folder of its own, a time limit, and a size limit, and keeps nothing that skopeo

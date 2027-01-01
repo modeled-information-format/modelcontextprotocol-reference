@@ -23,6 +23,10 @@ required-features = ["fetch"]
 name = "fetch_real"
 required-features = ["fetch"]
 
+[[test]]
+name = "runtime_fetch"
+required-features = ["fetch"]
+
 [lints]
 workspace = true
 
