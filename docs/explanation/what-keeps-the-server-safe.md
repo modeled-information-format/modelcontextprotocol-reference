@@ -181,6 +181,9 @@ on the computer can let an unsigned artifact in. The price is a second program i
 
 A client can mount an artifact while the server runs only when the operator turns that on. It then works only from the
 folders that the operator listed, only with the tools that write, and each change has a record in the audit log.
+A mount lives in one copy of the program, and the program cannot see whether other copies run. So over HTTP the
+operator has to state that one copy runs, and every caller needs a token with the scope for writing. The server
+trusts that statement: with two copies, a client would see a mount in one request and not in the next.
 [Mounts](../reference/mounts.md) has the rules.
 <!-- end: content-oci -->
 

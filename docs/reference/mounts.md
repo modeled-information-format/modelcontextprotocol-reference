@@ -206,12 +206,13 @@ default.
 
 | Option | Default | Rules | Meaning |
 |---|---|---|---|
-| `--allow-runtime-mounts`, or `MCPREF_ALLOW_RUNTIME_MOUNTS` | Off | Needs `--runtime-source` and `--allow-writes`. Not with the transport `http` | Let a client mount and unmount artifacts while the server runs |
+| `--allow-runtime-mounts`, or `MCPREF_ALLOW_RUNTIME_MOUNTS` | Off | Needs `--runtime-source` and `--allow-writes`. With the transport `http`, also `--single-instance` and `--issuer` | Let a client mount and unmount artifacts while the server runs |
+| `--single-instance`, or `MCPREF_SINGLE_INSTANCE` | Off | None | State that one copy of the program serves the clients |
 | `--runtime-source PREFIX` | None | Needs `--allow-runtime-mounts`. Give it once for each source. A full path, or a path that starts with `./`, without `..` | A folder that holds layouts. A client may mount a layout that is this folder or is below it |
 | `--runtime-key FILE` | None | Needs `--allow-runtime-mounts`. A [key that is checked](#signatures), which the server reads at the start | Require a [signature](#signatures) under this public key on every artifact that a client mounts |
 
-The variable takes a yes or a no: `true`, `yes`, `on`, or `1`, and `false`, `no`, `off`, or `0`. Any other
-word, and an empty value, stops the server with the error `usage-invalid`. In a project, the variable starts with
+Each variable takes a yes or a no: `true`, `yes`, `on`, or `1`, and `false`, `no`, `off`, or `0`. Any other
+word, and an empty value, stops the server with the error `usage-invalid`. In a project, a variable starts with
 the name of the project in place of `MCPREF`. The other two options have no variable.
 
 The server compares the source of a request with each `PREFIX` as text, name by name. `/srv/packs` allows
@@ -220,8 +221,21 @@ follows no link when it compares, so do not put a link to another folder below a
 
 A `PREFIX` that names nothing, such as `/`, or that has `..` in it is refused, because it would allow every
 source. The server then does not start, with the error
-[`runtime-mounts-refused`](errors.md#runtime-mounts-refused). It also does not start with that error when
-several copies of the program can serve one client, as over `http`: a mount at run time lives in one copy only.
+[`runtime-mounts-refused`](errors.md#runtime-mounts-refused).
+
+### Over HTTP
+
+A mount at run time lives in one copy of the program only. Over `http`, several copies can serve one client,
+and the program cannot see whether they do. So over `http` the switch needs two more things, and without either
+the server does not start, with the error [`runtime-mounts-refused`](errors.md#runtime-mounts-refused):
+
+- `--single-instance`. It states that one copy of the program serves the clients. The server cannot check the
+  statement. If two copies run with it, a client sees a mount in one request and not in the next.
+- `--issuer`, which turns authorization on. `--allow-no-authorization` does not stand in for it.
+
+A caller then needs a token with the scope of `--write-scope` for `mount_artifact` and `unmount_artifact`. The
+server answers a call without it with status 403, and the tool does not run. Over `stdio`, `--single-instance`
+changes nothing.
 
 ### The tools
 

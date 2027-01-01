@@ -83,11 +83,15 @@ struct MountOptions {
     /// The most bytes in one artifact, after it is unpacked.
     #[arg(long, value_name = "BYTES", default_value_t = Limits::DEFAULT.bytes)]
     max_mount_bytes: u64,
-    /// Let a client mount and unmount artifacts while the server runs. Needs --runtime-source, --allow-writes,
-    /// and a transport that only one copy of the program serves, such as stdio. The variable takes a yes or a
-    /// no, such as true or false.
+    /// Let a client mount and unmount artifacts while the server runs. Needs --runtime-source and
+    /// --allow-writes. Over a transport that several copies of the program can serve, such as http, it also
+    /// needs --single-instance and authorization. The variable takes a yes or a no, such as true or false.
     #[arg(long)]
     allow_runtime_mounts: bool,
+    /// State that one copy of the program serves the clients, so that a change in this copy reaches each of
+    /// them. The variable takes a yes or a no, such as true or false.
+    #[arg(long)]
+    single_instance: bool,
     /// A source that a client may mount from while the server runs: a folder that holds layouts. Give the
     /// option once for each.
     #[arg(long, value_name = "PREFIX", requires = "allow_runtime_mounts")]
@@ -121,6 +125,10 @@ impl Feature for Artifacts {
                 arg.env(app.variable("ALLOW_RUNTIME_MOUNTS"))
                     .value_parser(BoolishValueParser::new())
             })
+            .mut_arg("single_instance", |arg| {
+                arg.env(app.variable("SINGLE_INSTANCE"))
+                    .value_parser(BoolishValueParser::new())
+            })
             .mut_arg(SKIP, |_| skip)
             .group(sources)
     }
@@ -145,10 +153,7 @@ impl Feature for Artifacts {
             Key::read(Path::new(key)).map_err(|fault| refused(fault.to_string()))?;
         }
         if transport.is_shared() {
-            return Err(refused(format!(
-                "several copies of the program can serve one client over '{}', and a mount at run time lives in one copy only",
-                transport.name()
-            )));
+            shared(options, chosen.single_instance, transport.name()).map_err(refused)?;
         }
         // The two tools change what the server serves, so they are tools that write. The option of those
         // tools is there only when they are built in.
@@ -234,6 +239,25 @@ impl Feature for Artifacts {
         loaded.iter().for_each(Loaded::log);
         Ok(joined)
     }
+}
+
+/// Whether clients may change the mounts over a transport that several copies of the program can serve, or
+/// why not. The operator has to say that one copy runs, and every caller has to have a token, because the
+/// scope of a token is what keeps a caller from the two tools.
+fn shared(options: &ArgMatches, is_single: bool, transport: &str) -> Result<(), String> {
+    if !is_single {
+        return Err(format!(
+            "several copies of the program can serve one client over '{transport}', and a mount at run time lives in one copy only: if one copy runs, say so with --single-instance"
+        ));
+    }
+    // The option of the issuers is there only in a program that is built with authorization.
+    let is_guarded = options.try_contains_id("issuer").is_ok_and(|given| given);
+    if is_guarded {
+        return Ok(());
+    }
+    Err(format!(
+        "over '{transport}' a mount at run time needs authorization, so that only a caller with the scope for writing can change what is served: name an issuer with --issuer"
+    ))
 }
 
 /// The fetch from a registry, in a program that is built to fetch.

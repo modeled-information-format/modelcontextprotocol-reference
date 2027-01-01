@@ -60,6 +60,10 @@ name = "signed"
 required-features = ["content-oci", "resources", "stdio"]
 
 [[test]]
+name = "runtime_http"
+required-features = ["auth", "content-oci", "example", "http", "resources"]
+
+[[test]]
 name = "runtime_mounts"
 required-features = ["content-oci", "example", "http", "prompts", "resources", "skills", "stdio", "subscriptions"]
 
@@ -178,5 +182,7 @@ tokio-util.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+jsonwebtoken.workspace = true
 mcpref-testkit.workspace = true
+rcgen.workspace = true
 rmcp.workspace = true

@@ -168,6 +168,9 @@ container.*
   scope for tools that change something.
 - 7.9 IF run-time mounting is turned on over HTTP without authorization, or on a transport that several copies
   of the program share, THEN THE server SHALL refuse to start.
+- 7.13 WHERE the operator states with `--single-instance` that one copy of the program serves the clients, THE
+  server SHALL treat the transport as one that copies do not share. WHEN the operator has not stated it, THE
+  server SHALL treat HTTP as a transport that copies share.
 - 7.10 WHEN a mount is added, removed, or refused at run time, THE server SHALL write an audit record with the
   caller, the domain, the digest, and the result.
 - 7.11 WHEN a mount is added or removed, THE server SHALL tell clients with a subscription which lists changed.

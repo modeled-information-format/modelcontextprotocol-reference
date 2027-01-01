@@ -138,7 +138,7 @@ mod errors {
 
     /// The options that were there before the mounts get no variable.
     #[test]
-    fn no_option_reads_a_variable_but_those_of_the_mounts_and_their_switch() {
+    fn no_option_reads_a_variable_but_those_of_the_mounts_and_their_switches() {
         let command = App::new("com.example", "mcpref", "A sample", "1.0.0").command();
         let options = command
             .get_subcommands()
@@ -152,6 +152,7 @@ mod errors {
         if cfg!(feature = "content-oci") && command.has_subcommands() {
             assert!(read.remove("mount") && read.remove("mounts"), "{read:?}");
             assert!(read.remove("allow_runtime_mounts"), "{read:?}");
+            assert!(read.remove("single_instance"), "{read:?}");
         }
         // end: content-oci
         assert_eq!(read.pop_first(), None);

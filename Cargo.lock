@@ -1347,6 +1347,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "jiff",
+ "jsonwebtoken",
  "mcpref-apps",
  "mcpref-auth",
  "mcpref-completion",
@@ -1369,6 +1370,7 @@ dependencies = [
  "mcpref-telemetry",
  "mcpref-testkit",
  "mcpref-tools",
+ "rcgen",
  "rmcp",
  "serde",
  "serde_json",

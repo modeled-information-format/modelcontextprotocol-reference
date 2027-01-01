@@ -19,13 +19,15 @@ related:
   - ADR-011-feature-loads-artifacts-named-by-argument.md
   - ADR-012-operator-maps-artifact-content.md
   - ADR-006-no-change-without-audit-record.md
+  - ADR-016-operator-states-that-one-copy-runs.md
 ---
 
 # ADR-013: A client may mount an artifact at run time, within the operator's limits
 
 ## Status
 
-Accepted
+Accepted. [ADR-016](ADR-016-operator-states-that-one-copy-runs.md) amends this record: the operator states that one
+copy of the program runs, and only then may a client mount over HTTP.
 
 ## Context
 
@@ -193,6 +195,7 @@ Met when these hold:
 - [ADR-011](ADR-011-feature-loads-artifacts-named-by-argument.md)
 - [ADR-012](ADR-012-operator-maps-artifact-content.md)
 - [ADR-006](ADR-006-no-change-without-audit-record.md)
+- [ADR-016](ADR-016-operator-states-that-one-copy-runs.md), which amends this record
 
 ## Links
 

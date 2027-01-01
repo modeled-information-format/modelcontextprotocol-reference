@@ -145,3 +145,14 @@ After this phase a client can add and remove a domain while the server runs.
 
 Each pull request runs `just check`, and each phase runs `just gate` and one `health-review`. That is 22 pull
 requests in five stacks. Phases 3 and 4 each start with a task that may stop the phase.
+
+## Phase 6: The limits that the owner ordered away before the release
+
+After this phase a client can mount over HTTP where one copy runs, and can mount from a registry.
+
+- [x] 6.1 The option `--single-instance`, by which the operator states that one copy of the program runs
+  ([ADR-016](../../adr/ADR-016-operator-states-that-one-copy-runs.md)). With it and with authorization, the
+  switch is allowed over HTTP. Tests, each watched failing first: HTTP without the option, with the option and
+  without authorization, with both a mount that a second caller then lists, and the variable. A test with a
+  token without the scope for writing is refused; it tests a rule of the HTTP transport, which was not turned
+  off to watch it fail (7.8, 7.9, 7.13)

@@ -326,7 +326,8 @@ mod mounts {
         assert!(help.contains("[env: MCPREF_MOUNTS_FILE]"), "{help}");
         assert!(help.contains("[env: MCPREF_ALLOW_RUNTIME_MOUNTS"), "{help}");
         assert!(!help.contains("7c1e"), "{help}");
-        assert_eq!(help.matches("[env: ").count(), 3, "{help}");
+        assert!(help.contains("[env: MCPREF_SINGLE_INSTANCE"), "{help}");
+        assert_eq!(help.matches("[env: ").count(), 4, "{help}");
     }
 
     #[test]
@@ -374,7 +375,8 @@ mod mounts {
             [
                 "TRAIL_NOTES_ALLOW_RUNTIME_MOUNTS",
                 "TRAIL_NOTES_MOUNT",
-                "TRAIL_NOTES_MOUNTS_FILE"
+                "TRAIL_NOTES_MOUNTS_FILE",
+                "TRAIL_NOTES_SINGLE_INSTANCE"
             ]
         );
     }
