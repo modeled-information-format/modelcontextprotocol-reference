@@ -1,6 +1,7 @@
 //! What a client may mount while the server runs. Only the operator decides that.
 
 use std::fmt::Write as _;
+use std::path::Path;
 use std::sync::Arc;
 
 use mcpref_content::Refused;
@@ -27,12 +28,13 @@ pub struct Sources(Vec<String>);
 
 impl Sources {
     /// Takes the sources as the operator wrote them. Each is the start of a source: a folder that
-    /// holds layouts, or a registry with a repository path.
+    /// holds layouts, as a full path or a path that starts with `./`.
     ///
     /// # Errors
     ///
     /// [`OciError::NoRuntimeSource`] when there is none, and [`OciError::BadRuntimeSource`] when one
-    /// is empty or has `..` in it.
+    /// is empty, has `..` in it, or is no such folder, so that no request could ever name a source
+    /// under it.
     pub fn new(written: &[String]) -> Result<Self, OciError> {
         if written.is_empty() {
             return Err(OciError::NoRuntimeSource);
@@ -48,6 +50,13 @@ impl Sources {
             }
             if leaves(start) {
                 return Err(bad("it has '..' in it"));
+            }
+            // A request names a folder in one of these two ways, and never a registry.
+            let first = start.split(SEPARATORS).next();
+            if !Path::new(start).is_absolute() && first != Some(".") {
+                return Err(bad(
+                    "it is not a folder that a request can name; write a full path, or start it with './'",
+                ));
             }
             Ok(start.to_owned())
         });

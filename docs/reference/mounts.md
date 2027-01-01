@@ -207,8 +207,8 @@ default.
 | Option | Default | Rules | Meaning |
 |---|---|---|---|
 | `--allow-runtime-mounts`, or `MCPREF_ALLOW_RUNTIME_MOUNTS` | Off | Needs `--runtime-source` and `--allow-writes`. Not with the transport `http` | Let a client mount and unmount artifacts while the server runs |
-| `--runtime-source PREFIX` | None | Needs `--allow-runtime-mounts`. Give it once for each source | A folder that holds layouts. A client may mount a layout that is this folder or is below it |
-| `--runtime-key FILE` | None | Needs `--allow-runtime-mounts` | Require a [signature](#signatures) under this public key on every artifact that a client mounts |
+| `--runtime-source PREFIX` | None | Needs `--allow-runtime-mounts`. Give it once for each source. A full path, or a path that starts with `./`, without `..` | A folder that holds layouts. A client may mount a layout that is this folder or is below it |
+| `--runtime-key FILE` | None | Needs `--allow-runtime-mounts`. A [key that is checked](#signatures), which the server reads at the start | Require a [signature](#signatures) under this public key on every artifact that a client mounts |
 
 The variable takes a yes or a no: `true`, `yes`, `on`, or `1`, and `false`, `no`, `off`, or `0`. Any other
 word, and an empty value, stops the server with the error `usage-invalid`. In a project, the variable starts with

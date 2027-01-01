@@ -159,7 +159,8 @@ file in the content folder clashes only when its path or its name starts with th
 
 **Mounting at run time cannot be turned on.** The option `--allow-runtime-mounts` is given, and something that it
 needs is missing. The message says what: no `--runtime-source` names a source that a client may mount from, a
-source names nothing or has `..` in it, the tools that write are off, or several copies of the program can serve
+source names nothing, has `..` in it, or is not a folder as a full path or with `./` at its start, the file of
+`--runtime-key` holds no key that can be used, the tools that write are off, or several copies of the program can serve
 one client over the transport. A mount at run time lives in one copy of the program only.
 
 | Status | Exit code | What to do |

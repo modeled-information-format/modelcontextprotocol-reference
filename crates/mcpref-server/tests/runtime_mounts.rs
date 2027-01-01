@@ -150,6 +150,63 @@ mod runtime_mounts {
     }
 
     #[test]
+    fn a_source_or_a_key_under_which_every_later_mount_would_fail_stops_the_server() {
+        let root = folder("unusable");
+        let writing = writing(&root);
+        let source = root.to_str().unwrap();
+        let not_a_key = root.join("not-a-key.pem");
+        fs::write(&not_a_key, "no key").unwrap();
+        for (more, want) in [
+            // A request names a folder as a full path, or with `./` at its start.
+            (
+                &["--runtime-source", "packs"][..],
+                "not a folder that a request can name",
+            ),
+            (
+                &[
+                    "--runtime-source",
+                    source,
+                    "--runtime-source",
+                    "registry.example/team",
+                ][..],
+                "not a folder that a request can name",
+            ),
+            (
+                &["--runtime-source", source, "--runtime-source", " "][..],
+                "would allow every source",
+            ),
+            (
+                &[
+                    "--runtime-source",
+                    source,
+                    "--runtime-key",
+                    "/no/such/key.pub",
+                ][..],
+                "the key of a mount cannot be used",
+            ),
+            (
+                &[
+                    "--runtime-source",
+                    source,
+                    "--runtime-key",
+                    not_a_key.to_str().unwrap(),
+                ][..],
+                "the key of a mount cannot be used",
+            ),
+        ] {
+            let mut options: Vec<&str> = writing.iter().map(String::as_str).collect();
+            options.push("--allow-runtime-mounts");
+            options.extend(more);
+            let output = run("stdio", &options, &[]);
+            assert_eq!(output.status.code(), Some(2), "{more:?}");
+            assert_eq!(output.stdout, b"");
+            let (kind, detail) = problem(&output);
+            assert_eq!(kind, "runtime-mounts-refused", "{more:?}");
+            assert!(detail.contains(want), "{more:?}: {detail}");
+        }
+    }
+
+    #[test]
     fn a_source_without_the_switch_is_a_mistake_of_the_command_line() {
         let root = folder("no-switch");
         let output = run("stdio", &["--runtime-source", root.to_str().unwrap()], &[]);

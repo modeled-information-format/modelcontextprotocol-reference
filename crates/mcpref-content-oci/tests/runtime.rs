@@ -46,14 +46,31 @@ mod runtime {
 
     #[test]
     fn a_source_under_an_allowed_one_is_allowed() {
-        let allowed = sources(&["/srv/packs/", "registry.example/team"]).unwrap();
+        let allowed = sources(&["/srv/packs/", "./near"]).unwrap();
         for source in [
             format!("/srv/packs@{DIGEST}"),
             format!("/srv/packs/review@{DIGEST}"),
             format!("/srv/packs/deep/review@{DIGEST}"),
-            format!("registry.example/team/review@{DIGEST}"),
+            format!("./near/review@{DIGEST}"),
         ] {
             assert_eq!(allowed.allow(&source), Ok(()), "{source}");
+        }
+    }
+
+    #[test]
+    fn a_source_that_no_request_could_ever_match_is_refused() {
+        // A request names a full path, or a path that starts with `./`. It cannot name a registry.
+        for text in [
+            "packs",
+            "packs/team",
+            "registry.example/team",
+            "localhost:5000/team",
+        ] {
+            let found = sources(&["/srv/packs", text]);
+            assert!(
+                matches!(found, Err(OciError::BadRuntimeSource { .. })),
+                "{text:?}: {found:?}"
+            );
         }
     }
 
@@ -399,10 +416,10 @@ mod runtime {
     }
 
     #[test]
-    fn a_registry_source_is_refused_although_the_list_allows_it() {
+    fn a_registry_source_is_refused_as_a_source_off_the_list() {
+        let root = root("registry");
         let domains = Arc::new(Domains::default());
-        let sources = Sources::new(&["registry.example/team".to_owned()]).unwrap();
-        let runtime = Runtime::new(Arc::clone(&domains), Limits::DEFAULT, MAKERS, sources);
+        let runtime = runtime(&root, &domains, Limits::DEFAULT);
         let request = MountRequest {
             source: format!("registry.example/team/pack@{}", Digest::of(b"invented")),
             domain: "pack".to_owned(),
@@ -410,8 +427,10 @@ mod runtime {
             kind: None,
         };
         let found = runtime.mount(&request, ACCEPT);
-        let reason = found.unwrap_err().to_string();
-        assert!(reason.contains("not a folder"), "{reason}");
+        assert!(
+            matches!(found, Err(OciError::SourceNotAllowed { .. })),
+            "{found:?}"
+        );
         assert_eq!(served(&domains), [""; 0]);
     }
 

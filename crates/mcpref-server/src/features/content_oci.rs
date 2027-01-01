@@ -1,14 +1,16 @@
 //! Joins the OCI artifacts that an operator names to the program.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use clap::builder::BoolishValueParser;
 use clap::parser::ValueSource;
 use clap::{Arg, ArgAction, ArgGroup, ArgMatches, Args, Command, FromArgMatches};
 use mcpref_content::Refused;
-use mcpref_content_oci::{Domain, Domains, Kind, Limits, Make, Mount, Mounts, OciError, Sources};
+use mcpref_content_oci::{
+    Domain, Domains, Key, Kind, Limits, Make, Mount, Mounts, OciError, Sources,
+};
 // only: tools
 #[cfg(feature = "tools")]
 use mcpref_content_oci::Runtime;
@@ -138,6 +140,10 @@ impl Feature for Artifacts {
             return Ok(());
         }
         Sources::new(&chosen.runtime_source).map_err(|fault| refused(fault.to_string()))?;
+        // A key that cannot be used would refuse every later mount, so it stops the start.
+        if let Some(key) = &chosen.runtime_key {
+            Key::read(Path::new(key)).map_err(|fault| refused(fault.to_string()))?;
+        }
         if transport.is_shared() {
             return Err(refused(format!(
                 "several copies of the program can serve one client over '{}', and a mount at run time lives in one copy only",
