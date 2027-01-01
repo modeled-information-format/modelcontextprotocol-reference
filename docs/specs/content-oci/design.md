@@ -393,6 +393,11 @@ Corrected after the review of phase 4:
   start with `./`, which no request could ever be under, and a registry is such a source. `Feature::check`
   reads the file of `--runtime-key` at the start. Both stop the server with `runtime-mounts-refused`, where
   before every later mount failed. (7.2, 7.7)
+- **Memory.** The limit `--max-calls` of the tools bounds the calls that run at once, at 32 unless the
+  operator changes it. That is not a bound on memory: a call that is given up leaves its place, and the
+  thread that reads its artifact goes on. So `Runtime::mount` holds a lock from the read to the admission.
+  One artifact of up to `--max-mount-bytes` is in memory beside those that are served, however many calls
+  there are. (6.3)
 
 Built in task 4.3:
 
