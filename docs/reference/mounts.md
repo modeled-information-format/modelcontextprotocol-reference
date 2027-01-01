@@ -84,7 +84,7 @@ it.
 | Option | Default | Meaning |
 |---|---|---|
 | `--mount-registry HOST` | None | Allow a fetch from this registry: the host, with its port if it has one. Give it once for each registry. A mount of another registry stops the server with [`mount-invalid`](errors.md#mount-invalid), before skopeo starts |
-| `--mount-scratch FOLDER` | The folder for temporary files of the system | Where the folder of each fetch is made. Its path has no colon. Only the user of the server can read the folder of a fetch, and the server removes it, also after a failure |
+| `--mount-scratch FOLDER` | The folder for temporary files of the system | Where the folder of each fetch is made. Its path has no colon. Only the user of the server can read the folder of a fetch, and the server removes it, also after a failure. A server that is killed during a fetch leaves the folder, whose name starts with `fetch-`. It does not stop a later start. Remove it yourself |
 | `--mount-auth-file FILE` | None | The file of registry credentials that skopeo reads. The server passes the path and never reads the file |
 | `--mount-policy FILE` | The policy of the system | The signature policy that skopeo applies to a mount without a `key`. The server never turns the policy off. A mount with a `key` does not use this file |
 | `--mount-registries-d FOLDER` | The folder of the system. For a mount with a `key`, a folder that the server writes | The `registries.d` folder that tells skopeo where signatures are |
