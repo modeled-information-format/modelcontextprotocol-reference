@@ -12,7 +12,8 @@ There are three levels of checks. Each one is longer than the one before, and ru
 
 `just gate` and `just release` print how long each step took. When a step fails, correct the fault, and then run
 that step, each step that the correction could change, and the steps that had not run yet. Do not start again
-from the top. Only `just release` needs one complete run, on the commit to be released.
+from the top. Only `just release` needs one complete run, on the commit to be released. Run it when you create the pull
+request of the release, and put its result in that pull request.
 
 <!-- only: template -->
 In this template, `just gate` also runs the official conformance suite. `just release` also adds a tool, an event, and
