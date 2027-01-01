@@ -73,6 +73,8 @@ is a skill, use `cargo run --features skills -- stdio --content content`. See th
 
 ```bash
 just check   # before every commit
+just gate    # at the end of a phase
+just release # before a release only
 just         # list every command
 ```
 

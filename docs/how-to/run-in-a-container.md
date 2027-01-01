@@ -2,7 +2,7 @@
 id: f97d9cb3-01d8-48c8-a82c-52f38078a1bf
 type: procedural
 created: '2026-12-29T13:22:32Z'
-modified: '2026-12-30T03:33:55Z'
+modified: '2026-12-31T23:15:00Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to run the server in a container"
@@ -47,7 +47,7 @@ Do this to give the server to others as one image, or to run it with as few righ
 <!-- only: stdio -->
 - An MCP client that can start a command
 <!-- end: stdio -->
-- For [Check the image](#check-the-image), the tools that [CONTRIBUTING.md](../../CONTRIBUTING.md) lists for `just gate`
+- For [Check the image](#check-the-image), the tools that [CONTRIBUTING.md](../../CONTRIBUTING.md) lists for `just release`
 
 ## Build the image and run it
 

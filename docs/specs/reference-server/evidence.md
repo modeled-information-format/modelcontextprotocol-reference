@@ -2,7 +2,7 @@
 id: 690adfaa-95e0-450f-8ff7-97ac6628e2d8
 type: semantic
 created: '2026-12-30T01:25:03Z'
-modified: '2026-12-30T03:33:55Z'
+modified: '2026-12-31T23:15:00Z'
 namespace: specs/mcp-server
 diataxis_type: reference
 title: "Evidence"
@@ -36,8 +36,10 @@ This page names what shows that each of the [requirements](requirements.md) is m
 runs all of it and then prints this list:
 
 ```bash
-just gate
+just release
 ```
+
+It is the last of three levels of checks, and takes an hour or more. `just check` and `just gate` run parts of it.
 
 A name such as `core: a_request_that_lacks_metadata_is_refused` is a test, with its crate first. `just check` fails
 if a requirement has no row, or if a test or file does not exist.
@@ -96,7 +98,7 @@ if a requirement has no row, or if a test or file does not exist.
 | 7.1 | `scripts/container.sh` |
 | 7.2 | `scripts/container.sh` |
 | 7.3 | `https: the_program_holds_the_authorities_that_mozilla_trusts`, `auth: an_added_certificate_makes_a_private_issuer_reachable` |
-| 8.1 | `justfile`: `coverage` fails below 90%, and `gate` adds the slow checks |
+| 8.1 | `justfile`: `check`, `gate`, which holds `coverage` and fails below 90%, and `release` |
 | 8.2 | `scripts/conformance.mjs` |
 | 8.3 | `scripts/conformance.mjs`. [Design](design.md#known-gaps-in-the-conformance-suite) lists the scenarios that do not pass |
 | 8.4 | `scripts/conformance.mjs` |

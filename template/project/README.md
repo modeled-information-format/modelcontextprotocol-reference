@@ -25,6 +25,8 @@ See the
 
 ```bash
 just check                # before every commit
+just gate                 # when a piece of work is complete
+just release              # before a release only
 # only: events
 just new event NAME       # add an event that clients can hear of
 # end: events

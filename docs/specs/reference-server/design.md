@@ -361,7 +361,7 @@ a crate of the template, and a project takes later fixes of those crates with a 
 ## Testing
 
 - Unit tests in each crate; behavior tests against the real program over both transports.
-- The official conformance suite, at a pinned version, in the template's own `just check`. It needs
+- The official conformance suite, at a pinned version, in the template's own `just gate`. It needs
   Node. `scripts/conformance.mjs` lists each scenario that does not pass, with its result and the reason. It
   fails for any other result, also for one that is better than listed. (8.3)
 - `just features` builds and tests no features, each alone, and all.
@@ -373,9 +373,16 @@ a crate of the template, and a project takes later fixes of those crates with a 
 - `just container` builds the `scratch` image and runs it with content mounted, with a read-only
   file system and a non-root user.
 
-`just check` runs the first two on each part of a stack; conformance joins it in Phase 3, because
-the suite needs HTTP. `just gate` runs all of them at the end
-of a phase, because the others are slow.
+There are three levels, and each holds the one before it
+([ADR-015](../../adr/ADR-015-three-levels-of-checks.md)). `just check` runs the tests, the lints, and the checks of
+form, before every commit, within 2 minutes. `just gate` adds coverage, the minimum Rust version, the licences, the
+documentation build, the conformance suite, and `just features`, at the end of a phase and once before a stack is
+published, within 15 minutes. `just release` adds `just container`, `just check-new`, `just template`, and the
+list of evidence, before a release only, because they take longest. `AGENTS.md` says what to run again after a
+failure.
+
+`gate` and `release` print how long each step took, because `just` is told to: the `justfile` sets `JUST_TIME`
+for the commands that its recipes start.
 
 ## Settled when built
 
@@ -458,3 +465,4 @@ result. The status says that it came from a local run.
 | D40 | The template itself may add general hooks to `mcpref-core` and `mcpref-http` while it is built. Rule 10.8 holds for a feature that a developer adds | Derived from 10.8 while building phase 5: a stream needs notifications for its request, a sign that the server stops, and the check of `Mcp-Name`, and a card needs a path of its own. None of these hooks names a feature, so the next extension uses them as they are |
 | D41 | When the server ends a subscription, it sends `notifications/cancelled` and then the result | Derived from 8.6 while building 6.1: the page on cancellation says that a server must send the first, and the page on subscriptions says that it should send the second. Both together break neither rule. The Rust client then reports the end as cancelled, and not as graceful |
 | D42 | A subscription of a caller with a token ends after an hour | Derived from 4.6 on 2026-12-29, when the page about safety was reviewed: a withdrawn token went on hearing of changes for as long as the connection lasted. Streams of events had this limit already |
+| D43 | Three levels of checks: `check` before every commit, `gate` at the end of a phase, and `release`, with the longest checks, before a release only (ADR-015) | Owner, 2026-12-31 |
