@@ -137,7 +137,7 @@ A written rule in `AGENTS.md` says what to run after a failure. No script rememb
 1. **Do not start again from the top.** Correct the fault. Then run the failed step, every step whose input the correction touched, and the steps that had not run yet.
 2. **If you cannot tell what a step reads, run it.**
 3. **Report which steps ran on which commit.**
-4. **`release` is the exception.** It needs one complete run on the commit to be released.
+4. **`release` is the exception.** It needs one complete run on the commit to be released. That run belongs to the pull request of the release: whoever creates that pull request runs `just release` and puts the result in it.
 
 `AGENTS.md` has three more rules. Never run `gate` or `release` inside a loop of fixes. Run one long level at a time on a computer. Keep the build folder between runs.
 

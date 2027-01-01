@@ -49,7 +49,8 @@ the real result and the level.
 - **After a failure, do not start again from the top.** Fix it, then run the failed step, every step whose input
   the fix touched, and those that had not run yet. Each step is a recipe, such as `just coverage`. If you cannot
   tell what a step reads, run it. Report which steps ran on which commit. The exception is `release`: it needs one
-  complete run on the commit to be released.
+  complete run on the commit to be released. Run it when you create the pull request of the release, and put its
+  result in that pull request.
 - **Run one long level at a time on a computer, and keep the build folder between runs.** A new build folder
   compiles everything again.
 - **A check that breaks its level's limit** is made faster or moves up a level. `gate` and `release` print the time
