@@ -2,7 +2,7 @@
 id: a349e0f9-d1a1-4179-979d-3f01d6f8b405
 type: procedural
 created: '2026-12-29T17:28:46Z'
-modified: '2026-12-30T03:33:55Z'
+modified: '2027-01-01T05:40:00Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to let a program in without a user"
@@ -24,6 +24,8 @@ relationships:
     target: /reference/logs.md
   - type: relates-to
     target: /explanation/what-keeps-the-server-safe.md
+  - type: relates-to
+    target: /reference/authorization.md
 ontology:
   '@type': OntologyReference
   id: mif-docs
@@ -65,6 +67,7 @@ token for itself.
 
 Leaving out `--client-credentials` keeps no program out: it changes only what clients are told. To keep a program out,
 let the authorization server give it no token. [Command line](../reference/command-line.md) describes the option.
+[Authorization](../reference/authorization.md) lists the rules for a token, and each refusal.
 
 ## Who is the caller?
 

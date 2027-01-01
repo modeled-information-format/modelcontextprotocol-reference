@@ -2,7 +2,7 @@
 id: 4aa9ed13-5809-4216-a8c8-7bb130b4a90f
 type: procedural
 created: '2026-12-29T17:28:45Z'
-modified: '2026-12-30T03:33:55Z'
+modified: '2027-01-01T05:40:00Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to check who calls"
@@ -28,6 +28,8 @@ relationships:
     target: /reference/command-line.md
   - type: relates-to
     target: /reference/logs.md
+  - type: relates-to
+    target: /reference/authorization.md
 ontology:
   '@type': OntologyReference
   id: mif-docs
@@ -105,6 +107,7 @@ checks a token.
 
 A token that lacks a scope now gets the status 403 with the name of the scope, so that the client can ask for it.
 [Command line](../reference/command-line.md) describes these options.
+[Authorization](../reference/authorization.md) lists the rules for a token, and each refusal.
 
 ## If the issuer has a private certificate
 

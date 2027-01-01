@@ -2,7 +2,7 @@
 id: 9505dbe0-8fd3-4729-82fe-ad5112b62519
 type: semantic
 created: '2026-12-29T13:22:30Z'
-modified: '2027-01-01T00:50:00Z'
+modified: '2027-01-01T05:40:00Z'
 namespace: index/mcp-server
 diataxis_type: reference
 title: "Documentation"
@@ -85,6 +85,13 @@ temporal:
 |---|---|
 | [Features](reference/features.md) | What each feature adds, and what it needs |
 | [Command line](reference/command-line.md) | Options, defaults, and exit codes |
+| [HTTP](reference/http.md) | Every path, header, status, check, and limit of the transport `http` |
+| [Authorization](reference/authorization.md) | The rules for a token, the scopes, the metadata, and each refusal |
+| [Traces and metrics](reference/telemetry.md) | Every option, metric, span, and attribute of the feature `telemetry` |
+| [Tools](reference/tools.md) | What a tool declares, its arguments, limits, results, and errors |
+| [Tasks](reference/tasks.md) | The states and fields of a task, its limits, its store, and its errors |
+| [Events](reference/events.md) | The types of events, the methods of a client, their limits, and their errors |
+| [Webhooks](reference/webhooks.md) | The subscription, the request and its signature, the retries, the limits, and the errors |
 | [Mounts](reference/mounts.md) | Every key of a mount, its forms, and its limits |
 | [Errors](reference/errors.md) | Each problem that stops the program, and what to do |
 | [Logs](reference/logs.md) | The fields of the log and the audit log |

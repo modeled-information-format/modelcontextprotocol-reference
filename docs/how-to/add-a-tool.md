@@ -2,7 +2,7 @@
 id: 23af16fc-bb0c-41c2-a8dd-56456763b7ca
 type: procedural
 created: '2026-12-29T13:22:31Z'
-modified: '2026-12-31T19:00:00Z'
+modified: '2027-01-01T05:40:00Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to add a tool"
@@ -24,6 +24,8 @@ relationships:
     target: /how-to/run-long-work.md
   - type: relates-to
     target: /how-to/show-a-page.md
+  - type: relates-to
+    target: /reference/tools.md
 ontology:
   '@type': OntologyReference
   id: mif-docs
@@ -76,6 +78,7 @@ after the operator [turns it on](#if-the-tool-changes-something).
 
 [Understanding what keeps the server safe](../explanation/what-keeps-the-server-safe.md#a-faulty-tool-does-little-harm-to-the-others)
 says why the server limits each call and refuses unknown arguments.
+[Tools](../reference/tools.md) lists what a tool declares, with each rule, limit, and error.
 
 ## If the tool changes something
 

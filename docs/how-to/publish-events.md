@@ -2,7 +2,7 @@
 id: cd4f4ce3-256b-4ce7-8283-885f0017e6e3
 type: procedural
 created: '2026-12-29T22:38:56Z'
-modified: '2026-12-30T03:33:55Z'
+modified: '2027-01-01T05:40:00Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to tell clients about events"
@@ -24,6 +24,8 @@ relationships:
     target: /explanation/how-the-server-is-built.md
   - type: relates-to
     target: /reference/command-line.md
+  - type: relates-to
+    target: /reference/events.md
 ontology:
   '@type': OntologyReference
   id: mif-docs
@@ -153,3 +155,5 @@ Without the feature `events` the tool still works, but no client can hear of the
 - **Expect a stream to end after an hour with authorization on.** The client then opens a new one with a valid token, and
   goes on from its cursor.
 <!-- end: auth -->
+
+[Events](../reference/events.md) lists every method, limit, and error.

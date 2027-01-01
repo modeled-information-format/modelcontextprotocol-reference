@@ -2,7 +2,7 @@
 id: 59b73ab6-6bbf-45fa-942d-5f0e8afadc43
 type: semantic
 created: '2026-12-30T01:25:03Z'
-modified: '2026-12-31T20:10:00Z'
+modified: '2027-01-01T05:40:00Z'
 namespace: reference/mcp-server
 diataxis_type: reference
 title: "Features"
@@ -52,6 +52,20 @@ relationships:
     target: /explanation/how-the-server-is-built.md
   - type: relates-to
     target: /reference/server-card.md
+  - type: relates-to
+    target: /reference/http.md
+  - type: relates-to
+    target: /reference/authorization.md
+  - type: relates-to
+    target: /reference/telemetry.md
+  - type: relates-to
+    target: /reference/tools.md
+  - type: relates-to
+    target: /reference/tasks.md
+  - type: relates-to
+    target: /reference/events.md
+  - type: relates-to
+    target: /reference/webhooks.md
 ontology:
   '@type': OntologyReference
   id: mif-docs
@@ -100,6 +114,7 @@ themselves, and come with the features that need them.
 
 ## Related pages
 
+- [HTTP](http.md), [Authorization](authorization.md), [Traces and metrics](telemetry.md), [Tools](tools.md), [Tasks](tasks.md), [Events](events.md), and [Webhooks](webhooks.md): every fact about each of these features
 - [Create a project from the template](../how-to/create-a-project.md): the steps
 - [Why the server is built from small crates](../explanation/how-the-server-is-built.md#features-are-chosen-when-you-build):
   why features are chosen at build time
