@@ -151,7 +151,7 @@ requests in five stacks. Phases 3 and 4 each start with a task that may stop the
 After this phase a client can mount over HTTP where one copy runs, and can mount from a registry.
 
 - [x] 6.1 The option `--single-instance`, by which the operator states that one copy of the program runs
-  ([ADR-016](../../adr/ADR-016-operator-states-that-one-copy-runs.md)). With it and with authorization, the
+  ([ADR-016](../../adr/ADR-016-run-time-mounting-over-http-for-a-server-with-one-copy.md)). With it and with authorization, the
   switch is allowed over HTTP. Tests, each watched failing first: HTTP without the option, with the option and
   without authorization, with both a mount that a second caller then lists, and the variable. A test with a
   token without the scope for writing is refused; it tests a rule of the HTTP transport, which was not turned

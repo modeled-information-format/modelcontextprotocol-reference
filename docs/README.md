@@ -117,4 +117,4 @@ temporal:
 | [ADR-013](adr/ADR-013-clients-mount-artifacts-at-run-time.md) | A client may mount an artifact at run time, within the operator's limits | Accepted |
 | [ADR-014](adr/ADR-014-template-crates-are-immutable.md) | A project never edits the template's crates. It amends ADR-004 | Accepted |
 | [ADR-015](adr/ADR-015-three-levels-of-checks.md) | Three levels of checks, with the longest before a release only | Proposed |
-| [ADR-016](adr/ADR-016-operator-states-that-one-copy-runs.md) | The operator states that one copy of the program runs. It amends ADR-013 | Accepted |
+| [ADR-016](adr/ADR-016-run-time-mounting-over-http-for-a-server-with-one-copy.md) | Run-time mounting over HTTP for a server with one copy. It amends ADR-013 | Accepted |
