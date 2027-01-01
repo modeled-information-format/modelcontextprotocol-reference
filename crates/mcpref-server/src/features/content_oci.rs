@@ -62,20 +62,10 @@ struct MountOptions {
     /// Load the OCI artifact that this mount names, such as
     /// type=oci,source=/layout@sha256:DIGEST,domain=handbook. Give the option once for each artifact. The
     /// variable is read only without the option, and has ';' between its mounts.
-    #[arg(
-        long,
-        value_name = "MOUNT",
-        env = "MCPREF_MOUNT",
-        hide_env_values = true
-    )]
+    #[arg(long, value_name = "MOUNT", hide_env_values = true)]
     mount: Vec<String>,
     /// Add the mounts of this TOML file, which has one [[mount]] table for each.
-    #[arg(
-        long,
-        value_name = "FILE",
-        env = "MCPREF_MOUNTS_FILE",
-        hide_env_values = true
-    )]
+    #[arg(long, value_name = "FILE", hide_env_values = true)]
     mounts: Option<PathBuf>,
     /// The most artifacts at once.
     #[arg(long, value_name = "COUNT", default_value_t = Limits::DEFAULT.mounts)]
@@ -89,7 +79,7 @@ struct MountOptions {
 }
 
 impl Feature for Artifacts {
-    fn options(&self, _: &App, command: Command) -> Command {
+    fn options(&self, app: &App, command: Command) -> Command {
         // The option of the content folder is for the content of a mount too. It asked for a folder, and now
         // asks for a folder or a mount. The content feature comes first, so the option is there.
         let skip = Arg::new(SKIP)
@@ -100,7 +90,10 @@ impl Feature for Artifacts {
         let sources = ArgGroup::new(SOURCES)
             .args(["content", "mount", "mounts"])
             .multiple(true);
+        // The variables carry the name of the project, which only the program knows.
         MountOptions::augment_args(command)
+            .mut_arg("mount", |arg| arg.env(app.variable("MOUNT")))
+            .mut_arg("mounts", |arg| arg.env(app.variable("MOUNTS_FILE")))
             .mut_arg(SKIP, |_| skip)
             .group(sources)
     }

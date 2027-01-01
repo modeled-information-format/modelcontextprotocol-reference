@@ -134,8 +134,11 @@ three and returns every fault at once. (1.1 to 1.6, 3.5, 3.7, 3.8)
 - `clap` reads `MCPREF_MOUNT` only when `--mount` is absent, which is how its `env` feature works. `hide_env_values`
   keeps values out of the help. (1.2, 1.7)
 
-A generated project names the two variables after itself, as it names its crates: `MCPREF_MOUNT` becomes
-`MY_SERVER_MOUNT` in a project named `my-server`. `template/setup.mjs` does that, in the code and in the pages.
+A generated project names the two variables after itself: `MCPREF_MOUNT` becomes `MY_SERVER_MOUNT` for a
+project named `my-server`. The server crate is never rewritten in a project, so the name is made when the
+program starts: the feature asks `App::variable`, and gives the result to `clap`, which needs its `string`
+feature for a name that is not fixed. `template/setup.mjs` renames the variables only in the pages and the
+scripts.
 
 Built in task 2.1:
 

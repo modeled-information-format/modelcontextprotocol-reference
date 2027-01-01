@@ -26,7 +26,7 @@ mod mounted {
 
     /// Runs the program with these options and variables, and sends it these requests.
     fn run(options: &[&str], variables: &[(&str, &str)], requests: &[(&str, Value)]) -> Output {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_mcpref"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_mcpref-server"))
             .arg("stdio")
             .args(options)
             .env_remove("MCPREF_MOUNT")
