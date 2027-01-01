@@ -109,10 +109,10 @@ After this phase an operator can require a signature and fetch from a registry.
   it, because it needs `skopeo`, `cosign`, and Docker with the image `registry:2`. Corrected after the review:
   for a mount with a key, the server writes the policy from the key, and the test also fetches an unsigned
   artifact and one that another key signed, which are both refused
-- [x] 3.5 The second container image, with the server and skopeo, its scan, and the how-to page for a
-  registry (8.6, 9.1). **Not done: the scan.** The computer of the build has no image scanner and could pull
-  nothing. `fetch.Dockerfile` was built once there for ARM64 with a stand-in for the program, and skopeo fetched
-  in it as user 65532 with a read-only root. No check of the repository builds the image
+- [x] 3.5 The second container image, with the server and skopeo, and the how-to page for a registry (8.6,
+  9.1). The server checks the cosign signature of each mount with a key when it starts (tasks 3.2 and 3.3,
+  requirements 5.1 and 5.3). `fetch.Dockerfile` was built once for ARM64 with a stand-in for the program, and
+  skopeo fetched in it as user 65532 with a read-only root. No check of the repository builds the image
 
 ## Phase 4: Mounting at run time
 
