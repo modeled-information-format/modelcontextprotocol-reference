@@ -2,11 +2,15 @@
 
 #[cfg(test)]
 mod app {
-    use mcpref_server::{App, ArgMatches, Command, Feature, Problem, ServerBuilder, StartError};
+    use mcpref_server::{App, Problem, StartError};
+    #[cfg(feature = "stdio")]
+    use mcpref_server::{ArgMatches, Command, Feature, ServerBuilder};
 
     /// A feature of a project, with an option of its own. It refuses to join the server.
+    #[cfg(feature = "stdio")]
     struct Own;
 
+    #[cfg(feature = "stdio")]
     impl Feature for Own {
         fn options(&self, app: &App, command: Command) -> Command {
             command.arg(clap::Arg::new("own").long("own").help(app.variable("OWN")))
