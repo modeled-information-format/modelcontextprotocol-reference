@@ -308,9 +308,17 @@ mod runtime_fetch {
     }
 
     #[test]
-    fn the_wait_and_the_fetch_of_a_request_together_keep_the_time_limit() {
-        let scene = Scene::new("no-turn", "sleep 30");
-        let fetch = scene.fetch_with_a_policy().time(Duration::from_secs(3));
+    fn a_request_that_waited_gets_only_the_rest_of_the_time_limit_for_its_fetch() {
+        // The first start of the stand-in takes 2 seconds, and each later one 3 seconds. Both are
+        // shorter than the limit of 4 seconds. So the second request, which waits 2 seconds for its
+        // turn, is in time only if its fetch gets the whole limit again.
+        let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join("runtime-fetch-shared-limit");
+        let first = format!(
+            "if mkdir '{}/started' 2>/dev/null; then sleep 2; else sleep 3; fi",
+            root.display()
+        );
+        let scene = Scene::new("shared-limit", &first);
+        let fetch = scene.fetch_with_a_policy().time(Duration::from_secs(4));
         let runtime = scene.runtime(&[]).fetch(fetch);
         let mount = |domain: &str| {
             let started = Instant::now();
@@ -319,15 +327,18 @@ mod runtime_fetch {
         };
         let (first, second) = thread::scope(|scope| {
             let first = scope.spawn(|| mount("one"));
-            thread::sleep(Duration::from_millis(1500));
+            // The first request has the turn before the second one asks.
+            thread::sleep(Duration::from_millis(500));
             let second = scope.spawn(|| mount("two"));
             (first.join().unwrap(), second.join().unwrap())
         });
-        assert_eq!(first.0, Err(OciError::FetchTooSlow { seconds: 3 }));
-        assert_eq!(second.0, Err(OciError::FetchTooSlow { seconds: 3 }));
-        // The second request waited half of its time for its turn, and its fetch got only the rest.
-        assert!(second.1 < Duration::from_millis(4200), "{:?}", second.1);
-        assert_eq!(scene.domains.len(), 0);
+        assert!(first.0.is_ok(), "{:?}", first.0);
+        assert_eq!(second.0, Err(OciError::FetchTooSlow { seconds: 4 }));
+        // It did get its turn and started skopeo, which was then stopped.
+        assert_eq!(scene.told("arguments").matches("docker://").count(), 2);
+        assert!(second.1 < Duration::from_secs(20), "{:?}", second.1);
+        assert_eq!(scene.domains.len(), 1);
+        assert_eq!(scene.domains.digest("two"), None);
         assert_eq!(scene.left(), [""; 0]);
     }
 
