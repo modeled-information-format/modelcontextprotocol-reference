@@ -137,7 +137,8 @@ the file.
 
 **An artifact cannot be loaded.** The message names the domain of each such mount, with the reason: the layout
 has no manifest with the digest, a file of it does not match its digest, a layer cannot be read, or the
-artifact holds more than a limit allows. For a mount with a key, the reason can also be that the key cannot be
+artifact holds more than a limit allows. For a mount of a registry, the reason can be that skopeo cannot be
+started, ended with an error, took too long, or wrote too much. For a mount with a key, the reason can also be that the key cannot be
 used, or that the artifact has no valid signature under it.
 
 | Status | Exit code | What to do |

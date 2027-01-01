@@ -153,16 +153,25 @@ mod mounts {
     }
 
     #[test]
+    fn a_source_that_is_no_folder_and_no_registry_is_refused() {
+        let found = reason(&format!(
+            "type=oci,source=layouts/handbook@{DIGEST},domain=a"
+        ));
+        assert!(found.contains("not a folder"), "{found}");
+    }
+
+    /// A program that cannot fetch says which feature is missing.
+    #[cfg(not(feature = "fetch"))]
+    #[test]
     fn a_reference_to_a_registry_is_refused_and_the_missing_feature_is_named() {
-        for source in ["registry.example/handbook", "layouts/handbook"] {
-            let found = reason(&format!("type=oci,source={source}@{DIGEST},domain=a"));
-            assert!(found.contains("not a folder"), "{found}");
-            assert_eq!(
-                found.contains("without the Cargo feature 'content-oci-fetch'"),
-                !cfg!(feature = "fetch"),
-                "{found}"
-            );
-        }
+        let found = reason(&format!(
+            "type=oci,source=registry.example/handbook@{DIGEST},domain=a"
+        ));
+        assert!(found.contains("not a folder"), "{found}");
+        assert!(
+            found.contains("without the Cargo feature 'content-oci-fetch'"),
+            "{found}"
+        );
     }
 
     #[test]

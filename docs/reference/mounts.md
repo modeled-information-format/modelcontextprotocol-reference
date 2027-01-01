@@ -2,7 +2,7 @@
 id: a6b43b9c-bf0a-4893-babe-72cb3af1ed6d
 type: semantic
 created: '2026-12-31T19:00:00Z'
-modified: '2026-12-31T23:30:00Z'
+modified: '2026-12-31T23:40:00Z'
 namespace: reference/mcp-server
 diataxis_type: reference
 title: "Mounts"
@@ -56,13 +56,47 @@ mcpref TRANSPORT --mounts FILE
 | Key | Required | Default | Rules | Meaning |
 |---|---|---|---|---|
 | `type` | Yes | None | `oci` | The type of the source |
-| `source` | Yes | None | A folder, then `@sha256:`, then 64 hexadecimal digits in lower case. The folder is a full path, or starts with `./` or `../` | The layout folder, and the digest of the manifest of the artifact |
+| `source` | Yes | None | A folder or a [registry](#a-registry-as-the-source), then `@sha256:`, then 64 hexadecimal digits in lower case. A folder is a full path, or starts with `./` or `../` | Where the artifact is, and the digest of its manifest |
 | `domain` | Yes | None | 1 to 63 lower-case letters, digits, and hyphens. No other mount has the same one | The name that every URI and every name from this mount carries |
 | `path` | No | The top of the artifact | No `..`. The artifact holds something below it | A folder inside the artifact. Only what is below it is served |
 | `kind` | No | None | `prompts`, `resources`, or `skills`. The feature of that name is built in | What everything below `path` is |
 | `key` | No | None | The path of a PEM file with a public key: ECDSA on the curve P-256 | The key that a [signature](#signatures) of the artifact must match. Without it, no signature is asked for |
 
-A source that is not a folder is refused. This version does not fetch from a registry.
+## A registry as the source
+
+A program that is built with the Cargo feature `content-oci-fetch` fetches an artifact from a registry when the
+server starts. Without the feature, a source that is not a folder is refused, and the error names the feature.
+
+The source is the host of the registry and the repository, in lower case, such as
+`registry.example/team/pack@sha256:…`. The host has a dot or a port, or is `localhost`. A tag is refused: only
+the digest names the artifact.
+
+The server starts the program `skopeo` that the `PATH` gives, once for each such mount:
+`skopeo copy docker://SOURCE oci:FOLDER`. It then reads the folder as any layout, with every check, and removes
+it.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--mount-registry HOST` | None | Allow a fetch from this registry: the host, with its port if it has one. Give it once for each registry. A mount of another registry stops the server with [`mount-invalid`](errors.md#mount-invalid), before skopeo starts |
+| `--mount-scratch FOLDER` | The folder for temporary files of the system | Where the folder of each fetch is made. Its path has no colon. Only the user of the server can read the folder of a fetch, and the server removes it, also after a failure |
+| `--mount-auth-file FILE` | None | The file of registry credentials that skopeo reads. The server passes the path and never reads the file |
+| `--mount-policy FILE` | The policy of the system | The signature policy that skopeo applies. The server never turns the policy off |
+| `--mount-registries-d FOLDER` | The folder of the system | The `registries.d` folder that tells skopeo where signatures are |
+| `--mount-fetch-seconds SECONDS` | 300 | Stop a fetch that takes longer |
+
+The options have no variable, and none of them holds a secret.
+
+What the server does for safety:
+
+- skopeo gets an environment with only `PATH` and `HOME`, and no standard input.
+- The server keeps nothing that skopeo prints: not in the log, not in an error, and not in an answer. An error
+  gives the exit status only.
+- A fetch that writes more than twice `--max-mount-bytes` is stopped.
+- The bytes that skopeo wrote are checked against the digest of the mount, as for every layout.
+
+For a mount of a registry with a `key`, skopeo checks the signature, by the policy. Such a mount needs
+`--mount-policy`, and the policy has to name the key: the server does not read the key itself, because the
+folder that skopeo writes holds no signature. A client cannot mount from a registry at run time.
 
 ## Forms
 
@@ -125,9 +159,10 @@ The check comes before the artifact is read. A mount without a valid signature s
 
 | Fault | Error | `--skip-bad-content` |
 |---|---|---|
-| A mount breaks a rule of this page | [`mount-invalid`](errors.md#mount-invalid) | Does not help |
+| A mount breaks a rule of this page, or names a registry that is not allowed | [`mount-invalid`](errors.md#mount-invalid) | Does not help |
 | The layout, the manifest, or a digest is wrong, or a limit is passed | [`artifact-invalid`](errors.md#artifact-invalid) | Does not help |
 | The mount has a `key`, and the key cannot be used or the artifact has no valid signature | [`artifact-invalid`](errors.md#artifact-invalid) | Does not help |
+| skopeo cannot be started, fails, takes too long, or writes too much | [`artifact-invalid`](errors.md#artifact-invalid) | Does not help |
 | A file cannot be served | [`content-invalid`](errors.md#content-invalid) | The server starts without the file |
 | Another source gives the same URI or name | [`content-clash`](errors.md#content-clash) | Does not help |
 
@@ -200,7 +235,8 @@ result of the call has `isError` and says which case it is.
 |---|---|
 | The source is not under a `--runtime-source` | `mount_artifact` |
 | The operator gave `--runtime-key`, and the artifact has no valid signature under that key | `mount_artifact` |
-| The source, the domain, the path, or the kind breaks a rule of a mount. A registry as the source is such a case in this version | `mount_artifact` |
+| The source, the domain, the path, or the kind breaks a rule of a mount | `mount_artifact` |
+| The source is a registry | `mount_artifact` |
 | There is a domain with this name already | `mount_artifact` |
 | There would be more mounts than `--max-mounts` | `mount_artifact` |
 | The artifact cannot be read, or breaks a limit | `mount_artifact` |

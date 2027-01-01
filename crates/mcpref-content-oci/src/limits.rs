@@ -72,9 +72,14 @@ impl Limits {
     /// # Errors
     ///
     /// What [`Self::load`] returns, and [`OciError::NoSuchPath`] when the artifact has nothing at
-    /// the path of the mount. For a mount with a key, also [`OciError::BadKey`], and
+    /// the path of the mount, and [`OciError::NotFetched`] for a mount of a registry, which has to
+    /// be fetched first. For a mount with a key, also [`OciError::BadKey`], and
     /// [`OciError::NotSigned`] when the layout holds no signature of the artifact by that key.
     pub fn tree(&self, mount: &Mount) -> Result<Tree, OciError> {
+        if mount.registry.is_some() {
+            // Only a fetch turns a registry into a folder that can be read.
+            return Err(OciError::NotFetched);
+        }
         if let Some(key) = &mount.key {
             // Before the artifact is read: nothing of an unsigned artifact is unpacked.
             let key = Key::read(key)?;

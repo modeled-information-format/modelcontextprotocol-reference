@@ -52,6 +52,10 @@ name = "mounts"
 required-features = ["content-oci", "resources", "stdio"]
 
 [[test]]
+name = "fetched"
+required-features = ["content-oci-fetch", "resources", "stdio"]
+
+[[test]]
 name = "signed"
 required-features = ["content-oci", "resources", "stdio"]
 

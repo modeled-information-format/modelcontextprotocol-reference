@@ -260,17 +260,40 @@ Built in task 2.4:
 
 It exists only with the crate's feature `fetch`. (4.1, 4.2)
 
-1. The registry of the reference is compared with the allowlist, `--mount-registry HOST`. (4.3)
-2. A temporary folder is made under the folder that `--mount-scratch FOLDER` names.
-3. `skopeo copy docker://REF@sha256:DIGEST oci:FOLDER` is started with a cleared environment, to which only
-   `PATH`, `HOME`, and the path of the credential file are added. Standard input is closed. (4.4, 4.5)
-4. The crate reads what skopeo prints and throws it away. It keeps only the exit status. (4.6)
-5. A timer and a watch on the folder's size stop the process past a limit. (4.8)
-6. The layout reader loads the folder. The digest check of the reader is the same, so skopeo is not trusted for it.
-7. A guard removes the folder when it goes out of scope. (4.9)
+1. `Mounts::check` reads a source that is not a folder as a registry with a repository. It takes only a plain
+   host and plain names in lower case, so that the reference can stand in one argument as it is. The mount
+   then has `registry` and no folder, and `Limits::tree` refuses it until it is fetched.
+2. `Fetch::allow` compares the host, with its port, with the allowlist `--mount-registry HOST`. The joining
+   file asks for every mount before it starts skopeo for any. (4.3)
+3. `Fetch::fetch` makes a folder under the folder of `--mount-scratch`, which only this user can read. A guard
+   removes it when it goes out of scope, also after a failure. (4.9)
+4. `skopeo copy docker://REF@sha256:DIGEST oci:FOLDER/layout` is started with a cleared environment, to which
+   only `PATH` and `HOME` are added. Standard input, standard output, and standard error are closed, so nothing
+   that skopeo prints can reach the server. The crate keeps the exit status only. (4.4, 4.5, 4.6)
+5. The crate looks every 50 milliseconds: past the time limit, or past twice the byte limit of an artifact in
+   the folder, it stops the process. (4.8)
+6. The fetch gives a mount of the folder, and the layout reader loads it. The digest check of the reader is
+   the same, so skopeo is not trusted for it.
+7. A program that cannot be started is `OciError::NoSkopeo`, and the server does not start. (4.10)
 
-The options: `--mount-registry`, `--mount-scratch`, `--mount-auth-file`, `--mount-fetch-seconds`, and
-`--mount-policy`. None of them holds a secret. The crate never passes `--insecure-policy`. (4.5, 4.7)
+The options: `--mount-registry`, `--mount-scratch`, `--mount-auth-file`, `--mount-fetch-seconds`,
+`--mount-policy`, and `--mount-registries-d`. None of them holds a secret. The crate never passes
+`--insecure-policy`, `--debug`, or an option that holds a credential. (4.5, 4.7)
+
+Corrected when built, from the second spike:
+
+- The credential file goes to skopeo as the argument `--authfile FILE`, and not through the environment. Only
+  its path is in the arguments.
+- `--mount-registries-d` is new. skopeo looks for a cosign signature only when a `registries.d` file says so.
+- `--remove-signatures` is always passed: a layout cannot hold the signatures, and skopeo stops without it. It
+  does not turn the check off. skopeo checks the policy before it copies.
+- A scratch folder with a colon in its path is refused, because skopeo reads `oci:FOLDER:TAG`.
+- The server starts whatever `skopeo` the `PATH` of the operator gives. The tests use a stand-in program. One
+  test at the release level uses the real skopeo.
+- A mount of a registry with a key needs `--mount-policy`. The server cannot check the key itself there.
+- **Left open.** A client cannot mount from a registry at run time: `Runtime::mount` gets
+  `OciError::NotFetched` from `Limits::tree`. The fetch at run time needs the allowlist of registries beside
+  the allowlist of sources, and a decision on how long a call may wait.
 
 ### Signatures
 

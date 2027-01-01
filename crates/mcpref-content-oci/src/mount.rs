@@ -14,6 +14,9 @@ const SHOWN: usize = 40;
 /// The most characters in the name of a domain.
 const LONGEST_DOMAIN: usize = 63;
 
+/// The longest registry with its repository that is read.
+#[cfg(feature = "fetch")]
+const LONGEST_REFERENCE: usize = 255;
 /// The keys of a mount, in the order of the reference page.
 const KEYS: [&str; 6] = ["type", "source", "domain", "path", "kind", "key"];
 
@@ -140,8 +143,11 @@ fn fault(message: &str) -> &'static str {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Mount {
-    /// The layout folder that holds the artifact.
+    /// The layout folder that holds the artifact. Empty when the artifact is at a registry.
     pub folder: PathBuf,
+    /// The registry and the repository, such as `registry.example/team/pack`, when the artifact
+    /// has to be fetched. `None` for a layout folder.
+    pub registry: Option<String>,
     /// The digest of the manifest.
     pub digest: Digest,
     /// The name of the plugin domain.
@@ -247,7 +253,7 @@ fn checked(written: &Written) -> Result<Mount, String> {
         None => return Err("it has no type; add type=oci".to_owned()),
     }
     let domain = domain(written.domain.as_deref())?;
-    let (folder, digest) = source(written.source.as_deref())?;
+    let (folder, registry, digest) = source(written.source.as_deref())?;
     let path = path(written.path.as_deref().unwrap_or_default())?;
     let kind = written.kind.as_deref().map(|name| {
         Kind::named(name).ok_or_else(|| {
@@ -262,6 +268,7 @@ fn checked(written: &Written) -> Result<Mount, String> {
     };
     Ok(Mount {
         folder,
+        registry,
         digest,
         domain,
         path,
@@ -284,8 +291,9 @@ fn domain(written: Option<&str>) -> Result<String, String> {
     Ok(name.to_owned())
 }
 
-/// The folder and the digest of a source. Without a digest, nobody could tell what was approved.
-fn source(written: Option<&str>) -> Result<(PathBuf, Digest), String> {
+/// The folder or the registry of a source, and its digest. Without a digest, nobody could tell
+/// what was approved.
+fn source(written: Option<&str>) -> Result<(PathBuf, Option<String>, Digest), String> {
     const NO_DIGEST: &str =
         "its source has no sha256 digest; end it with '@sha256:' and the digest of the manifest";
     let source = written.ok_or("it has no source; add a layout folder and a digest")?;
@@ -297,18 +305,43 @@ fn source(written: Option<&str>) -> Result<(PathBuf, Digest), String> {
     let folder = Path::new(place);
     let first = place.split(['/', '\\']).next();
     if !folder.is_absolute() && !matches!(first, Some("." | "..")) {
-        return Err(registry().to_owned());
+        let reference = registry(place)?;
+        return Ok((PathBuf::new(), Some(reference), digest));
     }
-    Ok((folder.to_owned(), digest))
+    Ok((folder.to_owned(), None, digest))
 }
 
-/// Why a reference to a registry is refused.
-const fn registry() -> &'static str {
-    if cfg!(feature = "fetch") {
-        "its source is not a folder, and this version cannot fetch from a registry yet; write a folder as a full path, or start it with './'"
+/// The registry and the repository of a source that is not a folder. Only a plain host and plain
+/// names are read, so that the reference can stand in one argument of skopeo as it is.
+#[cfg(feature = "fetch")]
+fn registry(place: &str) -> Result<String, String> {
+    const BAD: &str = "its source is not a folder, and not a registry with a repository in lower case either, such as registry.example/team/pack; write a folder as a full path, or start it with './'";
+    let starts_well = |name: &str| name.starts_with(|c: char| c.is_ascii_alphanumeric());
+    let is_plain = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit();
+    let (host, repository) = place.split_once('/').ok_or(BAD)?;
+    let is_host = starts_well(host)
+        && host
+            .chars()
+            .all(|c| is_plain(c) || matches!(c, '.' | '-' | ':'))
+        && (host.contains(['.', ':']) || host == "localhost");
+    let is_name = |name: &str| {
+        starts_well(name)
+            && name
+                .chars()
+                .all(|c| is_plain(c) || matches!(c, '.' | '-' | '_'))
+            && !name.contains("..")
+    };
+    if is_host && repository.split('/').all(is_name) && place.len() <= LONGEST_REFERENCE {
+        Ok(place.to_owned())
     } else {
-        "its source is not a folder, and this program was built without the Cargo feature 'content-oci-fetch', which fetches from a registry; write a folder as a full path, or start it with './'"
+        Err(BAD.to_owned())
     }
+}
+
+/// Why a reference to a registry is refused in a program that cannot fetch.
+#[cfg(not(feature = "fetch"))]
+fn registry(_: &str) -> Result<String, String> {
+    Err("its source is not a folder, and this program was built without the Cargo feature 'content-oci-fetch', which fetches from a registry; write a folder as a full path, or start it with './'".to_owned())
 }
 
 /// The folder inside the artifact, without `/` at its ends.
