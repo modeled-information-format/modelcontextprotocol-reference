@@ -39,3 +39,4 @@ mcpref-events.workspace = true
 mcpref-testkit.workspace = true
 mcpref-stdio.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros"] }
+yaml_serde.workspace = true

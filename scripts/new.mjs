@@ -224,26 +224,54 @@ mod tests {
   return `The event is ${snake}. Edit crates/${prefix}-custom-events/src/${snake}.rs, then run: just check`;
 }
 
+// Resolved Cargo metadata, loaded once when needed (works for both local workspace crates and crates.io packages).
+let cachedMetadata = null;
+function metadata() {
+  if (cachedMetadata === null) {
+    const run = spawnSync('cargo', ['metadata', '--format-version', '1'], { encoding: 'utf8', maxBuffer: 1 << 28 });
+    if (run.status !== 0) throw new Stop(4, `Cargo could not read workspace metadata: ${run.stderr || run.error}`, 'run `cargo check` and try again');
+    cachedMetadata = JSON.parse(run.stdout);
+  }
+  return cachedMetadata;
+}
+function packageInfo(name) {
+  const pkg = metadata().packages.find((p) => p.name === name);
+  if (!pkg) throw new Stop(4, `cannot find package '${name}' in Cargo metadata`, 'run `cargo check` and try again');
+  return pkg;
+}
+function ensureWorkspaceDep(name, line) {
+  const toml = text('Cargo.toml');
+  if (new RegExp(`^\\[workspace\\.dependencies\\.${name}\\]$`, 'm').test(toml)) return;
+  if (new RegExp(`^${name}\\s*=`, 'm').test(toml)) return;
+  insert('Cargo.toml', /^\[workspace\.dependencies\]\n(?:[^\n]+\n)*/m, `${line}\n`, 'the dependencies');
+}
+
 function feature(prefix, snake, kit) {
   const kebab = snake.replaceAll('_', '-');
   const lib = prefix.replaceAll('-', '_');
+  const kitCrate = kit.replaceAll('_', '-');
   const pascal = snake.split('_').map((part) => part[0].toUpperCase() + part.slice(1)).join('');
   // With this ending, no name is that of a type that the files use, such as Value.
   const type = `${pascal}Extension`;
   const root = `crates/${prefix}-${kebab}`;
   const program = `crates/${prefix}`;
   if (existsSync(root)) throw new Stop(3, `${root} exists already`, 'choose another name');
-  const taken = /const TAKEN: [^=]+= \[([^\]]+)\]/.exec(read(`crates/${kit}-core/src/server.rs`));
+  const coreManifest = existsSync(`crates/${kitCrate}-core/src/server.rs`)
+    ? `crates/${kitCrate}-core/Cargo.toml`
+    : packageInfo(`${kitCrate}-core`).manifest_path;
+  const taken = /const TAKEN: [^=]+= \[([^\]]+)\]/.exec(read(join(dirname(coreManifest), 'src', 'server.rs')));
   if (!taken) throw new Stop(4, 'cannot find the list of protocol methods', 'put TAKEN back as the template has it');
   if (kebab === 'default' || taken[1].includes(`"${kebab}/"`) || taken[1].includes(`"${kebab}"`)) {
     throw new Stop(2, `'${kebab}' is used by the protocol or by Cargo`, 'choose another name');
   }
   // A crate of the template keeps the template's name, and its feature may be one that this project left out.
-  // The server crate lists every feature of the template. The two crates for the developer's own code have their
-  // names also where the project left them out.
+  // The server crate lists every feature of the template, whether it is local or from crates.io.
   const listed = (toml) => /^\[features\]\n(?:[^\n]+\n)*/m.exec(read(toml))?.[0] ?? '';
-  const features = listed(`crates/${kit}-server/Cargo.toml`) + listed(`${program}/Cargo.toml`);
-  if (['custom', 'custom-events'].includes(kebab) || existsSync(`crates/${kit}-${kebab}`) || features.includes(`\n${kebab} = `)) {
+  const serverFeatures = existsSync(`crates/${kitCrate}-server/Cargo.toml`)
+    ? listed(`crates/${kitCrate}-server/Cargo.toml`)
+    : `\n${Object.keys(packageInfo(`${kitCrate}-server`).features ?? {}).map((f) => `${f} = `).join('\n')}\n`;
+  const features = serverFeatures + listed(`${program}/Cargo.toml`);
+  if (['custom', 'custom-events'].includes(kebab) || existsSync(`crates/${kitCrate}-${kebab}`) || features.includes(`\n${kebab} = `)) {
     throw new Stop(3, `'${kebab}' is taken by a crate or a feature of the server`, 'choose another name');
   }
   const namespace = /NAMESPACE: &str = "([^"]+)"/.exec(read(`${program}/src/lib.rs`))?.[1];
@@ -267,7 +295,7 @@ publish = false
 workspace = true
 
 [dependencies]
-${kit}-core.workspace = true
+${kitCrate}-core.workspace = true
 rmcp.workspace = true
 serde_json.workspace = true
 
@@ -353,8 +381,12 @@ impl Feature for ${type} {
 }
 `);
   insert('Cargo.toml', /^members = \[\n(?: {4}"[^"]+",\n)*/m, `    "${root}",\n`, 'the list of crates');
-  // A project's checks name its own crates. The template's checks take the whole workspace.
-  // The name has to end there: `-p ${prefix}-custom` names another crate.
+  // In a minimal generated project, dependencies that no earlier crate used may have been pruned from Cargo.toml.
+  ensureWorkspaceDep(`${kitCrate}-core`, `${kitCrate}-core = "${packageInfo(`${kitCrate}-core`).version}"`);
+  ensureWorkspaceDep('rmcp', `rmcp = { version = "=${packageInfo('rmcp').version}", default-features = false, features = ["server"] }`);
+  ensureWorkspaceDep('serde_json', `serde_json = { version = "${packageInfo('serde_json').version}", features = ["preserve_order"] }`);
+  ensureWorkspaceDep('tokio', `tokio = { version = "${packageInfo('tokio').version}", default-features = false, features = ["rt-multi-thread", "sync", "time"] }`);
+  // If a project's justfile still names crates with `-p`, keep it updated too.
   const checked = new RegExp(`-p ${prefix}(?![-\\w])`, 'g');
   if (checked.test(text('justfile'))) changes.set('justfile', text('justfile').replaceAll(checked, `$& -p ${prefix}-${kebab}`));
   insert('Cargo.toml', /^\[workspace\.dependencies\]\n(?:[^\n]+\n)+/m, `\n[workspace.dependencies.${prefix}-${kebab}]\npath = "${root}"\nversion = "${version()}"\n`, 'the dependencies');

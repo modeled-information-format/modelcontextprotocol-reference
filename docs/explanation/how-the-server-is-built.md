@@ -2,7 +2,7 @@
 id: e0eff7de-7a30-46cb-b122-aacdf2096fa7
 type: semantic
 created: '2026-12-30T03:13:16Z'
-modified: '2027-01-01T00:50:00Z'
+modified: '2027-01-02T02:25:00Z'
 namespace: explanation/mcp-server
 diataxis_type: explanation
 title: "Why the server is built from small crates"
@@ -88,10 +88,10 @@ Some features need others, and Cargo then adds them. Skills, for example, reach 
 turns on `resources`.
 <!-- end: skills -->
 
-A project that was made from the template goes one step further: the server there does not know the features that nobody chose.
-Their crates are still in the project, with the names and the files that the template gave them, but its checks build only what
-the server uses. The price is that a feature cannot be added later by a command. To get one, you make a new project with it, and
-move your own crates there.
+A project that was made from the template goes one step further: it holds only its own crates and pulls `mcpref-server`
+from crates.io with only the chosen features enabled. Cargo never downloads or builds the crates for features that nobody
+chose. The price is that a feature cannot be added later by a command. To get one, you turn it on in `Cargo.toml` or make
+a new project with it and move your own crates there.
 
 <!-- only: template -->
 The tool that makes a project, `cargo-generate`, has a price as well: by itself it cannot bring later fixes of the template
@@ -102,26 +102,22 @@ fixes all the same.
 
 ## Two kinds of crates
 
-A project that was made from the template holds two kinds of crates, and it matters which is which.
+A project that was made from the template uses two kinds of crates, and it matters which is which.
 
-The **template's crates** are those whose names start like `mcpref-core`. They have the same names and the same bytes in
-every project, also the ones that a project does not use. The **project's crates** have the project's name. They are the
-program's crate, which holds the name, the description, the chosen features, and the list of what the project adds, the
-crates for its own tools and events, and each crate that `just new feature` makes.
+The **template's crates** are the published `mcpref-*` packages on crates.io, such as `mcpref-core` and `mcpref-server`.
+They are versioned Cargo dependencies in `Cargo.toml` and do not live under `crates/` in a generated project. The
+**project's crates** live under `crates/` and carry the project's name: the program's crate (which holds the name, the
+description, the chosen features, and the list of what the project adds), the crates for its own tools and events, and
+each crate that `just new feature` makes.
 
-The reason is the update. A fix in the template should reach a project without a merge by hand. An earlier form of the
-template gave every crate the project's name and formatted it. No crate in a project was then the same as the template's,
-and nobody could tell the owner's edits from the template's. Now an update replaces the template's crates whole. It cannot
-overwrite your code, because your code is in other crates.
-[Take an update from the template](../how-to/update-from-the-template.md) shows the steps.
+The reason is the update. A fix in the template should reach a project without a merge by hand. Because your code lives
+only in your own crates and the template's crates come from crates.io, taking an update means raising the `mcpref-*`
+version in `Cargo.toml` and running `cargo update`. It cannot overwrite your code, because your code is in separate
+crates. [Take an update from the template](../how-to/update-from-the-template.md) shows the steps.
 
-This works only while the template's crates stay as they were. So the file `template.toml` records the version of the
-template and a digest of each of its crates, and `just check` fails when a crate differs from the record. The failure is
-meant to be annoying: an edit there would be lost in the next update, or would stop it.
-
-The price has three parts. You cannot repair a crate of the template in place: the fix goes to the template, and comes back
-with an update. The project holds crates that it never builds. And the name of the template stays in the names of those
-crates, which [Names of the template](../reference/template-names.md) lists.
+The price has two parts. You cannot repair a crate of the template in place: the fix goes to the template, is published
+to crates.io, and comes back with `cargo update`. And the name `mcpref` stays in the package names of those crates,
+which [Names of the template](../reference/template-names.md) lists.
 
 ## What happens to a request
 

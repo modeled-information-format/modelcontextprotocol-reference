@@ -1,6 +1,8 @@
 // Builds and tests the program with no feature, with each one alone, and with all of them. For each,
 // checks that the program holds only the crates it should, and that a feature that is off does not
-// answer. The list of features comes from Cargo, so there is none to keep up to date.
+// answer. The list of features comes from Cargo, so there is none to keep up to date. Works both in the
+// template repository (where `mcpref-server` is a workspace member) and in a generated project (where
+// `mcpref-*` crates come from crates.io).
 //
 // usage: node scripts/features.mjs [--ends]
 //        --ends  only the two ends: no feature, and all of them
@@ -9,17 +11,21 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 
 const cargo = (...args) => execFileSync('cargo', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 28 });
-const metadata = JSON.parse(cargo('metadata', '--format-version', '1', '--no-deps'));
-// The program is the crate that `cargo run` starts. The server is the crate of the template that it calls, and
-// that holds the tests of the features.
+const metadata = JSON.parse(cargo('metadata', '--format-version', '1'));
+const workspace = new Set(metadata.workspace_members);
+// The program is the crate that `cargo run` starts. The server is the crate of the template that it calls;
+// in the template repository it is a workspace member, and in a generated project it comes from crates.io.
 const program = metadata.packages.find((p) => metadata.workspace_default_members.includes(p.id) && p.targets.some((t) => t.kind.includes('bin')));
 const binary = program.targets.find((t) => t.kind.includes('bin')).name;
-const own = new Set(metadata.packages.map((p) => p.name));
-const needed = (crate) => crate.dependencies.filter((d) => own.has(d.name) && !d.optional && d.kind === null).map((d) => d.name);
-const server = metadata.packages.find((p) => p.name.endsWith('-server') && needed(program).includes(p.name));
+const serverDep = program.dependencies.find((d) => d.name.endsWith('-server') && !d.optional && d.kind === null);
+const server = metadata.packages.find((p) => p.name === serverDep.name);
+const isServerLocal = workspace.has(server.id);
+const prefix = server.name.slice(0, -'server'.length);
+const tracked = new Set(metadata.packages.filter((p) => workspace.has(p.id) || p.name.startsWith(prefix)).map((p) => p.name));
+const needed = (crate) => crate.dependencies.filter((d) => tracked.has(d.name) && !d.optional && d.kind === null).map((d) => d.name);
 const always = [...needed(program), ...needed(server)];
 // The crates for the developer's own tools and events may use other crates here, such as the one that asks the user.
-const custom = metadata.packages.filter((p) => /-custom(-events)?$/.test(p.name) && program.dependencies.some((d) => d.name === p.name));
+const custom = metadata.packages.filter((p) => workspace.has(p.id) && /-custom(-events)?$/.test(p.name) && program.dependencies.some((d) => d.name === p.name));
 const used = needed;
 const features = Object.keys(program.features).filter((f) => f !== 'default');
 const transports = features.filter((f) => ['stdio', 'http'].includes(f));
@@ -74,21 +80,21 @@ function talk(name) {
 const ends = process.argv.slice(2).includes('--ends');
 for (const chosen of [[], ...(ends ? [] : features.map((f) => [f])), features]) {
   const set = chosen.length === 0 ? 'no features' : chosen.length === 1 ? chosen[0] : 'all features';
-  // The feature goes to the program, which passes it on. Naming the server too runs its tests with the same features.
+  // The feature goes to the program, which passes it on. When the server crate is local, test it too.
   const args = ['-p', program.name, '--no-default-features', '--features', chosen.map((name) => `${program.name}/${name}`).join(',')];
-  const both = [...args, '-p', server.name];
+  const targets = isServerLocal ? [...args, '-p', server.name] : args;
   const on = needs(chosen);
 
-  const lint = spawnSync('cargo', ['clippy', '-q', ...both, '--all-targets', '--', '-D', 'warnings'], { encoding: 'utf8' });
+  const lint = spawnSync('cargo', ['clippy', '-q', ...targets, '--all-targets', '--', '-D', 'warnings'], { encoding: 'utf8' });
   check(lint.status === 0, set, `clippy\n${lint.stderr}`);
-  const test = spawnSync('cargo', ['test', '-q', ...both], { encoding: 'utf8' });
+  const test = spawnSync('cargo', ['test', '-q', ...targets], { encoding: 'utf8' });
   check(test.status === 0, set, `tests\n${test.stdout}${test.stderr}`);
 
   const expected = new Set([program.name, ...always, ...[...on].filter((n) => n.startsWith('dep:')).map((n) => n.slice(4))]);
   // Twice, because the tools may use the events.
   for (const crate of [...custom, ...custom]) if (expected.has(crate.name)) used(crate).forEach((name) => expected.add(name));
   const tree = cargo('tree', ...args, '-e', 'normal', '--prefix', 'none', '--format', '{p}');
-  const held = new Set(tree.split('\n').map((line) => line.split(' ')[0]).filter((name) => own.has(name)));
+  const held = new Set(tree.split('\n').map((line) => line.split(' ')[0]).filter((name) => tracked.has(name)));
   for (const name of held.difference(expected)) check(false, set, `the program holds ${name}`);
   for (const name of expected.difference(held)) check(false, set, `the program lacks ${name}`);
   // Only the feature for OCI artifacts may bring code that reads archives. A project without that feature

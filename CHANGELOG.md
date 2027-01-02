@@ -4,7 +4,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and 
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 An entry that starts with **Breaking:** changes an interface that generated projects depend on, so a project has to
-change when it takes that version. The update script of a project lists these entries.
+change when it updates its `mcpref-*` crate versions.
 
 ## [Unreleased]
 
@@ -13,11 +13,10 @@ change when it takes that version. The update script of a project lists these en
 - `mcpref_server::App`, the entry point of the server's library: the program's crate of a project gives it the name, the
   namespace, the description, the version, and the tools, events, and features to register. Generated projects depend on
   this interface. From now on, a change to it is an entry that starts with **Breaking:**.
-- A project records the template's crates in `template.toml`, and its `just check` fails when one of them was changed,
-  added to, or removed.
-- `scripts/update-template.mjs` replaces the template's crates of a project from a newer copy of the template, and says
-  what is left to do by hand. Each project has a skill, `update-template`, that leads an agent through it on a branch.
-- A page on how to take an update from the template.
+- `scripts/publish-crates.sh` (and `just publish-crates`) publishes the 23 reusable `mcpref-*` crates to crates.io in
+  dependency order, skipping already-published versions and handling HTTP 429 rate limits automatically.
+- A page on how to take an update from the template, and an `update-template` skill in each generated project that
+  bumps the `mcpref-*` versions in `Cargo.toml`, runs `cargo update`, and checks the project on a branch.
 - Seven reference pages, one for each of these features: HTTP, authorization, traces and metrics, tools, tasks, events,
   and webhooks. Each lists the options, the limits, and the errors of its feature. A project gets the pages of the
   features that it chose.
@@ -27,10 +26,11 @@ change when it takes that version. The update script of a project lists these en
 - The rule on when to run `just check`, `just gate`, and `just release` is gone. One rule remains: run `just gate`
   once on the finished work, before it merges to `main`. The Git hooks, `just hooks`, and `scripts/check-hooks.sh`
   are removed, also from generated projects. ADR-017 records it and supersedes ADR-015.
-- A generated project keeps every crate of the template, under the name and with the bytes that the template has. The
-  program, and the owner's choices, tools, and events are in crates with the project's name. Before, generation renamed
-  and formatted every crate, and removed those that were not chosen. A project that was made that way cannot take an
-  update. The page on updates says what its owner can do.
+- The 23 reusable `mcpref-*` crates are published to crates.io (removing `publish = false` from their manifests), and
+  generated projects no longer copy `crates/mcpref-*` folders or track them with `template.toml`. Instead, generated
+  projects hold only their own crates (`<name>`, `<name>-custom`, `<name>-custom-events`) and depend on `mcpref-*` by
+  version through Cargo. `scripts/check-template-crates.mjs` and `scripts/update-template.mjs` are removed. ADR-018
+  records this and supersedes ADR-014.
 - The features `content-oci` and `content-oci-fetch`, for OCI artifacts that an operator names. They serve nothing yet.
   `mcpref-content-oci` has the digest that names an artifact, and checks bytes against it.
 - `mcpref-content-oci` reads an OCI layout folder: it finds the manifest by its digest, checks every blob against its

@@ -9,7 +9,6 @@ repository.workspace = true
 readme = "../../README.md"
 keywords = ["mcp", "server", "protocol"]
 categories = ["network-programming"]
-publish = false
 
 [features]
 # Lets skopeo fetch an artifact from a registry. Without it, the crate starts no other program.

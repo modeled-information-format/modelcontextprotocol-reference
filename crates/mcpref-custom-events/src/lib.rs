@@ -8,3 +8,12 @@ pub use mcpref_events::Timestamp;
 mcpref_events::events! {
     // One line for each file, such as `incident_opened,`.
 }
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn registers_events() {
+        let mut registry = mcpref_events::Registry::new();
+        super::register(&mut registry);
+    }
+}

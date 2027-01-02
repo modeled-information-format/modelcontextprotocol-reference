@@ -21,6 +21,21 @@ const OWN: &[fn(App) -> App] = &[
 
 /// The server, with this project's name and everything that it adds.
 pub fn app() -> App {
+    build(OWN)
+}
+
+fn build(own: &[fn(App) -> App]) -> App {
     let app = App::new(NAMESPACE, NAME, DESCRIPTION, env!("CARGO_PKG_VERSION"));
-    OWN.iter().fold(app, |app, add| add(app))
+    own.iter().fold(app, |app, add| add(app))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn applies_project_additions() {
+        let built = build(&[|app| app]);
+        assert_eq!(built.name(), NAME);
+    }
 }

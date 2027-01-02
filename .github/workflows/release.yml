@@ -52,10 +52,24 @@ jobs:
       - uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
         with:
           tool: cargo-generate@0.26.1
+      # A tag starts this workflow and publish.yml at the same time. Both run
+      # this check first so no GitHub Release becomes public when the crates
+      # cannot follow. A rehearsal only reports.
+      - name: Check that every crate can be published
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "push" ] && [[ "$REF" == refs/tags/v* ]]; then
+            scripts/check-publishable.sh
+          else
+            scripts/check-publishable.sh --report
+          fi
       # A tag may point at a commit that never passed CI. This level holds every check.
       - run: just release
       - name: Check the version and the changelog
-        if: startsWith(github.ref, 'refs/tags/')
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
         env:
           TAG: ${{ github.ref_name }}
         run: |
@@ -101,6 +115,7 @@ jobs:
           sbom-path: dist/sbom.cdx.json
 
   verify:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
     needs: attest
     runs-on: ubuntu-latest
     permissions:
@@ -127,6 +142,7 @@ jobs:
           [ "$count" -eq "$EXPECTED" ]
 
   publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
     needs: verify
     runs-on: ubuntu-latest
     permissions:
