@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # Publish the reusable template crates (all crates/mcpref-* except
-# mcpref-conformance, mcpref-custom, and mcpref-custom-events) to crates.io
-# from a temporary staged copy. Leaves repository Cargo.toml files untouched,
-# skips crate versions already present in the crates.io index, publishes in
+# mcpref-conformance, mcpref-custom, and mcpref-custom-events) to crates.io.
+# Skips crate versions already present in the crates.io index, publishes in
 # topological dependency order, and automatically waits out crates.io HTTP 429
 # rate limits (such as the 10-minute new-crate throttle) until every crate is
 # published.
@@ -18,9 +17,9 @@ usage() {
     cat <<'EOF'
 usage: scripts/publish-crates.sh [OPTIONS]
 
-Publish the reusable template crates to crates.io from a temporary staged copy.
-Excludes mcpref, mcpref-conformance, mcpref-custom, and mcpref-custom-events.
-Repository Cargo.toml files keep `publish = false` and are never modified.
+Publish the 23 reusable template crates to crates.io.
+Excludes mcpref, mcpref-conformance, mcpref-custom, and mcpref-custom-events
+(which keep `publish = false`).
 
 In live mode, crates are published one by one in topological dependency order.
 When crates.io returns HTTP 429 (rate limit), the script parses the
@@ -31,7 +30,7 @@ Authenticate before a live publish with `cargo login` or CARGO_REGISTRY_TOKEN.
 
 Options:
   --dry-run              Verify packaging and resolution without uploading (default: off)
-  --allow-dirty          Stage from the working tree with uncommitted changes (default: off)
+  --allow-dirty          Allow uncommitted working-tree changes (default: off)
   --no-verify            Pass --no-verify to cargo publish (default: off)
   --exclude CRATE        Exclude an additional crate; repeat for multiple crates
   --registry NAME        Publish to a named Cargo registry instead of crates.io
@@ -106,9 +105,7 @@ is_published_on_crates_io() {
 # Print selected crates in topological dependency order (dependencies first),
 # including dev-dependencies so crates such as mcpref-testkit publish first.
 topo_order() {
-    local manifest="$1"
-    shift
-    cargo metadata --manifest-path "$manifest" --no-deps --format-version 1 |
+    cargo metadata --no-deps --format-version 1 |
         node -e '
 const data = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
 const selected = new Set(process.argv.slice(1));
@@ -280,20 +277,12 @@ target_dir="$(scripts/build-folder.sh)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-if [ "$allow_dirty" -eq 0 ]; then
-    git archive HEAD -- Cargo.toml Cargo.lock README.md LICENSE crates | tar -x -C "$work"
-else
-    cp -R Cargo.toml Cargo.lock README.md LICENSE crates "$work/"
-    find "$work/crates" -name target -type d -prune -exec rm -rf {} +
-    find "$work/crates" -name .DS_Store -delete
-fi
-
 excludes=(mcpref mcpref-conformance mcpref-custom mcpref-custom-events ${extra_excludes[@]+"${extra_excludes[@]}"})
 candidates=()
 skipped=()
 index_body="$work/index.jsonl"
 
-for dir in "$work"/crates/mcpref-*; do
+for dir in crates/mcpref-*; do
     [ -d "$dir" ] || continue
     crate="$(basename "$dir")"
     if in_list "$crate" "${excludes[@]}"; then
@@ -304,9 +293,6 @@ for dir in "$work"/crates/mcpref-*; do
         excludes+=("$crate")
         continue
     fi
-    manifest="$dir/Cargo.toml"
-    sed -i.bak '/^publish = false$/d' "$manifest"
-    rm -f "$manifest.bak"
     candidates+=("$crate")
 done
 
@@ -323,7 +309,7 @@ fi
 to_publish=()
 while IFS= read -r crate; do
     [ -n "$crate" ] && to_publish+=("$crate")
-done < <(topo_order "$work/Cargo.toml" "${candidates[@]}")
+done < <(topo_order "${candidates[@]}")
 
 action="publish"
 if [ "$dry_run" -eq 1 ]; then
@@ -336,10 +322,13 @@ printf 'Ready to %s %d crate(s) at version %s to %s (in dependency order):\n' \
 printf '  %s\n' "${to_publish[@]}"
 
 if [ "$dry_run" -eq 1 ]; then
-    cmd=(cargo publish --manifest-path "$work/Cargo.toml" --workspace --allow-dirty --dry-run --target-dir "$target_dir")
+    cmd=(cargo publish --workspace --dry-run --target-dir "$target_dir")
     for crate in "${excludes[@]}"; do
         cmd+=(--exclude "$crate")
     done
+    if [ "$allow_dirty" -eq 1 ]; then
+        cmd+=(--allow-dirty)
+    fi
     if [ "$no_verify" -eq 1 ]; then
         cmd+=(--no-verify)
     fi
@@ -383,7 +372,10 @@ for crate in "${to_publish[@]}"; do
         fi
 
         printf '[%d/%d] Publishing %s %s...\n' "$idx" "$total" "$crate" "$version"
-        cmd=(cargo publish --manifest-path "$work/Cargo.toml" -p "$crate" --allow-dirty --target-dir "$target_dir")
+        cmd=(cargo publish -p "$crate" --target-dir "$target_dir")
+        if [ "$allow_dirty" -eq 1 ]; then
+            cmd+=(--allow-dirty)
+        fi
         if [ "$no_verify" -eq 1 ]; then
             cmd+=(--no-verify)
         fi

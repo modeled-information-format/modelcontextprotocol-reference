@@ -11,7 +11,7 @@ server from it and keep only the features they need. Read `README.md`, then `doc
 
 | Path | Holds |
 |---|---|
-| `crates/` | One crate for each feature. A generated project keeps each one that it gets with its `mcpref-` name and its files. Only the program's crate, `mcpref`, and the two `custom` crates take the project's name, and only they hold a project's choices |
+| `crates/` | One crate for each feature. The 23 reusable `mcpref-*` crates are published on crates.io, and generated projects pull them through Cargo (ADR-018). Only the program's crate, `mcpref`, and the two `custom` crates are kept and renamed in a generated project |
 | `docs/specs/reference-server/` | The accepted requirements, design, and tasks |
 | `docs/adr/` | Decision records |
 | `scripts/` | What the task runner and the workflows run |

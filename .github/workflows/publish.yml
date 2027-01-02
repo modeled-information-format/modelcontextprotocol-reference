@@ -1,0 +1,358 @@
+name: Publish to crates.io
+
+# crates.io Trusted Publishing (OIDC) — no long-lived registry token —
+# followed by SLSA provenance attestation of the exact .crate bytes the
+# registry serves.
+#
+# A workspace member with `publish = false` (`mcpref`, `mcpref-conformance`,
+# `mcpref-custom`, `mcpref-custom-events`) is excluded from publishing; every
+# reusable `mcpref-*` crate omits `publish = false` and is published (ADR-018).
+#
+# One-time setup per crate: crates.io -> crate Settings -> Trusted Publishing ->
+# add repo `modeled-information-format/modelcontextprotocol-reference`, workflow
+# `publish.yml`, environment `release`. Trusted Publishing can be configured
+# only for a crate that already exists on crates.io, so the owner publishes the
+# first version of any new crate by hand with `scripts/publish-crates.sh`: see
+# "Publish a new crate for the first time" in docs/how-to/release.md.
+#
+# Only the push of a version tag publishes. A run started by hand is a rehearsal
+# on any ref, a tag too. To repeat a publish that failed, re-run the run that
+# the tag started: `gh run rerun <run-id> --failed`.
+#
+# Each job is skipped while the repository is private, and Actions is off in its
+# settings too (ADR-005).
+
+"on":
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  guard:
+    name: Publish Gate
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    outputs:
+      publishable: ${{ steps.gate.outputs.publishable }}
+      publishable-names: ${{ steps.gate.outputs.publishable-names }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # stable
+        with:
+          toolchain: stable
+
+      # A tag starts this workflow and release.yml at the same time. Both run
+      # this check first so nothing becomes public when the crates cannot follow.
+      # A rehearsal only reports.
+      - name: Check that every crate can be published
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "push" ] && [[ "$REF" == refs/tags/v* ]]; then
+            scripts/check-publishable.sh
+          else
+            scripts/check-publishable.sh --report
+          fi
+
+      - name: Read package.publish from cargo metadata
+        id: gate
+        run: |
+          set -euo pipefail
+          NAMES="$(scripts/check-publishable.sh --list)"
+          PUBLISHABLE="$(jq -r 'length > 0' <<<"$NAMES")"
+          echo "publishable=${PUBLISHABLE}" >>"$GITHUB_OUTPUT"
+          echo "publishable-names=${NAMES}" >>"$GITHUB_OUTPUT"
+          echo "publishable: ${PUBLISHABLE} (${NAMES})"
+
+  publish:
+    name: Publish to crates.io
+    needs: [guard]
+    if: ${{ !github.event.repository.private && needs.guard.outputs.publishable == 'true' }}
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      # OIDC for crates.io Trusted Publishing and .crate attestation signing
+      id-token: write
+      # Provenance attestation for the published .crate
+      attestations: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # stable
+        with:
+          toolchain: stable
+
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@fa9a24974447b01f323a039fb99616ba813a2037 # v2.91.10
+        with:
+          tool: cargo-deny@0.22.1
+          fallback: none
+
+      # cargo publish ships the Cargo.toml version regardless of the tag;
+      # publishing is irreversible, so a mismatch (or a stale internal
+      # mcpref-* pin) must fail before publish.
+      - name: Assert tag version matches Cargo.toml
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          TAG_VERSION="${REF#refs/tags/v}"
+          CARGO_VERSION="$(scripts/manifest-version.sh)"
+          if [ "$TAG_VERSION" != "$CARGO_VERSION" ]; then
+            echo "::error::tag v${TAG_VERSION} does not match Cargo.toml version ${CARGO_VERSION}"
+            exit 1
+          fi
+          awk -F'"' '/^\[/ { table = $1 }
+            /^version *=/ && table == "[workspace.package]" { version = $2 }
+            /^version *=/ && table ~ /^\[workspace\.dependencies\.mcpref-/ { pin[table] = $2 }
+            END {
+              for (table in pin) {
+                n++
+                if (pin[table] != version) {
+                  print "::error::" table " has " pin[table] ", not " version
+                  bad = 1
+                }
+              }
+              if (!n || version == "") {
+                print "::error::no workspace version or mcpref-* pin found"
+                bad = 1
+              }
+              exit bad
+            }' Cargo.toml
+
+      - name: List package contents
+        env:
+          NAMES: ${{ needs.guard.outputs.publishable-names }}
+        run: |
+          set -euo pipefail
+          while IFS= read -r name; do
+            [ -n "$name" ] || continue
+            echo "=== ${name} ==="
+            cargo package -p "$name" --list --allow-dirty
+          done < <(jq -r '.[]' <<<"$NAMES")
+
+      - name: Run pre-publish checks
+        # A published version cannot be replaced, and a tag may point at a commit
+        # that was never tested, so the tests and cargo-deny run here too.
+        run: |
+          set -euo pipefail
+          cargo test --workspace --all-features --locked
+          cargo deny check
+
+      # Packaging verification for an interdependent workspace: a bare
+      # `cargo package --workspace` fails before dependencies are live on
+      # crates.io, whereas `cargo publish --workspace --dry-run` stages each
+      # crate into a local scratch registry in dependency order.
+      - name: Dry run publish
+        run: |
+          set -euo pipefail
+          cargo publish --workspace --dry-run --allow-dirty
+
+      # Trusted Publishing (OIDC): no long-lived registry token. The token
+      # exchange is workflow-scoped (this repo/workflow/environment), not
+      # per-crate — crates.io authorizes each individual `cargo publish` call
+      # against that crate's own Trusted Publishing linkage.
+      - name: Authenticate with crates.io
+        id: auth
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+
+      # cargo publish is non-atomic and re-publishing an already-live exact
+      # version errors — so a re-run after a partial failure skips members
+      # already present on crates.io at this version.
+      - name: Resolve unpublished members
+        id: unpublished
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          NAMES: ${{ needs.guard.outputs.publishable-names }}
+        run: |
+          set -euo pipefail
+          META="$(cargo metadata --no-deps --locked --format-version 1)"
+          UNPUBLISHED_FILE="${RUNNER_TEMP}/unpublished.txt"
+          : >"$UNPUBLISHED_FILE"
+          while IFS= read -r name; do
+            [ -n "$name" ] || continue
+            VERSION="$(jq -r --arg n "$name" '.packages[] | select(.name == $n) | .version' <<<"$META")"
+            if curl -fsS -A "${name}-publish-check" \
+              "https://crates.io/api/v1/crates/${name}/${VERSION}" \
+              >/dev/null 2>&1; then
+              echo "::notice::${name}@${VERSION} already on crates.io — skipping"
+            else
+              printf '%s\n' "$name" >>"$UNPUBLISHED_FILE"
+            fi
+          done < <(jq -r '.[]' <<<"$NAMES")
+          UNPUBLISHED_JSON="$(jq -R -s -c 'split("\n") | map(select(length > 0))' "$UNPUBLISHED_FILE")"
+          ANY="$(jq -r 'length > 0' <<<"$UNPUBLISHED_JSON")"
+          echo "names=${UNPUBLISHED_JSON}" >>"$GITHUB_OUTPUT"
+          echo "any=${ANY}" >>"$GITHUB_OUTPUT"
+          echo "unpublished: ${UNPUBLISHED_JSON}"
+
+      - name: Publish unpublished workspace members to crates.io
+        if: >-
+          github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+          && steps.unpublished.outputs.any == 'true'
+        # cargo publish across an interdependent workspace can abort mid-plan
+        # while crates.io propagates freshly published dependencies. Each retry
+        # publishes only what is still missing, so the loop converges.
+        env:
+          UNPUBLISHED_NAMES: ${{ steps.unpublished.outputs.names }}
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: |
+          set -euo pipefail
+          args=()
+          while IFS= read -r name; do
+            [ -n "$name" ] || continue
+            args+=(-p "$name")
+          done < <(jq -r '.[]' <<<"$UNPUBLISHED_NAMES")
+          for attempt in 1 2 3 4 5; do
+            if cargo publish --token "$CARGO_REGISTRY_TOKEN" "${args[@]}"; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 5 ]; then
+              echo "publish attempt ${attempt} did not drain the plan; waiting for registry propagation"
+              sleep 60
+            fi
+          done
+          echo "::error::publish plan failed to drain after 5 attempts"
+          exit 1
+
+      # Produce the local comparison .crate files now that publish has finished.
+      # Retries the whole remaining set each pass so crates whose dependencies
+      # appear slightly later in the index still converge regardless of order.
+      - name: Package published crates for byte comparison
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          NAMES: ${{ needs.guard.outputs.publishable-names }}
+        run: |
+          set -euo pipefail
+          remaining="$(jq -r '.[]' <<<"$NAMES")"
+          for pass in 1 2 3 4 5 6; do
+            next_remaining=""
+            while IFS= read -r name; do
+              [ -n "$name" ] || continue
+              if cargo package -p "$name" --allow-dirty; then
+                echo "packaged ${name}"
+              else
+                echo "not yet packageable: ${name} (pass ${pass})"
+                next_remaining="${next_remaining}${name}"$'\n'
+              fi
+            done <<<"$remaining"
+            remaining="$next_remaining"
+            if [ -z "$(tr -d '[:space:]' <<<"$remaining")" ]; then
+              break
+            fi
+            sleep 10
+          done
+          if [ -n "$(tr -d '[:space:]' <<<"$remaining")" ]; then
+            echo "::error::failed to package after 6 passes: $(tr '\n' ' ' <<<"$remaining")"
+            exit 1
+          fi
+
+      # Attest the exact bytes the registry serves, not a local rebuild:
+      # download every publishable crate's .crate from static.crates.io and
+      # assert its SHA-256 matches what Cargo packaged locally.
+      - name: Download published crates from registry
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          NAMES: ${{ needs.guard.outputs.publishable-names }}
+          REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          VERSION="${REF#refs/tags/v}"
+          mkdir -p crates-out
+          while IFS= read -r name; do
+            [ -n "$name" ] || continue
+            CRATE="${name}-${VERSION}.crate"
+            URL="https://static.crates.io/crates/${name}/${CRATE}"
+            downloaded=0
+            # static.crates.io can reject requests without a User-Agent
+            for attempt in 1 2 3 4 5 6; do
+              if curl -fsSL -A "${name}-release-check" \
+                -o "crates-out/${CRATE}" "$URL"; then
+                downloaded=1
+                break
+              fi
+              echo "crate not yet on CDN (attempt ${attempt}); retrying"
+              sleep 10
+            done
+            if [ "$downloaded" -ne 1 ] || [ ! -s "crates-out/${CRATE}" ]; then
+              echo "::error::failed to download ${URL} after 6 attempts"
+              exit 1
+            fi
+            LOCAL="target/package/${CRATE}"
+            if [ ! -f "$LOCAL" ]; then
+              echo "::error::locally packaged crate missing: ${LOCAL}"
+              exit 1
+            fi
+            sha_remote="$(sha256sum "crates-out/${CRATE}" | cut -d' ' -f1)"
+            sha_local="$(sha256sum "$LOCAL" | cut -d' ' -f1)"
+            if [ "$sha_remote" != "$sha_local" ]; then
+              echo "::error::registry crate bytes differ from local package for ${name}"
+              exit 1
+            fi
+          done < <(jq -r '.[]' <<<"$NAMES")
+
+      - name: Attest crate provenance
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: crates-out/*
+
+      # Signed is not verified. Read each crate's attestation back and fail
+      # unless it was signed by this workflow, for this tag, at this commit,
+      # and no crate is missing.
+      - name: Verify crate provenance
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAMES: ${{ needs.guard.outputs.publishable-names }}
+        run: |
+          set -euo pipefail
+          expected="$(jq -r 'length' <<<"$NAMES")"
+          count=0
+          for crate in crates-out/*.crate; do
+            verified=0
+            for attempt in 1 2 3 4 5 6; do
+              if gh attestation verify "$crate" \
+                --repo "$GITHUB_REPOSITORY" \
+                --signer-workflow "${GITHUB_REPOSITORY}/.github/workflows/publish.yml" \
+                --source-ref "$GITHUB_REF" \
+                --source-digest "$GITHUB_SHA" \
+                --predicate-type https://slsa.dev/provenance/v1; then
+                verified=1
+                break
+              fi
+              echo "attestation not verified (attempt ${attempt}); retrying"
+              sleep 10
+            done
+            if [ "$verified" -ne 1 ]; then
+              echo "::error::no valid provenance attestation for ${crate}"
+              exit 1
+            fi
+            count=$((count + 1))
+          done
+          if [ "$count" -ne "$expected" ]; then
+            echo "::error::expected ${expected} crate(s), verified ${count}"
+            exit 1
+          fi
+          echo "verified provenance for ${count} crate(s)"

@@ -2,7 +2,7 @@
 id: 2d379e14-e088-40a4-97ef-b4c18c02d7cd
 type: semantic
 created: '2026-12-31T20:00:00Z'
-modified: '2026-12-31T20:00:00Z'
+modified: '2027-01-02T02:25:00Z'
 namespace: reference/mcp-server
 diataxis_type: reference
 title: "Names of the template"
@@ -43,14 +43,12 @@ The template's crates are the same in every project, so their names are too.
 
 | Place | Name | Who sees it | Set in |
 |---|---|---|---|
-| The folders of the template's crates | `crates/mcpref-core`, `crates/mcpref-server`, and each other folder whose name starts with `mcpref-` | Developers | The template |
-| The packages in `Cargo.toml` and `Cargo.lock` | `mcpref-core` and so on | Developers | The template |
-| The crates in Rust code | `mcpref_core`, `mcpref_tools`, and so on, as in `use mcpref_core::Caller` | Developers | The template |
-| The crates in the `justfile` | `-p mcpref-core` and so on | Developers | `template/setup.mjs`, when the project is made |
-| The target of each line of the [log](logs.md), inside the program | `mcpref::event` | Nobody. The lines of the log do not hold it | `crates/mcpref-core/src/log.rs` |
-| The scope of each trace | `mcpref` | Whoever reads the traces | `crates/mcpref-telemetry/src/traces.rs` |
-| The sample tools, with the feature `example` | `mcpref_save_note`, `mcpref_list_notes` | Clients | `crates/mcpref-example/src/lib.rs` |
-| The sample program of the server crate, which only that crate's tests start | `mcpref-server`, which calls itself `mcpref` | Nobody. A project does not build it | `crates/mcpref-server/src/main.rs` |
+| The packages in `Cargo.toml` and `Cargo.lock` | `mcpref-server`, `mcpref-core`, and the other published crates for chosen features | Developers | Crates.io dependencies from the template |
+| The crates in Rust code | `mcpref_core`, `mcpref_tools`, and so on, as in `use mcpref_core::Caller` | Developers | The published template crates |
+| The target of each line of the [log](logs.md), inside the program | `mcpref::event` | Nobody. The lines of the log do not hold it | `mcpref-core` (`src/log.rs`) |
+| The scope of each trace | `mcpref` | Whoever reads the traces | `mcpref-telemetry` (`src/traces.rs`) |
+| The sample tools, with the feature `example` | `mcpref_save_note`, `mcpref_list_notes` | Clients | `mcpref-example` (`src/lib.rs`) |
+| The sample program of the server crate, which only that crate's tests start | `mcpref-server`, which calls itself `mcpref` | Nobody. A project does not build it | `mcpref-server` (`src/main.rs`) |
 
 ## What takes the name of the project
 

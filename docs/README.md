@@ -37,6 +37,9 @@ temporal:
 | [Requirements: immutable crates](specs/immutable-crates/requirements.md) | What generation, the check, and the update must do so that a project takes fixes without a merge |
 | [Design: immutable crates](specs/immutable-crates/design.md) | How the program's crate, the record, the check, and the update are built |
 | [Tasks: immutable crates](specs/immutable-crates/tasks.md) | Six phases, from the decision record to the pages |
+| [Requirements: published crates](specs/published-crates/requirements.md) | What generation, scripts, manifests, and docs must do so projects pull `mcpref-*` from crates.io |
+| [Design: published crates](specs/published-crates/design.md) | How the template, scripts, and update flow work with crates.io dependencies |
+| [Tasks: published crates](specs/published-crates/tasks.md) | Five phases, from ADR-018 to verification |
 
 ## Tutorial
 
@@ -68,7 +71,7 @@ temporal:
 | [Tell clients about events](how-to/publish-events.md) | Let clients hear what happens in another system |
 | [Send events to webhooks](how-to/send-events-to-webhooks.md) | Let the server call an address that the client names |
 | [Add a feature](how-to/add-a-feature.md) | Add a crate that can be turned on and off, such as an extension |
-| [Take an update from the template](how-to/update-from-the-template.md) | Replace the template's crates in a project with newer ones |
+| [Take an update from the template](how-to/update-from-the-template.md) | Update a project's `mcpref-*` crate dependencies to a newer version |
 | [Release a version](how-to/release.md) | Run the release level with the pull request of the release, then tag |
 
 ## Explanation
@@ -115,7 +118,8 @@ temporal:
 | [ADR-011](adr/ADR-011-feature-loads-artifacts-named-by-argument.md) | An optional feature loads OCI artifacts named by argument | Accepted |
 | [ADR-012](adr/ADR-012-operator-maps-artifact-content.md) | The operator maps the content of an artifact | Accepted |
 | [ADR-013](adr/ADR-013-clients-mount-artifacts-at-run-time.md) | A client may mount an artifact at run time, within the operator's limits | Accepted |
-| [ADR-014](adr/ADR-014-template-crates-are-immutable.md) | A project never edits the template's crates. It amends ADR-004 | Accepted |
+| [ADR-014](adr/ADR-014-template-crates-are-immutable.md) | A project never edits the template's crates. It amends ADR-004 | Superseded by ADR-018 |
 | [ADR-015](adr/ADR-015-three-levels-of-checks.md) | Three levels of checks, with the longest before a release only | Superseded by ADR-017 |
 | [ADR-016](adr/ADR-016-run-time-mounting-over-http-for-a-server-with-one-copy.md) | Run-time mounting over HTTP for a server with one copy. It amends ADR-013 | Accepted |
 | [ADR-017](adr/ADR-017-checks-are-tools-and-one-run-precedes-a-merge.md) | The checks are tools, and one run of `just gate` precedes a merge. It supersedes ADR-015 | Accepted |
+| [ADR-018](adr/ADR-018-generated-projects-use-published-crates.md) | Generated projects depend on published crates from crates.io. It supersedes ADR-014 | Accepted |

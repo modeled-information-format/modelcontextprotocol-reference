@@ -9,7 +9,6 @@ repository.workspace = true
 readme = "../../README.md"
 keywords = ["mcp", "server", "protocol"]
 categories = ["network-programming"]
-publish = false
 
 # The program of the template itself, with sample values, which the tests of this crate start. The program of
 # a project is built by a crate of its own, which calls `App`.

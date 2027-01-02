@@ -2,7 +2,7 @@
 id: 5eee29ba-e461-49e1-9b88-bb3475771565
 type: procedural
 created: '2027-01-01T02:13:53Z'
-modified: '2027-01-01T06:30:00Z'
+modified: '2027-01-02T07:30:00Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "Runbook: release a version"
@@ -27,6 +27,8 @@ relationships:
     target: /adr/ADR-015-three-levels-of-checks.md
   - type: relates-to
     target: /adr/ADR-017-checks-are-tools-and-one-run-precedes-a-merge.md
+  - type: relates-to
+    target: /adr/ADR-018-generated-projects-use-published-crates.md
 ontology:
   '@type': OntologyReference
   id: mif-docs
@@ -63,6 +65,44 @@ Have these before you start:
 - The `gh` command, signed in with an account that can open a pull request here
 - A Git signing key, because every commit and tag is signed
 - A clean worktree on a branch from the current `main`. Run `git status --short`: it prints nothing
+- For crates.io publishing: every reusable `mcpref-*` crate already exists on crates.io and has Trusted Publishing set
+  up for `modeled-information-format/modelcontextprotocol-reference`, workflow `publish.yml`, environment `release`.
+  Trusted Publishing cannot publish a crate for the first time (see
+  [Publish a new crate for the first time](#publish-a-new-crate-for-the-first-time))
+
+### Publish a new crate for the first time
+
+Every reusable `mcpref-*` crate omits `publish = false` and is published to crates.io
+([ADR-018](../adr/ADR-018-generated-projects-use-published-crates.md)); `mcpref`, `mcpref-conformance`, `mcpref-custom`,
+and `mcpref-custom-events` keep `publish = false` and are never published. The `publish.yml` workflow reads publishable
+crates from `cargo metadata` and publishes them with crates.io Trusted Publishing (OIDC).
+
+Before tagging, check that every reusable crate is already on crates.io and depends on no unpublished workspace crate:
+
+```bash
+just check-publishable
+```
+
+If `just check-publishable` reports a crate that is not on crates.io yet:
+
+1. Create a short-lived crates.io token with the `publish-new` scope and run `cargo login` (or set
+   `CARGO_REGISTRY_TOKEN`).
+2. Rehearse and then publish the missing crate(s):
+
+   ```bash
+   just publish-crates --dry-run
+   just publish-crates
+   ```
+
+   `scripts/publish-crates.sh` skips versions already on crates.io, publishes in dependency order, and waits out
+   crates.io HTTP 429 rate limits automatically.
+3. Run `cargo logout` and revoke the token at <https://crates.io/settings/tokens>.
+4. On crates.io, open **Settings > Trusted Publishing** for each new crate and add:
+   - Repository owner: `modeled-information-format`
+   - Repository name: `modelcontextprotocol-reference`
+   - Workflow filename: `publish.yml`
+   - Environment: `release`
+5. Re-run `just check-publishable` and confirm it prints `every crate to publish can be published`.
 
 ## 3. Detection
 
@@ -103,7 +143,8 @@ Do the steps in order. Go on only when a step gives its expected result. `X.Y.Z`
    each crate of this project under `[workspace.dependencies]`. Then run `cargo check --workspace`, which
    updates `Cargo.lock`.
 
-   Expected result: `scripts/manifest-version.sh` prints `X.Y.Z`.
+   Expected result: `scripts/manifest-version.sh` prints `X.Y.Z`, and `just check-versions` confirms every
+   `mcpref-*` pin matches `X.Y.Z`.
 
 3. **Move the entries in the changelog.** In `CHANGELOG.md`, add the heading `## [X.Y.Z] - YYYY-MM-DD` below
    `## [Unreleased]`, so that the entries are under the new heading.
@@ -150,17 +191,29 @@ Do the steps in order. Go on only when a step gives its expected result. `X.Y.Z`
    Expected result: `git diff --quiet HEAD origin/main` exits 0, so `main` holds what the release level
    checked.
 
-8. **Tag, on the owner's separate yes for the tag.**
+8. **Tag, on the owner's separate yes for the tag.** First run `just check-publishable` and `cargo deny check` so
+   nothing starts if a crate is missing on crates.io or a dependency was yanked.
 
    ```bash
+   just check-publishable
+   cargo deny check
    git tag -s vX.Y.Z -m "vX.Y.Z" origin/main
    git push origin vX.Y.Z
    ```
 
-   Expected result: the workflow `release` starts. It runs `just release` again, compares the tag with the
-   version, packs the source, attests it, verifies the attestations, and publishes the release.
+   Expected result: two workflows start in parallel:
 
-   While the repository is private, GitHub Actions is off and each job of the workflow is skipped. Then the
+   - `release.yml` checks publishability, runs `just release`, compares the tag with the version, packs the source,
+     attests it, verifies the attestations, and publishes the GitHub Release.
+   - `publish.yml` checks publishability, verifies the version and pins, runs tests and `cargo deny check`, publishes
+     the publishable workspace crates via Trusted Publishing (OIDC), downloads each `.crate` from crates.io, compares
+     its SHA-256 against the local package, and attests and verifies SLSA provenance.
+
+   A run started by hand (`workflow_dispatch`) is a rehearsal on any ref, including a tag: it publishes, signs, and
+   attests nothing. To retry a failed `publish.yml` run for a tag, re-run the tag's run with
+   `gh run rerun <run-id> --failed` (it skips crates already on crates.io at that version).
+
+   While the repository is private, GitHub Actions is off and each job of both workflows is skipped. Then the
    tag is the release, and nothing is published.
 
 ## 6. Escalation
@@ -168,7 +221,7 @@ Do the steps in order. Go on only when a step gives its expected result. `X.Y.Z`
 Stop and ask the owner, who decides each of these:
 
 - `just release` fails twice on a fault that you cannot explain
-- A step of the workflow `release` fails after the tag is pushed
+- A step of the workflow `release` or `publish` fails after the tag is pushed
 - The entries under `## [Unreleased]` do not tell you which version is right
 - Anything needs a tag to be moved or deleted
 
@@ -180,12 +233,15 @@ Give the owner the failed step, its output, and the commit.
 
 - `git tag -v vX.Y.Z` shows a good signature
 - `git rev-parse vX.Y.Z^{commit}` and `git rev-parse origin/main` printed the same commit when you tagged
-- Where the workflow runs: `gh release view vX.Y.Z --json isDraft --jq .isDraft` prints `false`, and the
+- Where the workflows run: `gh release view vX.Y.Z --json isDraft --jq .isDraft` prints `false`, and the
   release has three files: the source, its SBOM, and `checksums.txt`
+- Where the workflows run: each reusable `mcpref-*` crate is live on crates.io at `X.Y.Z`, and its served `.crate`
+  file verifies with `gh attestation verify "${NAME}-X.Y.Z.crate" --repo modeled-information-format/modelcontextprotocol-reference`
 
 **Roll back.**
 
 - Before step 7: close the pull request and delete the branch. Nothing else changed
 - After step 7 and before step 8: revert the commit of the release in a pull request of its own
-- After step 8: never move or delete a published tag. Correct the fault and release a new patch version with
-  this runbook. If the workflow failed before it published, the owner decides whether to delete the tag
+- After step 8: never move or delete a published tag, and published crate versions cannot be removed from crates.io.
+  Yank any broken crate version with `cargo yank --version X.Y.Z <crate>`, correct the fault, and release a new patch
+  version with this runbook. If the workflow failed before it published, the owner decides whether to delete the tag

@@ -22,7 +22,7 @@ rust-checks: lint test
 gate:
     just check coverage doc-test msrv deny doc-build
     # only: template
-    just conformance
+    just conformance check-versions test-release-check
     # end: template
     just features --ends
 
@@ -65,7 +65,26 @@ conformance:
 evaluate *OPTIONS:
     node scripts/evaluate.mjs {{OPTIONS}}
 
-# Publish the reusable template crates to crates.io from a staged copy (try `--dry-run` first)
+# Check that every mcpref-* pin in Cargo.toml has the workspace version
+check-versions:
+    @awk -F'"' '/^\[/ { table = $1 } \
+        /^version *=/ && table == "[workspace.package]" { version = $2 } \
+        /^version *=/ && table ~ /^\[workspace\.dependencies\.mcpref-/ { pin[table] = $2 } \
+        END { \
+            for (table in pin) { n++; if (pin[table] != version) { print table " has " pin[table] ", not " version; bad = 1 } } \
+            if (!n || version == "") { print "no version or no pin found"; bad = 1 } \
+            if (!bad) print "all " n " pins have the version " version; \
+            exit bad }' Cargo.toml
+
+# Check that every reusable crate can be published to crates.io
+check-publishable:
+    scripts/check-publishable.sh
+
+# Test check-publishable with invented crates, without the network
+test-release-check:
+    scripts/check-publishable.test.sh
+
+# Publish the reusable template crates to crates.io (try `--dry-run` first)
 publish-crates *OPTIONS:
     scripts/publish-crates.sh {{OPTIONS}}
 
@@ -73,9 +92,6 @@ publish-crates *OPTIONS:
 template:
     scripts/check-template.sh
 # end: template
-
-# In a project, each line below names its crates with `-p`. `just new feature` adds its crate to them. Add a
-# crate that you make by hand to each line too, or no check builds it, and its tests never run.
 
 # Runs every test. The examples in the documentation take long to build, so `gate` runs them, as `doc-test`
 test:
@@ -118,11 +134,9 @@ scripts-lint:
     scripts/check-pins.sh
     git ls-files -z --cached --others --exclude-standard '*.sh' | xargs -0 shellcheck
 
-# The form of every Markdown page, and the crates of the template
+# The form of every Markdown page
 docs-lint:
     npx --yes markdownlint-cli2@0.25.0 '**/*.md' '#target' '#node_modules'
-    # Each crate of the template is as the record says. The template itself has no record
-    node scripts/check-template-crates.mjs
     # only: template
     # Every requirement has a task
     node scripts/check-requirements.mjs

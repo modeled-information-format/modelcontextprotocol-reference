@@ -2,7 +2,7 @@
 id: 20579d8f-5b9f-4f11-8105-5b5993dd659c
 type: procedural
 created: '2026-12-29T13:22:32Z'
-modified: '2027-01-01T00:50:00Z'
+modified: '2027-01-02T02:25:00Z'
 namespace: how-to/mcp-server
 diataxis_type: how-to
 title: "How to create a project from the template"
@@ -64,12 +64,13 @@ Do this when you start a new MCP server. You get a project of your own that hold
    | Namespace | A domain that you control, in reverse, such as `com.example`, with at most 100 characters. Start each part with a letter |
    | Features | What the server can do. [Features](../reference/features.md) explains each one |
 
-   Choose every feature that you may need. The crates of the others stay in the project, but the server leaves them
-   out and never builds them, and no command adds them later. A feature that you have can be left out of each build.
+   Choose every feature that you may need. Cargo downloads only the `mcpref-*` crates for the features you choose, and
+   unchosen features are left out of your server. A feature that you have can still be left out of an individual build.
    [Why the server is built from small crates](../explanation/how-the-server-is-built.md#features-are-chosen-when-you-build) says why.
 
-3. Agree to the command `node template/setup.mjs`. It gives the program and your own crates the project's name,
-   and takes what you did not choose out of the server. It changes no other crate of the template. Read it first if you like: it is in the template's `template` folder.
+3. Agree to the command `node template/setup.mjs`. It removes the template's crate folders, rewrites `mcpref-*`
+   dependencies in `Cargo.toml` to published crates.io versions, gives the program and your own crates the project's
+   name, and removes what you did not choose. Read it first if you like: it is in the template's `template` folder.
    `cargo-generate` then lists every file as `Skipped`. That is expected.
 
    If an answer cannot be used, the script says why. Delete the empty folder that `cargo-generate` leaves
@@ -83,13 +84,10 @@ Do this when you start a new MCP server. You get a project of your own that hold
 
 When `just check` ends without an error, the project is ready for your own code.
 
-The project holds two kinds of crates. Those with the project's name are yours: the program's crate, and the crates
-for your own tools and events. Put your code there. Those whose names start with `mcpref-` are the template's. Do not
-edit, rename, or remove one: `template.toml` records each of them, and `just check` fails when one differs from it. In
-return, the project can [take an update from the template](update-from-the-template.md).
-
-The checks build the crates that the project's `justfile` names with `-p`, and no other. `just new feature` adds
-its crate there. If you add a crate by hand, name it in each of those lines too. Otherwise its tests never run.
+Your project's `crates/` folder holds only your own crates: the program's crate, and (if chosen) the crates for your
+own tools and events. The template's `mcpref-*` crates come from crates.io via `Cargo.toml`, so your project can
+[take an update from the template](update-from-the-template.md) with Cargo. Because the workspace contains only your
+own crates, `just check` and `cargo test --workspace` cover your whole project automatically.
 
 ## Without questions
 

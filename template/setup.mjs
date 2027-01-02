@@ -1,16 +1,15 @@
-// Turns a copy of the template into a project: checks the answers, removes what was not chosen, gives the
-// project's own crates its name, formats them, and writes the record. `cargo generate` runs it through
-// `hook.rhai`, in a temporary copy.
+// Turns a copy of the template into a project: checks the answers, removes the template's crates and every
+// feature that was not chosen, rewrites template crate dependencies to crates.io versions, gives the project's
+// own crates its name, and formats them. `cargo generate` runs it through `hook.rhai`, in a temporary copy.
 //
-// The template's crates keep their names and their files (ADR-014). The answers and the chosen features go
-// into the program's crate, which belongs to the project. The record, `template.toml`, holds the version of the
-// template, the answers, and a digest of each of its crates, so that a check can show that none has changed.
+// A generated project holds only its own crates: the program, `<name>-custom` (when `tools` is chosen), and
+// `<name>-custom-events` (when `events` is chosen). The reusable `mcpref-*` crates come from crates.io via
+// Cargo (ADR-018).
 //
 // exit: 0 ok, 2 an answer cannot be used, 4 a file is not as expected, 5 Cargo failed
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { RECORD, commitOf, digests, recordText, templateCrates } from '../scripts/check-template-crates.mjs';
 
 const PREFIX = 'mcpref';
 // The crates that hold the project's own code: the program, its tools, and its events. They take the
@@ -27,7 +26,7 @@ const KINDS = ['prompts', 'resources', 'skills'];
 // These belong to the template and not to a project made from it.
 const TEMPLATE_ONLY = [
   'cargo-generate.toml', 'template', 'docs/specs', 'docs/adr', 'docs/how-to/create-a-project.md', 'docs/how-to/release.md', 'docs/reference/features.md', 'docs/tutorials', '.github/social-preview.png', '.github/social-preview.svg',
-  '.github/workflows/release.yml', 'scripts/check-new.sh', 'scripts/check-requirements.mjs', 'scripts/check-template.sh', 'scripts/conformance.mjs', 'scripts/evaluate.mjs', 'evaluation',
+  '.github/workflows/publish.yml', '.github/workflows/release.yml', 'scripts/check-new.sh', 'scripts/check-publishable.sh', 'scripts/check-publishable.test.sh', 'scripts/check-requirements.mjs', 'scripts/check-template.sh', 'scripts/conformance.mjs', 'scripts/evaluate.mjs', 'evaluation',
   'scripts/manifest-version.sh', 'scripts/pack-source.sh', 'scripts/publish-crates.sh', 'scripts/release-notes.sh',
 ];
 
@@ -150,10 +149,9 @@ function dropMarked(source, on) {
   }).join('\n').replace(/\n{3,}/g, '\n\n').replace(/\n+$/, '\n');
 }
 
-function removeFeatures(chosen, known) {
+function removeFeatures(chosen, known, crates) {
   const on = closure(chosen, known);
   const off = [...known.keys()].filter((feature) => !on.has(feature));
-  const crates = readCrates();
   const program = `crates/${PROGRAM}`;
   // The server and the program name every crate, and each stays when one of those is gone.
   const hubs = [SERVER, PROGRAM];
@@ -163,17 +161,18 @@ function removeFeatures(chosen, known) {
     before = gone.size;
     for (const [crate, { needs }] of crates) if (!hubs.includes(crate) && needs.some((need) => gone.has(need))) gone.add(crate);
   }
-  // A crate of the template stays, also when no chosen feature needs it. Nothing builds it then.
-  const removed = new Set(OWN.filter((crate) => gone.has(crate)));
-  for (const crate of removed) remove(`crates/${crate}`);
+  // Remove every template crate (they come from crates.io) and any project crate whose feature was not chosen.
+  const keptOwn = new Set(OWN.filter((crate) => !gone.has(crate)));
+  for (const folder of readdirSync('crates')) {
+    if (!keptOwn.has(folder)) remove(`crates/${folder}`);
+  }
   for (const [crate, { tests }] of crates) {
-    if (gone.has(crate) || hubs.includes(crate)) continue;
+    if (!keptOwn.has(crate) || crate === PROGRAM) continue;
     const lost = tests.find((need) => gone.has(need));
     if (lost) throw new Stop(4, `the tests of ${crate} need ${lost}, which was not chosen`, 'report this fault in the template');
   }
 
   const withoutCrates = (toml) => toml.split('\n').filter((line) => !gone.has(/^([\w-]+)\s*[.=]/.exec(line)?.[1])).join('\n');
-  // Only the program's crate changes. The server crate keeps every feature, and the program turns on the chosen ones.
   edit(`${program}/Cargo.toml`, (toml) => withoutCrates(toml)
     .replace(/^\[\[test\]\]\nname = "(\w+)"\nrequired-features = \[([^\]]*)\]\n\n/gm, (block, test, needs) => {
       if (!off.some((feature) => needs.includes(`"${feature}"`))) return block;
@@ -189,20 +188,24 @@ function removeFeatures(chosen, known) {
     .replace(/^# Leaves out a test[^\n]*\n(?!\[\[test\]\])/m, ''));
   edit(`${program}/src/lib.rs`, (source) => off.reduce(dropFeature, source));
 
-  // Cargo warns about a shared dependency that no crate uses.
+  // Keep only the project's own crates in `members`, rewrite kept template crates to crates.io versions
+  // (without `path`), and drop shared dependencies that no crate of this project uses.
   const used = new Set(readdirSync('crates').flatMap((folder) => {
     const toml = read(`crates/${folder}/Cargo.toml`);
     return [...keys(section(toml, 'dependencies')), ...keys(section(toml, 'dev-dependencies'))];
   }));
   edit('Cargo.toml', (toml) => toml
-    .replace(/^ {4}"crates\/([\w-]+)",\n/gm, (line, crate) => (removed.has(crate) ? '' : line))
-    .replace(/^\[workspace\.dependencies\.([\w-]+)\]\n(?:[^\n]+\n)+\n/gm, (block, crate) => (used.has(crate) ? block : ''))
+    .replace(/^ {4}"crates\/([\w-]+)",\n/gm, (line, crate) => (keptOwn.has(crate) ? line : ''))
+    .replace(/^\[workspace\.dependencies\.([\w-]+)\]\n(?:[^\n]+\n)+\n?/gm, (block, crate) => {
+      if (!used.has(crate)) return '';
+      if (keptOwn.has(crate)) return block;
+      return block.replace(/^path = "[^"]+"\n/m, '');
+    })
     .replace(/^\[workspace\.dependencies\]\n(?:[^\n]+\n)+/m, (block) => block.split('\n').filter((line) => {
       const name = /^([\w-]+) =/.exec(line)?.[1];
       return !name || used.has(name);
     }).join('\n')));
-  // The crates of the template that are in the project and that no chosen feature needs.
-  return { on, unbuilt: new Set([...gone].filter((crate) => !removed.has(crate))) };
+  return { on };
 }
 
 function files(folder = '.') {
@@ -213,7 +216,8 @@ function files(folder = '.') {
   });
 }
 
-// The names that the template's crates hold, with `_` for each `-`. A project keeps them as they are.
+// The names that the template's crates hold, with `_` for each `-`. A project keeps them in `Cargo.toml` and
+// `use` statements because those crates come from crates.io under their published names.
 function fixedNames() {
   const names = new Set();
   for (const folder of readdirSync('crates')) {
@@ -247,17 +251,14 @@ function setUp() {
   known.delete('default');
   const answers = readAnswers();
   checkAnswers(answers, known);
-  // Of the template, before anything here changes. The commit is known only when this copy is a Git folder.
-  const version = /^version = "([^"]+)"$/m.exec(section(read('Cargo.toml'), 'workspace.package'))?.[1];
-  if (!version) throw new Stop(4, 'the workspace has no version', 'report this fault in the template');
-  const commit = commitOf('.');
+  // Read crate metadata and fixed template names before deleting the template's crate folders.
+  const crates = readCrates();
+  const fixed = fixedNames();
 
   // The samples include a skill, so the template tests them only with that feature. A project keeps only the
   // folders that it can serve.
   edit(`crates/${PROGRAM}/Cargo.toml`, (text) => text.replace('["content", "skills", "stdio"]', '["content", "stdio"]'));
-  // First, because it needs crates that may be removed.
-  remove(`crates/${PREFIX}-conformance`);
-  const { on, unbuilt } = removeFeatures(answers.features, known);
+  const { on } = removeFeatures(answers.features, known, crates);
   for (const file of files('template/project')) {
     const path = file.slice('template/project/'.length);
     mkdirSync(dirname(path), { recursive: true });
@@ -282,7 +283,6 @@ function setUp() {
 
   for (const file of files('docs')) edit(file, dropIdentity);
   const snake = answers.name.replaceAll('-', '_');
-  const fixed = fixedNames();
   const names = (text) => text.replace(TOKEN, (all, tail, at) => {
     // An image is the project's, also when the rest of its name is that of a crate, as in `--tag mcpref-content`.
     // So is a metric that counts, as `mcpref_tasks_total`: the program gives its own name to each metric.
@@ -293,27 +293,11 @@ function setUp() {
   });
   // An environment variable has the name of the project too, in upper case: `MCPREF_MOUNT` becomes `MY_SERVER_MOUNT`.
   const rename = (text) => names(text).replaceAll(`${PREFIX.toUpperCase()}_`, `${snake.toUpperCase()}_`);
-  // No file of a template crate changes.
-  const isTemplates = (file) => {
-    // `join` builds a path with the separator of the system, which is not `/` everywhere.
-    const crate = /^crates[\\/]([^\\/]+)[\\/]/.exec(file)?.[1];
-    return crate !== undefined && !OWN.includes(crate);
-  };
   // One page lists where the template's name stays in a project, so it keeps that name.
   const isKept = (file) => file === join('docs', 'reference', 'template-names.md');
-  for (const file of files()) if (!isTemplates(file)) edit(file, (text) => (isKept(file) ? dropMarked(text, on) : rename(dropMarked(text, on))));
+  for (const file of files()) edit(file, (text) => (isKept(file) ? dropMarked(text, on) : rename(dropMarked(text, on))));
   const own = OWN.filter((folder) => existsSync(`crates/${folder}`)).map((folder) => folder.replace(PREFIX, answers.name));
   for (const crate of own) renameSync(`crates/${crate.replace(answers.name, PREFIX)}`, `crates/${crate}`);
-  // The checks name the project's crates, and the crates of the template that a chosen feature needs, so that no
-  // other crate is ever built. The server crate is built for the program, with the chosen features alone. Naming
-  // it here would turn all of its features on, and its tests need crates that the project may not have chosen.
-  // Only the project's own code is formatted.
-  const named = (crates) => crates.map((crate) => `-p ${crate}`).join(' ');
-  const checked = named([...own, ...readdirSync('crates').filter((crate) => crate !== SERVER && !own.includes(crate) && !unbuilt.has(crate))]);
-  edit('justfile', (text) => {
-    if (!text.includes('--workspace') || !text.includes('cargo fmt --all')) throw new Stop(4, 'the justfile does not name the whole workspace', 'report this fault in the template');
-    return text.replaceAll('--workspace', checked).replaceAll('cargo fmt --all', `cargo fmt ${named(own)}`);
-  });
 
   // Last, so that nothing above changes the developer's own words.
   const rust = (text) => text.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
@@ -329,15 +313,12 @@ function setUp() {
   // The address of a project that does not exist yet is not known.
   edit('Cargo.toml', (text) => text.replace(/^repository = "[^"]*"/m, 'repository = ""'));
 
-  // The names in the lock file changed. The versions stay as they were tested.
+  // Resolve the project's crates and published `mcpref-*` dependencies in the lock file.
   let lock = cargo('update', '--workspace', '--offline');
   if (!lock.ok) lock = cargo('update', '--workspace');
-  if (!lock.ok) throw new Stop(5, `Cargo could not read the new project: ${lock.why}`, 'install a current stable Rust and try again');
-  const format = cargo('fmt', ...own.flatMap((crate) => ['-p', crate]));
+  if (!lock.ok) throw new Stop(5, `Cargo could not resolve the new project: ${lock.why}`, 'ensure the published mcpref-* crates are reachable on crates.io and try again');
+  const format = cargo('fmt', '--all');
   if (!format.ok) throw new Stop(5, `Cargo could not format the new project: ${format.why}`, 'install rustfmt and try again');
-
-  // Last of all, so that the record holds each crate of the template as the project gets it.
-  writeFileSync(RECORD, recordText({ version, commit, ...answers, crates: digests('.', templateCrates('.')) }));
 }
 
 try {

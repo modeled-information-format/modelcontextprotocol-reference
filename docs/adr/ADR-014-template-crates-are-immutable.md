@@ -7,21 +7,22 @@ tags:
   - template
   - tooling
   - updates
-status: accepted
+status: superseded
 created: 2026-12-31
-updated: 2026-12-31
+updated: 2027-01-02
 author: project owner
 project: modelcontextprotocol-reference
 related:
   - ADR-004-cargo-generate.md
   - ADR-008-script-sets-up-a-project.md
+  - ADR-018-generated-projects-use-published-crates.md
 ---
 
 # ADR-014: A project never edits the template's crates
 
 ## Status
 
-Accepted. The owner chose Option 1, and accepted this text, on 2026-12-31.
+Superseded by [ADR-018](ADR-018-generated-projects-use-published-crates.md) on 2027-01-02, once the 23 reusable `mcpref-*` crates were published to crates.io. Previously accepted on 2026-12-31 (Option 1).
 
 ## Context
 
