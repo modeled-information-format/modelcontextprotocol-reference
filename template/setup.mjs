@@ -221,7 +221,7 @@ function files(folder = '.') {
 function fixedNames() {
   const names = new Set();
   for (const folder of readdirSync('crates')) {
-    if (OWN.includes(folder)) continue;
+    if (OWN.includes(folder) || folder === `${PREFIX}-conformance`) continue;
     names.add(folder.replaceAll('-', '_'));
     for (const file of files(`crates/${folder}`)) {
       for (const [name] of read(file).matchAll(TOKEN)) names.add(name.replaceAll('-', '_'));

@@ -43,7 +43,7 @@ The three commands are tools. Each holds the one before it.
 | Command | Holds | Limit |
 |---|---|---|
 | `just check` | The format, the lints, the tests without the examples in the documentation, and the form of the pages and the scripts | 2 minutes |
-| `just gate` | `check`, then coverage, the minimum Rust version, the licences, the examples in the documentation, the documentation build, the conformance suite, and two feature sets: no feature, and all of them | 15 minutes |
+| `just gate` | `check`, then coverage, the minimum Rust version, the licences, the examples in the documentation, the documentation build, the conformance suite, version-pin and release-check tests, and two feature sets: no feature, and all of them | 15 minutes |
 | `just release` | `gate`, then every feature alone, the container for both processors, `check-new`, the five generated projects, and the list of evidence | None |
 
 - **After a failure, do not start again from the top.** Fix it, then run the failed step, every step whose input

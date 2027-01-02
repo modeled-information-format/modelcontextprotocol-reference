@@ -90,7 +90,7 @@ Previously `scripts/features.mjs` ran `cargo metadata --no-deps` and assumed `mc
 - When `isServerLocal` is true (this template repository), keep running `cargo clippy` and `cargo test` with both
   `-p program` and `-p server`.
 - When `isServerLocal` is false (a generated project), run `cargo clippy` and `cargo test` with `-p program` only.
-- Track `known = new Set(metadata.packages.filter((p) => workspaceMembers.has(p.id) || p.name.startsWith(prefix)).map((p) => p.name))` so `cargo tree` still verifies that only the expected `mcpref-*` crates and custom crates are compiled into the binary for every feature set, and that archive crates are absent when `content-oci` is off.
+- Track `tracked = new Set(metadata.packages.filter((p) => workspaceMembers.has(p.id) || p.name.startsWith(prefix)).map((p) => p.name))` so `cargo tree` still verifies that only the expected `mcpref-*` crates and custom crates are compiled into the binary for every feature set, and that archive crates are absent when `content-oci` is off.
 
 ### `scripts/new.mjs` (3.3, 3.4)
 

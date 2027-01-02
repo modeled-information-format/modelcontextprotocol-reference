@@ -239,6 +239,14 @@ function packageInfo(name) {
   if (!pkg) throw new Stop(4, `cannot find package '${name}' in Cargo metadata`, 'run `cargo check` and try again');
   return pkg;
 }
+function depVersion(ownerName, depName) {
+  const meta = metadata();
+  const owner = packageInfo(ownerName);
+  const node = meta.resolve?.nodes?.find((n) => n.id === owner.id);
+  const dep = node?.deps?.find((d) => d.name === depName || d.pkg.includes(`/${depName}#`) || d.pkg.startsWith(`${depName} `));
+  const pkg = dep ? meta.packages.find((p) => p.id === dep.pkg) : null;
+  return (pkg ?? packageInfo(depName)).version;
+}
 function ensureWorkspaceDep(name, line) {
   const toml = text('Cargo.toml');
   if (new RegExp(`^\\[workspace\\.dependencies\\.${name}\\]$`, 'm').test(toml)) return;
@@ -405,9 +413,9 @@ mod tests {
   insert('Cargo.toml', /^members = \[\n(?: {4}"[^"]+",\n)*/m, `    "${root}",\n`, 'the list of crates');
   // In a minimal generated project, dependencies that no earlier crate used may have been pruned from Cargo.toml.
   ensureWorkspaceDep(`${kitCrate}-core`, `${kitCrate}-core = "${packageInfo(`${kitCrate}-core`).version}"`);
-  ensureWorkspaceDep('rmcp', `rmcp = { version = "=${packageInfo('rmcp').version}", default-features = false, features = ["server"] }`);
-  ensureWorkspaceDep('serde_json', `serde_json = { version = "${packageInfo('serde_json').version}", features = ["preserve_order"] }`);
-  ensureWorkspaceDep('tokio', `tokio = { version = "${packageInfo('tokio').version}", default-features = false, features = ["rt-multi-thread", "sync", "time"] }`);
+  ensureWorkspaceDep('rmcp', `rmcp = { version = "=${depVersion(`${kitCrate}-core`, 'rmcp')}", default-features = false, features = ["server"] }`);
+  ensureWorkspaceDep('serde_json', `serde_json = { version = "${depVersion(`${kitCrate}-core`, 'serde_json')}", features = ["preserve_order"] }`);
+  ensureWorkspaceDep('tokio', `tokio = { version = "${depVersion(`${kitCrate}-core`, 'tokio')}", default-features = false, features = ["rt-multi-thread", "sync", "time"] }`);
   // If a project's justfile still names crates with `-p`, keep it updated too.
   const checked = new RegExp(`-p ${prefix}(?![-\\w])`, 'g');
   if (checked.test(text('justfile'))) changes.set('justfile', text('justfile').replaceAll(checked, `$& -p ${prefix}-${kebab}`));
