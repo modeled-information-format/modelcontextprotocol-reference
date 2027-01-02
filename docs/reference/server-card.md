@@ -2,7 +2,7 @@
 id: 97325ed4-2753-4d0b-a975-af87a3ccef81
 type: semantic
 created: '2026-12-30T04:09:07Z'
-modified: '2026-12-31T19:00:00Z'
+modified: '2027-01-02T03:45:00Z'
 namespace: reference/mcp-server
 diataxis_type: reference
 title: "Server card"
@@ -54,7 +54,7 @@ This is the card of this server, started with that address. The server sends it 
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
   "name": "com.example/mcpref",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A server made from the MCP reference template",
   "remotes": [
     {
