@@ -162,21 +162,8 @@ Met when `just template` generates three projects and each one passes its own ch
 | Finding | Files | Anchor | Assessment |
 |---|---|---|---|
 | Generated projects pass their own checks with no edits | `scripts/check-template.sh` | The whole file | compliant |
-
-**Summary:** The script generates five projects, two more than the decision asks for.
-
-**Action Required:** None.
-
-### 2026-12-29, after the documentation audit
-
-**Status:** Compliant
-
-**Findings:**
-
-| Finding | Files | Anchor | Assessment |
-|---|---|---|---|
 | Generation needs Node | `template/setup.mjs` | The whole file | compliant |
 
-**Summary:** Since ADR-008, generation needs Node as well, against the driver that asks for no other language's tools.
+**Summary:** The script generates five projects, two more than the decision asks for. Since ADR-008, generation needs Node as well, against the driver that asks for no other language's tools.
 
 **Action Required:** None.

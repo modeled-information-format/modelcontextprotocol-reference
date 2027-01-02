@@ -129,21 +129,8 @@ Met when the tests in `crates/mcpref-content/tests/read.rs` pass, and no crate t
 |---|---|---|---|
 | Links, special files, and hidden files are refused | `crates/mcpref-content/src/read.rs` | `check_name`, `serve` | compliant |
 | The crate has no dependencies | `crates/mcpref-content/Cargo.toml` | The whole file | compliant |
-
-**Summary:** The code so far follows the decision.
-
-**Action Required:** None.
-
-### 2026-12-29, after the documentation audit
-
-**Status:** Compliant
-
-**Findings:**
-
-| Finding | Files | Anchor | Assessment |
-|---|---|---|---|
 | No crate that reads content depends on an HTTP client | `crates/mcpref-content/Cargo.toml`, `crates/mcpref-resources/Cargo.toml`, `crates/mcpref-prompts/Cargo.toml`, `crates/mcpref-skills/Cargo.toml` | `[dependencies]` | compliant |
 
-**Summary:** The crates for resources, prompts, and skills came later, and follow the decision too.
+**Summary:** The code follows the decision. The crates for resources, prompts, and skills came later, and follow the decision too.
 
 **Action Required:** None.
