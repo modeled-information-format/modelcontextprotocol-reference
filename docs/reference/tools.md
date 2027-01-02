@@ -328,7 +328,7 @@ For a tool that answers with a [task](tasks.md), the test runs the work of the t
 <!-- only: example -->
 ## Sample tools
 
-The feature `example` adds two tools, from `crates/mcpref-example`. They share a list of notes in memory. The list
+The feature `example` adds two tools, from the `mcpref-example` crate. They share a list of notes in memory. The list
 starts with one note, and is lost when the server stops.
 
 | Tool | Writes | Arguments | Does |

@@ -73,6 +73,37 @@ refuse "" weather "" com.example stdio
 refuse "" weather "A server" "not a domain" stdio
 refuse "invisible character" weather "$(printf 'left \342\200\256 right')" com.example stdio
 
+# The names that the template's crates hold, with `_` for each `-`. A project keeps these in Cargo.toml and
+# `use` statements because those crates come from crates.io under their published names.
+template_crates="$(cd "$work/template/crates" && printf '%s\n' mcpref-* | grep -vxE 'mcpref-(custom|custom-events|conformance)')"
+
+# If the template's version is not yet on crates.io (for example on a release PR before tagging/publishing,
+# or when MCPREF_CHECK_LOCAL=1 is set), patch crates.io in `$work/.cargo/config.toml` (outside every
+# generated project) so generation and checks test the local commit's crates without copying them into projects.
+version="$(scripts/manifest-version.sh)"
+using_local_patch=0
+if [ "${MCPREF_CHECK_LOCAL:-0}" = "1" ]; then
+    using_local_patch=1
+else
+    index_body="$work/mcpref-server.jsonl"
+    code="$(curl -sS -A "modelcontextprotocol-reference-check-template/1.0" --max-time 15 \
+        -o "$index_body" -w '%{http_code}' "https://index.crates.io/mc/pr/mcpref-server" || printf '000')"
+    if [ "$code" != "200" ] || ! jq -s -e --arg v "$version" 'any(.[]; .vers == $v)' "$index_body" >/dev/null 2>&1; then
+        using_local_patch=1
+    fi
+fi
+if [ "$using_local_patch" -eq 1 ]; then
+    mkdir -p "$work/.cargo"
+    {
+        printf '[patch.crates-io]\n'
+        while IFS= read -r crate; do
+            [ -n "$crate" ] || continue
+            printf '%s = { path = "%s/template/crates/%s" }\n' "$crate" "$work" "$crate"
+        done <<<"$template_crates"
+    } >"$work/.cargo/config.toml"
+    echo "note: version $version is not on crates.io yet; patching mcpref-* locally via $work/.cargo/config.toml"
+fi
+
 # Each feature has to give a project with either transport alone, and pages without a mistake in them.
 for transport in stdio http; do
     for feature in $offered; do
@@ -84,9 +115,6 @@ for transport in stdio http; do
 done
 echo "ok: each feature gives a project with stdio alone and with http alone"
 
-# The names that the template's crates hold, with `_` for each `-`. A project keeps these in Cargo.toml and
-# `use` statements because those crates come from crates.io under their published names.
-template_crates="$(cd "$work/template/crates" && printf '%s\n' mcpref-* | grep -vxE 'mcpref-(custom|custom-events|conformance)')"
 {
     echo "$template_crates"
     for crate in $template_crates; do
@@ -185,24 +213,34 @@ check my-small '(mcpref|my[-_]small)[-_](https|auth|example|content(-oci(-fetch)
     git checkout -- crates/my-small-custom/src/lib.rs
     [ -z "$(git status --porcelain | grep -v '^A ' || true)" ] || fail "the unsafe tool of my-small is not gone"
     # `release` runs `gate`, which runs `check`.
-    just release
-    image="check-template-$$"
-    docker build --quiet --tag "$image" . >/dev/null
-    trap 'docker image rm -f "$image" >/dev/null' EXIT
-    meta='"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"check","version":"1"},"io.modelcontextprotocol/clientCapabilities":{}}'
-    call='"name":"my_small_say_hello","arguments":{"text":"hello from the container"}'
-    answer="$(printf '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{%s,%s}}\n' "$call" "$meta" |
-        docker run --rm --interactive --read-only --cap-drop ALL --network none "$image" 2>/dev/null)"
-    case "$answer" in
-        *'"text":"hello from the container"'*'"isError":false'*) echo "ok: a new tool answered from a container" ;;
-        *) fail "the new tool answered: $answer" ;;
-    esac
+    if [ "$using_local_patch" -eq 1 ]; then
+        just gate
+        just features
+        echo "note: skipping container check in my-small while version $version is patched locally"
+    else
+        just release
+        image="check-template-$$"
+        docker build --quiet --tag "$image" . >/dev/null
+        trap 'docker image rm -f "$image" >/dev/null' EXIT
+        meta='"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"check","version":"1"},"io.modelcontextprotocol/clientCapabilities":{}}'
+        call='"name":"my_small_say_hello","arguments":{"text":"hello from the container"}'
+        answer="$(printf '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{%s,%s}}\n' "$call" "$meta" |
+            docker run --rm --interactive --read-only --cap-drop ALL --network none "$image" 2>/dev/null)"
+        case "$answer" in
+            *'"text":"hello from the container"'*'"isError":false'*) echo "ok: a new tool answered from a container" ;;
+            *) fail "the new tool answered: $answer" ;;
+        esac
+    fi
 )
 
 # No page or script may count on the transport that was not chosen.
 generate web-only "A server" com.example http,skills,prompts || fail "$(cat "$work/log")"
 check web-only '(mcpref|web[-_]only)[-_]stdio' '(web-only|--) stdio' 'FEATURES=[a-z,]*(stdio|tools)'
-(cd "$work/web-only" && just container)
+if [ "$using_local_patch" -eq 1 ]; then
+    echo "note: skipping container check in web-only while version $version is patched locally"
+else
+    (cd "$work/web-only" && just container)
+fi
 grep -q -- '--tag web-only-content ' "$work/web-only/content.Dockerfile" || fail "web-only names the image of its content: $(grep -e --tag "$work/web-only/content.Dockerfile")"
 
 # The first feature turns a transport on, so no other is needed.

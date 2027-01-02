@@ -53,7 +53,8 @@ signs the answers.
 
 ## Steps
 
-1. In `crates/mcpref-custom/Cargo.toml`, add this line under `[dependencies]`:
+1. Add `mcpref-input` (at the same version as `mcpref-server`) under `[workspace.dependencies]` in root `Cargo.toml`
+   if it is not already listed, and add this line under `[dependencies]` in `crates/mcpref-custom/Cargo.toml`:
 
    ```toml
    mcpref-input.workspace = true

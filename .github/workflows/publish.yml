@@ -179,7 +179,7 @@ jobs:
 
       # cargo publish is non-atomic and re-publishing an already-live exact
       # version errors — so a re-run after a partial failure skips members
-      # already present on crates.io at this version.
+      # already present in the crates.io sparse index at this version.
       - name: Resolve unpublished members
         id: unpublished
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
@@ -189,16 +189,30 @@ jobs:
           set -euo pipefail
           META="$(cargo metadata --no-deps --locked --format-version 1)"
           UNPUBLISHED_FILE="${RUNNER_TEMP}/unpublished.txt"
+          INDEX_BODY="${RUNNER_TEMP}/index.jsonl"
           : >"$UNPUBLISHED_FILE"
+          index_path() {
+            local lower
+            lower="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
+            case "${#lower}" in
+              1 | 2) printf '%s/%s\n' "${#lower}" "$lower" ;;
+              3) printf '3/%s/%s\n' "${lower:0:1}" "$lower" ;;
+              *) printf '%s/%s/%s\n' "${lower:0:2}" "${lower:2:2}" "$lower" ;;
+            esac
+          }
           while IFS= read -r name; do
             [ -n "$name" ] || continue
             VERSION="$(jq -r --arg n "$name" '.packages[] | select(.name == $n) | .version' <<<"$META")"
-            if curl -fsS -A "${name}-publish-check" \
-              "https://crates.io/api/v1/crates/${name}/${VERSION}" \
-              >/dev/null 2>&1; then
+            PATH_PART="$(index_path "$name")"
+            CODE="$(curl -sS -A "modelcontextprotocol-reference-publish-check" \
+              -o "$INDEX_BODY" -w '%{http_code}' "https://index.crates.io/${PATH_PART}")"
+            if [ "$CODE" = "200" ] && jq -s -e --arg v "$VERSION" 'any(.[]; .vers == $v)' "$INDEX_BODY" >/dev/null; then
               echo "::notice::${name}@${VERSION} already on crates.io — skipping"
-            else
+            elif [ "$CODE" = "200" ] || [ "$CODE" = "404" ]; then
               printf '%s\n' "$name" >>"$UNPUBLISHED_FILE"
+            else
+              echo "::error::crates.io sparse index returned HTTP ${CODE} for ${name}"
+              exit 1
             fi
           done < <(jq -r '.[]' <<<"$NAMES")
           UNPUBLISHED_JSON="$(jq -R -s -c 'split("\n") | map(select(length > 0))' "$UNPUBLISHED_FILE")"
@@ -213,19 +227,51 @@ jobs:
           && steps.unpublished.outputs.any == 'true'
         # cargo publish across an interdependent workspace can abort mid-plan
         # while crates.io propagates freshly published dependencies. Each retry
-        # publishes only what is still missing, so the loop converges.
+        # re-queries the sparse index and publishes only what is still missing,
+        # so the loop converges. Cargo reads CARGO_REGISTRY_TOKEN from env.
         env:
           UNPUBLISHED_NAMES: ${{ steps.unpublished.outputs.names }}
           CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
         run: |
           set -euo pipefail
-          args=()
-          while IFS= read -r name; do
-            [ -n "$name" ] || continue
-            args+=(-p "$name")
-          done < <(jq -r '.[]' <<<"$UNPUBLISHED_NAMES")
+          META="$(cargo metadata --no-deps --locked --format-version 1)"
+          INDEX_BODY="${RUNNER_TEMP}/index-retry.jsonl"
+          index_path() {
+            local lower
+            lower="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
+            case "${#lower}" in
+              1 | 2) printf '%s/%s\n' "${#lower}" "$lower" ;;
+              3) printf '3/%s/%s\n' "${lower:0:1}" "$lower" ;;
+              *) printf '%s/%s/%s\n' "${lower:0:2}" "${lower:2:2}" "$lower" ;;
+            esac
+          }
+          remaining="$(jq -r '.[]' <<<"$UNPUBLISHED_NAMES")"
           for attempt in 1 2 3 4 5; do
-            if cargo publish --token "$CARGO_REGISTRY_TOKEN" "${args[@]}"; then
+            args=()
+            next_remaining=""
+            while IFS= read -r name; do
+              [ -n "$name" ] || continue
+              if [ "$attempt" -gt 1 ]; then
+                VERSION="$(jq -r --arg n "$name" '.packages[] | select(.name == $n) | .version' <<<"$META")"
+                PATH_PART="$(index_path "$name")"
+                CODE="$(curl -sS -A "modelcontextprotocol-reference-publish-check" \
+                  -o "$INDEX_BODY" -w '%{http_code}' "https://index.crates.io/${PATH_PART}")"
+                if [ "$CODE" = "200" ] && jq -s -e --arg v "$VERSION" 'any(.[]; .vers == $v)' "$INDEX_BODY" >/dev/null; then
+                  echo "::notice::${name}@${VERSION} now on crates.io — skipping on retry ${attempt}"
+                  continue
+                elif [ "$CODE" != "200" ] && [ "$CODE" != "404" ]; then
+                  echo "::error::crates.io sparse index returned HTTP ${CODE} for ${name}"
+                  exit 1
+                fi
+              fi
+              args+=(-p "$name")
+              next_remaining="${next_remaining}${name}"$'\n'
+            done <<<"$remaining"
+            if [ "${#args[@]}" -eq 0 ]; then
+              exit 0
+            fi
+            remaining="$next_remaining"
+            if cargo publish "${args[@]}"; then
               exit 0
             fi
             if [ "$attempt" -lt 5 ]; then

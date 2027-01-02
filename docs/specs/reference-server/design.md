@@ -19,6 +19,8 @@ relationships:
     target: /specs/reference-server/requirements.md
   - type: relates-to
     target: /specs/immutable-crates/design.md
+  - type: relates-to
+    target: /specs/published-crates/design.md
 ---
 
 # Design: MCP reference server template
@@ -354,9 +356,11 @@ that a small project does not have.
 
 `cargo-generate` cannot bring later fixes into a project it created. The README says so.
 
-[ADR-014](../../adr/ADR-014-template-crates-are-immutable.md) amends this part. The script no longer renames or removes
-a crate of the template, and a project takes later fixes of those crates with a script of its own. The
-[design for immutable crates](../immutable-crates/design.md) says how.
+[ADR-014](../../adr/ADR-014-template-crates-are-immutable.md) briefly kept copied template crates in generated projects
+([design for immutable crates](../immutable-crates/design.md)).
+[ADR-018](../../adr/ADR-018-generated-projects-use-published-crates.md) supersedes ADR-014: generated projects remove
+all `crates/mcpref-*` folders and depend on the published crates from crates.io through Cargo. The
+[design for published crates](../published-crates/design.md) says how.
 
 ## Testing
 

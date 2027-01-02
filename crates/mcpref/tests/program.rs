@@ -30,6 +30,7 @@ mod program {
         assert_eq!(help.lines().next(), Some(app.description()));
     }
 
+    // only: stdio
     #[cfg(feature = "stdio")]
     #[test]
     fn a_client_learns_the_name_of_this_project() {
@@ -47,4 +48,5 @@ mod program {
         assert_eq!(shown["version"], app.version());
         assert_eq!(shown["description"], app.description());
     }
+    // end: stdio
 }

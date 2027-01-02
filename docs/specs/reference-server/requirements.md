@@ -20,6 +20,8 @@ relationships:
   - type: relates-to
     target: /specs/immutable-crates/requirements.md
   - type: relates-to
+    target: /specs/published-crates/requirements.md
+  - type: relates-to
     target: /specs/content-oci/requirements.md
 ---
 
@@ -31,9 +33,11 @@ feature is a crate that can be left out.
 
 "The specification" below means revision 2026-07-28. The [design](design.md) says how each requirement is met.
 
-[ADR-014](../../adr/ADR-014-template-crates-are-immutable.md) amends requirement 1.2. A generated project keeps the
-crate of a feature that was not chosen, and its program does not contain it. The
-[requirements for immutable crates](../immutable-crates/requirements.md) say what holds now.
+[ADR-014](../../adr/ADR-014-template-crates-are-immutable.md) briefly amended requirement 1.2 while the crates were
+copied into generated projects ([requirements for immutable crates](../immutable-crates/requirements.md)).
+[ADR-018](../../adr/ADR-018-generated-projects-use-published-crates.md) supersedes ADR-014 and restores requirement
+1.2: generated projects hold only their own crates and pull the published `mcpref-*` crates from crates.io. The
+[requirements for published crates](../published-crates/requirements.md) say what holds now.
 
 ## 1. Template
 
