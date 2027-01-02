@@ -140,8 +140,8 @@ Do the steps in order. Go on only when a step gives its expected result. `X.Y.Z`
    Expected result: `git status --short` prints nothing.
 
 2. **Set the version.** In the root `Cargo.toml`, set `version` under `[workspace.package]`, and the version of
-   each crate of this project under `[workspace.dependencies]`. Then run `cargo check --workspace`, which
-   updates `Cargo.lock`.
+   each crate of this project under `[workspace.dependencies]`. Also update `"version"` in
+   `docs/reference/server-card.md`. Then run `cargo check --workspace`, which updates `Cargo.lock`.
 
    Expected result: `scripts/manifest-version.sh` prints `X.Y.Z`, and `just check-versions` confirms every
    `mcpref-*` pin matches `X.Y.Z`.
