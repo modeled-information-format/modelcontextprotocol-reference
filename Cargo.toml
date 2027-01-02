@@ -36,7 +36,7 @@ members = [
 default-members = ["crates/mcpref"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 rust-version = "1.95"
 license = "MIT"
@@ -87,104 +87,104 @@ yaml_serde = "0.10.7"
 
 [workspace.dependencies.mcpref-core]
 path = "crates/mcpref-core"
-version = "0.2.0"
+version = "0.2.1"
 
 [workspace.dependencies.mcpref-content]
 path = "crates/mcpref-content"
-version = "0.2.0"
+version = "0.2.1"
 
 [workspace.dependencies.mcpref-content-oci]
 path = "crates/mcpref-content-oci"
-version = "0.2.0"
+version = "0.2.1"
 
 [workspace.dependencies.mcpref-resources]
 path = "crates/mcpref-resources"
-version = "0.2.0"
+version = "0.2.1"
 
 [workspace.dependencies.mcpref-prompts]
 path = "crates/mcpref-prompts"
-version = "0.2.0"
+version = "0.2.1"
 
 [workspace.dependencies.mcpref-skills]
 path = "crates/mcpref-skills"
-version = "0.2.0"
+version = "0.2.1"
 
 [workspace.dependencies.mcpref-tasks]
 path = "crates/mcpref-tasks"
-version = "0.2.0"
+version = "0.2.1"
 
 [workspace.dependencies.mcpref-apps]
 path = "crates/mcpref-apps"
-version = "0.2.0"
+version = "0.2.1"
 
 [workspace.dependencies.mcpref-server-card]
 path = "crates/mcpref-server-card"
-version = "0.2.0"
+version = "0.2.1"
 
 [workspace.dependencies.mcpref-events-webhook]
 path = "crates/mcpref-events-webhook"
-version = "0.2.0"
+version = "0.2.1"
 
 [workspace.dependencies.mcpref-events]
 path = "crates/mcpref-events"
-version = "0.2.0"
+version = "0.2.1"
 
 [workspace.dependencies.mcpref-completion]
 path = "crates/mcpref-completion"
-version = "0.2.0"
+version = "0.2.1"
 
 [workspace.dependencies.mcpref-input]
 path = "crates/mcpref-input"
-version = "0.2.0"
+version = "0.2.1"
 
 [workspace.dependencies.mcpref-subscriptions]
 path = "crates/mcpref-subscriptions"
-version = "0.2.0"
+version = "0.2.1"
 
 [workspace.dependencies.mcpref-tools]
 path = "crates/mcpref-tools"
-version = "0.2.0"
+version = "0.2.1"
 
 [workspace.dependencies.mcpref-stdio]
 path = "crates/mcpref-stdio"
-version = "0.2.0"
+version = "0.2.1"
 
 [workspace.dependencies.mcpref-http]
 path = "crates/mcpref-http"
-version = "0.2.0"
+version = "0.2.1"
 
 [workspace.dependencies.mcpref-auth]
 path = "crates/mcpref-auth"
-version = "0.2.0"
+version = "0.2.1"
 
 [workspace.dependencies.mcpref-https]
 path = "crates/mcpref-https"
-version = "0.2.0"
+version = "0.2.1"
 
 [workspace.dependencies.mcpref-telemetry]
 path = "crates/mcpref-telemetry"
-version = "0.2.0"
+version = "0.2.1"
 
 [workspace.dependencies.mcpref-example]
 path = "crates/mcpref-example"
-version = "0.2.0"
+version = "0.2.1"
 
 [workspace.dependencies.mcpref-custom]
 path = "crates/mcpref-custom"
-version = "0.2.0"
+version = "0.2.1"
 
 [workspace.dependencies.mcpref-custom-events]
 path = "crates/mcpref-custom-events"
-version = "0.2.0"
+version = "0.2.1"
 
 [workspace.dependencies.mcpref-server]
 path = "crates/mcpref-server"
-version = "0.2.0"
+version = "0.2.1"
 default-features = false
 
 [workspace.dependencies.mcpref-testkit]
 path = "crates/mcpref-testkit"
-version = "0.2.0"
+version = "0.2.1"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

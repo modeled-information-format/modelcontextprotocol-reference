@@ -54,7 +54,7 @@ This is the card of this server, started with that address. The server sends it 
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
   "name": "com.example/mcpref",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "A server made from the MCP reference template",
   "remotes": [
     {
