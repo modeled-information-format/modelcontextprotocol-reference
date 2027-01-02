@@ -15,6 +15,9 @@ change when it updates its `mcpref-*` crate versions.
   this interface. From now on, a change to it is an entry that starts with **Breaking:**.
 - `scripts/publish-crates.sh` (and `just publish-crates`) publishes the 23 reusable `mcpref-*` crates to crates.io in
   dependency order, skipping already-published versions and handling HTTP 429 rate limits automatically.
+- `.github/workflows/publish.yml` publishes the reusable `mcpref-*` crates via crates.io Trusted Publishing (OIDC) with
+  SLSA provenance attestation on version tags, paired with `scripts/check-publishable.sh` (`just check-publishable`,
+  `just test-release-check`) and `just check-versions`.
 - A page on how to take an update from the template, and an `update-template` skill in each generated project that
   bumps the `mcpref-*` versions in `Cargo.toml`, runs `cargo update`, and checks the project on a branch.
 - Seven reference pages, one for each of these features: HTTP, authorization, traces and metrics, tools, tasks, events,

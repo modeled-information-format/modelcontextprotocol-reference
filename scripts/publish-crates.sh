@@ -174,7 +174,7 @@ console.log(wait + " " + wake);
 }
 
 is_rate_limit_error() {
-    grep -Eiq '(429 Too Many Requests|status 429|too many (new )?crates|Please try again after|rate[ -]?limit)' "$1"
+    grep -Eiq '(429 Too Many Requests|status 429|too many (new )?crates|Please try again after)' "$1"
 }
 
 is_already_uploaded_error() {
@@ -254,13 +254,13 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 
 require_cmd cargo
+require_cmd jq
 require_cmd node
 if [ "$allow_dirty" -eq 0 ]; then
     require_cmd git
 fi
 if [ -z "$registry" ]; then
     require_cmd curl
-    require_cmd jq
 fi
 
 if [ "$allow_dirty" -eq 0 ]; then
@@ -277,15 +277,14 @@ target_dir="$(scripts/build-folder.sh)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-excludes=(mcpref mcpref-conformance mcpref-custom mcpref-custom-events ${extra_excludes[@]+"${extra_excludes[@]}"})
+excludes=(${extra_excludes[@]+"${extra_excludes[@]}"})
 candidates=()
 skipped=()
 index_body="$work/index.jsonl"
 
-for dir in crates/mcpref-*; do
-    [ -d "$dir" ] || continue
-    crate="$(basename "$dir")"
-    if in_list "$crate" "${excludes[@]}"; then
+while IFS= read -r crate; do
+    [ -n "$crate" ] || continue
+    if [ "${#excludes[@]}" -gt 0 ] && in_list "$crate" "${excludes[@]}"; then
         continue
     fi
     if [ -z "$registry" ] && is_published_on_crates_io "$crate" "$version" "$index_body"; then
@@ -294,7 +293,7 @@ for dir in crates/mcpref-*; do
         continue
     fi
     candidates+=("$crate")
-done
+done < <(scripts/check-publishable.sh --list | jq -r '.[]')
 
 if [ "${#skipped[@]}" -gt 0 ]; then
     printf 'Skipped %d already-published crate(s) at %s: %s\n' \
@@ -323,9 +322,11 @@ printf '  %s\n' "${to_publish[@]}"
 
 if [ "$dry_run" -eq 1 ]; then
     cmd=(cargo publish --workspace --dry-run --target-dir "$target_dir")
-    for crate in "${excludes[@]}"; do
-        cmd+=(--exclude "$crate")
-    done
+    if [ "${#excludes[@]}" -gt 0 ]; then
+        for crate in "${excludes[@]}"; do
+            cmd+=(--exclude "$crate")
+        done
+    fi
     if [ "$allow_dirty" -eq 1 ]; then
         cmd+=(--allow-dirty)
     fi

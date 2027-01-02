@@ -2,7 +2,7 @@
 id: 9505dbe0-8fd3-4729-82fe-ad5112b62519
 type: semantic
 created: '2026-12-29T13:22:30Z'
-modified: '2027-01-01T06:30:00Z'
+modified: '2027-01-02T02:25:00Z'
 namespace: index/mcp-server
 diataxis_type: reference
 title: "Documentation"
