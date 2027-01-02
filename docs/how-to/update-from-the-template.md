@@ -57,8 +57,7 @@ An agent can do these steps for you. Each project has the skill `update-template
    ```
 
 3. Raise the version of every `mcpref-*` entry under `[workspace.dependencies]` in your root `Cargo.toml` to the new
-   version (for example `mcpref-server`, `mcpref-core`, `mcpref-tools`, `mcpref-events`, and `mcpref-testkit`). Keep
-   every entry that is your own.
+   version (such as `mcpref-server` and any other `mcpref-*` crate listed there). Keep every entry that is your own.
 
 4. Update `Cargo.lock` for the `mcpref-*` packages:
 

@@ -228,7 +228,10 @@ mod tests {
 let cachedMetadata = null;
 function metadata() {
   if (cachedMetadata === null) {
-    const run = spawnSync('cargo', ['metadata', '--format-version', '1'], { encoding: 'utf8', maxBuffer: 1 << 28 });
+    let run = spawnSync('cargo', ['metadata', '--locked', '--format-version', '1'], { encoding: 'utf8', maxBuffer: 1 << 28 });
+    if (run.status !== 0) {
+      run = spawnSync('cargo', ['metadata', '--format-version', '1'], { encoding: 'utf8', maxBuffer: 1 << 28 });
+    }
     if (run.status !== 0) throw new Stop(4, `Cargo could not read workspace metadata: ${run.stderr || run.error}`, 'run `cargo check` and try again');
     cachedMetadata = JSON.parse(run.stdout);
   }
@@ -247,11 +250,11 @@ function depVersion(ownerName, depName) {
   const pkg = dep ? meta.packages.find((p) => p.id === dep.pkg) : null;
   return (pkg ?? packageInfo(depName)).version;
 }
-function ensureWorkspaceDep(name, line) {
+function ensureWorkspaceDep(name, makeLine) {
   const toml = text('Cargo.toml');
   if (new RegExp(`^\\[workspace\\.dependencies\\.${name}\\]$`, 'm').test(toml)) return;
   if (new RegExp(`^${name}\\s*=`, 'm').test(toml)) return;
-  insert('Cargo.toml', /^\[workspace\.dependencies\]\n(?:[^\n]+\n)*/m, `${line}\n`, 'the dependencies');
+  insert('Cargo.toml', /^\[workspace\.dependencies\]\n(?:[^\n]+\n)*/m, `${makeLine()}\n`, 'the dependencies');
 }
 
 function feature(prefix, snake, kit) {
@@ -412,10 +415,10 @@ mod tests {
 `);
   insert('Cargo.toml', /^members = \[\n(?: {4}"[^"]+",\n)*/m, `    "${root}",\n`, 'the list of crates');
   // In a minimal generated project, dependencies that no earlier crate used may have been pruned from Cargo.toml.
-  ensureWorkspaceDep(`${kitCrate}-core`, `${kitCrate}-core = "${packageInfo(`${kitCrate}-core`).version}"`);
-  ensureWorkspaceDep('rmcp', `rmcp = { version = "=${depVersion(`${kitCrate}-core`, 'rmcp')}", default-features = false, features = ["server"] }`);
-  ensureWorkspaceDep('serde_json', `serde_json = { version = "${depVersion(`${kitCrate}-core`, 'serde_json')}", features = ["preserve_order"] }`);
-  ensureWorkspaceDep('tokio', `tokio = { version = "${depVersion(`${kitCrate}-core`, 'tokio')}", default-features = false, features = ["rt-multi-thread", "sync", "time"] }`);
+  ensureWorkspaceDep(`${kitCrate}-core`, () => `${kitCrate}-core = "${packageInfo(`${kitCrate}-core`).version}"`);
+  ensureWorkspaceDep('rmcp', () => `rmcp = { version = "=${depVersion(`${kitCrate}-core`, 'rmcp')}", default-features = false, features = ["server"] }`);
+  ensureWorkspaceDep('serde_json', () => `serde_json = { version = "${depVersion(`${kitCrate}-core`, 'serde_json')}", features = ["preserve_order"] }`);
+  ensureWorkspaceDep('tokio', () => `tokio = { version = "${depVersion(`${kitCrate}-core`, 'tokio')}", default-features = false, features = ["rt-multi-thread", "sync", "time"] }`);
   // If a project's justfile still names crates with `-p`, keep it updated too.
   const checked = new RegExp(`-p ${prefix}(?![-\\w])`, 'g');
   if (checked.test(text('justfile'))) changes.set('justfile', text('justfile').replaceAll(checked, `$& -p ${prefix}-${kebab}`));
