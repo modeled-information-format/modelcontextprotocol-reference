@@ -96,6 +96,7 @@ extension shows the page. Every other client uses the text of the result.
      </body>
    </html>
    ```
+
 3. Describe the page, next to the tool. Start the address with `ui://`, and go on with letters, digits, and `-`, `_`,
    `.`, or `/`. Start the page with `<!doctype html>`. Otherwise the program does not compile:
 

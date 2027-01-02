@@ -162,6 +162,17 @@ mod runtime_mounts {
                 &["--runtime-source", "packs"][..],
                 "not a folder that a request can name",
             ),
+            #[cfg(feature = "content-oci-fetch")]
+            (
+                &[
+                    "--runtime-source",
+                    source,
+                    "--runtime-source",
+                    "registry.example/team",
+                ][..],
+                "is at the registry 'registry.example', which is not allowed",
+            ),
+            #[cfg(not(feature = "content-oci-fetch"))]
             (
                 &[
                     "--runtime-source",
