@@ -212,8 +212,11 @@ default.
 | `--runtime-key FILE` | None | Needs `--allow-runtime-mounts`. A [key that is checked](#signatures), which the server reads at the start | Require a [signature](#signatures) under this public key on every artifact that a client mounts |
 
 Each variable takes a yes or a no: `true`, `yes`, `on`, or `1`, and `false`, `no`, `off`, or `0`. Any other
-word, and an empty value, stops the server with the error `usage-invalid`. In a project, a variable starts with
-the name of the project in place of `MCPREF`. The other two options have no variable.
+word, and an empty value, stops the server with the error `usage-invalid`. The other two options have no
+variable.
+<!-- only: template -->
+In a generated project, each variable starts with the project's name in upper case in place of `MCPREF`.
+<!-- end: template -->
 
 The server compares the source of a request with each `PREFIX` as text, name by name. `/srv/packs` allows
 `/srv/packs/review` and does not allow `/srv/packs-old/review`. A source with `..` in it is refused. The server
