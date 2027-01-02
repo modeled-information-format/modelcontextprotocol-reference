@@ -126,22 +126,9 @@ Met when a test gives the server one of each kind of bad content, and the proble
 | Finding | Files | Anchor | Assessment |
 |---|---|---|---|
 | Every fault is collected, not only the first | `crates/mcpref-content/src/read.rs` | `Reading` | compliant |
-
-**Summary:** The code so far follows the decision.
-
-**Action Required:** None.
-
-### 2026-12-29, after the feature was built
-
-**Status:** Compliant
-
-**Findings:**
-
-| Finding | Files | Anchor | Assessment |
-|---|---|---|---|
 | The problem names every bad file | `crates/mcpref-server/tests/content.rs` | `one_start_names_every_bad_file` | compliant |
 | An option starts the server without them | `crates/mcpref-server/tests/content.rs` | `an_option_starts_the_server_without_the_bad_files` | compliant |
 
-**Summary:** The test that the decision asks for exists.
+**Summary:** The code follows the decision, and the test that the decision asks for exists.
 
 **Action Required:** None.

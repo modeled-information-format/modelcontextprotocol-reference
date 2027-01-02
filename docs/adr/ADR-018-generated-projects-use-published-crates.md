@@ -173,7 +173,7 @@ Met when these hold:
 
 ### 2027-01-02
 
-**Status:** Passed
+**Status:** Compliant
 
 **Findings:**
 

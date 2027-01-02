@@ -164,22 +164,9 @@ Met when `just container` runs the server from a `scratch` image as a user that 
 | Finding | Files | Anchor | Assessment |
 |---|---|---|---|
 | The program runs from a `scratch` image as a user that is not root | `scripts/container.sh` | The whole file | compliant |
-
-**Summary:** The image is checked for x86-64 and ARM64.
-
-**Action Required:** None.
-
-### 2026-12-29, after the documentation audit
-
-**Status:** Compliant
-
-**Findings:**
-
-| Finding | Files | Anchor | Assessment |
-|---|---|---|---|
 | Folders of skills are read here, and not by `rmcp` | `crates/mcpref-skills/src` | The whole folder | compliant |
 | `Origin` is checked here, at every path | `crates/mcpref-http/src/routes.rs` | The whole file | compliant |
 
-**Summary:** "Never repeats" has two exceptions, where a rule of this project needs more than `rmcp` does.
+**Summary:** The image is checked for x86-64 and ARM64. "Never repeats" has two exceptions, where a rule of this project needs more than `rmcp` does.
 
 **Action Required:** None.

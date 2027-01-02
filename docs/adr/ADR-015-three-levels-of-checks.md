@@ -220,7 +220,7 @@ Mitigations:
 
 ### 2027-01-01
 
-**Status:** Non-Compliant
+**Status:** Partial
 
 **Findings:**
 
