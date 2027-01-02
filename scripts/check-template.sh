@@ -93,7 +93,7 @@ else
     fi
 fi
 if [ "$using_local_patch" -eq 1 ]; then
-    mkdir -p "$work/.cargo"
+    mkdir -p "$work/.cargo" "$work/tmp"
     {
         printf '[patch.crates-io]\n'
         while IFS= read -r crate; do
@@ -101,6 +101,9 @@ if [ "$using_local_patch" -eq 1 ]; then
             printf '%s = { path = "%s/template/crates/%s" }\n' "$crate" "$work" "$crate"
         done <<<"$template_crates"
     } >"$work/.cargo/config.toml"
+    # cargo-generate runs template/setup.mjs in a temp folder under TMPDIR; putting TMPDIR under $work
+    # lets that hook inherit $work/.cargo/config.toml during `cargo update --workspace`.
+    export TMPDIR="$work/tmp"
     echo "note: version $version is not on crates.io yet; patching mcpref-* locally via $work/.cargo/config.toml"
 fi
 
