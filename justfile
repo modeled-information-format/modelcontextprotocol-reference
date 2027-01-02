@@ -65,6 +65,10 @@ conformance:
 evaluate *OPTIONS:
     node scripts/evaluate.mjs {{OPTIONS}}
 
+# Publish the reusable template crates to crates.io from a staged copy (try `--dry-run` first)
+publish-crates *OPTIONS:
+    scripts/publish-crates.sh {{OPTIONS}}
+
 # Generate five projects, and run each one's own checks
 template:
     scripts/check-template.sh

@@ -28,7 +28,7 @@ const KINDS = ['prompts', 'resources', 'skills'];
 const TEMPLATE_ONLY = [
   'cargo-generate.toml', 'template', 'docs/specs', 'docs/adr', 'docs/how-to/create-a-project.md', 'docs/how-to/release.md', 'docs/reference/features.md', 'docs/tutorials', '.github/social-preview.png', '.github/social-preview.svg',
   '.github/workflows/release.yml', 'scripts/check-new.sh', 'scripts/check-requirements.mjs', 'scripts/check-template.sh', 'scripts/conformance.mjs', 'scripts/evaluate.mjs', 'evaluation',
-  'scripts/manifest-version.sh', 'scripts/pack-source.sh', 'scripts/release-notes.sh',
+  'scripts/manifest-version.sh', 'scripts/pack-source.sh', 'scripts/publish-crates.sh', 'scripts/release-notes.sh',
 ];
 
 class Stop extends Error {
