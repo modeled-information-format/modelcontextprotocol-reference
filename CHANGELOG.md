@@ -8,6 +8,17 @@ change when it updates its `mcpref-*` crate versions.
 
 ## [Unreleased]
 
+## [0.2.1] - 2027-01-02
+
+### Fixed
+
+- `.github/workflows/ci.yml`: granted `actions: read` to `secrets` and `pull-requests: write` to `dependencies` so
+  reusable workflows start cleanly without `startup_failure`.
+- `.github/workflows/release.yml`: installed checksum-verified `cosign` v3.1.7 and pulled `registry:2` before
+  `just release` so `fetch_real` passes on `ubuntu-latest`.
+- `docs/adr/`: normalized audit entry headings and status values in ADR-001, ADR-004, ADR-009, ADR-010, ADR-015, and
+  ADR-018 for strict `structured-madr` validation.
+
 ## [0.2.0] - 2027-01-02
 
 ### Added
