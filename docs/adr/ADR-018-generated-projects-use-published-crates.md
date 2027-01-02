@@ -173,14 +173,16 @@ Met when these hold:
 
 ### 2027-01-02
 
-**Status:** Pending
+**Status:** Passed
 
 **Findings:**
 
 | Finding | Files | Anchor | Assessment |
 |---|---|---|---|
-| Not built yet | None | None | Not assessed |
+| Reusable crates omit `publish = false`; 4 non-reusable crates retain it | `crates/*/Cargo.toml`, `scripts/check-publishable.sh` | `just gate` | Compliant |
+| Generated projects contain zero `crates/mcpref-*`, no `template.toml`, and resolve `mcpref-*` via Cargo | `template/setup.mjs`, `scripts/check-template.sh` | `check-template.sh` | Compliant |
+| Full `just gate` passed (10m 6s) and PR #95 merged to `main` (`9763d54`) | `justfile` | `just gate` | Compliant |
 
-**Summary:** Spec and decision record written; implementation pending.
+**Summary:** Implementation merged in PR #95 with `just gate` passing and all MIF/ADR audits clean.
 
-**Action Required:** Audit once implementation and `just check` / `scripts/check-template.sh` pass.
+**Action Required:** None.

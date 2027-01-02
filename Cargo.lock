@@ -1073,7 +1073,7 @@ checksum = "47e1ffaa40ddd1f3ed91f717a33c8c0ee23fff369e3aa8772b9605cc1d22f4c3"
 
 [[package]]
 name = "mcpref"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "mcpref-custom",
  "mcpref-custom-events",
@@ -1085,7 +1085,7 @@ dependencies = [
 
 [[package]]
 name = "mcpref-apps"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "mcpref-core",
  "mcpref-testkit",
@@ -1100,7 +1100,7 @@ dependencies = [
 
 [[package]]
 name = "mcpref-auth"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "axum",
  "jsonwebtoken",
@@ -1118,7 +1118,7 @@ dependencies = [
 
 [[package]]
 name = "mcpref-completion"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "mcpref-core",
  "rmcp",
@@ -1126,7 +1126,7 @@ dependencies = [
 
 [[package]]
 name = "mcpref-conformance"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "jiff",
  "mcpref-apps",
@@ -1154,11 +1154,11 @@ dependencies = [
 
 [[package]]
 name = "mcpref-content"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "mcpref-content-oci"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "aws-lc-rs",
  "base64",
@@ -1177,7 +1177,7 @@ dependencies = [
 
 [[package]]
 name = "mcpref-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "jiff",
  "rmcp",
@@ -1191,7 +1191,7 @@ dependencies = [
 
 [[package]]
 name = "mcpref-custom"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "mcpref-core",
  "mcpref-tools",
@@ -1202,7 +1202,7 @@ dependencies = [
 
 [[package]]
 name = "mcpref-custom-events"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "mcpref-core",
  "mcpref-events",
@@ -1213,7 +1213,7 @@ dependencies = [
 
 [[package]]
 name = "mcpref-events"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "jiff",
  "jsonschema",
@@ -1231,7 +1231,7 @@ dependencies = [
 
 [[package]]
 name = "mcpref-events-webhook"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64",
  "getrandom 0.4.4",
@@ -1254,7 +1254,7 @@ dependencies = [
 
 [[package]]
 name = "mcpref-example"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "jiff",
  "mcpref-core",
@@ -1269,7 +1269,7 @@ dependencies = [
 
 [[package]]
 name = "mcpref-http"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "axum",
  "base64",
@@ -1286,7 +1286,7 @@ dependencies = [
 
 [[package]]
 name = "mcpref-https"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "http",
  "rcgen",
@@ -1300,7 +1300,7 @@ dependencies = [
 
 [[package]]
 name = "mcpref-input"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "getrandom 0.4.4",
  "http",
@@ -1317,7 +1317,7 @@ dependencies = [
 
 [[package]]
 name = "mcpref-prompts"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "mcpref-content",
  "mcpref-core",
@@ -1330,7 +1330,7 @@ dependencies = [
 
 [[package]]
 name = "mcpref-resources"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64",
  "mcpref-content",
@@ -1344,7 +1344,7 @@ dependencies = [
 
 [[package]]
 name = "mcpref-server"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "clap",
  "jiff",
@@ -1383,7 +1383,7 @@ dependencies = [
 
 [[package]]
 name = "mcpref-server-card"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "jsonschema",
  "mcpref-core",
@@ -1395,7 +1395,7 @@ dependencies = [
 
 [[package]]
 name = "mcpref-skills"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64",
  "mcpref-content",
@@ -1408,7 +1408,7 @@ dependencies = [
 
 [[package]]
 name = "mcpref-stdio"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "mcpref-core",
  "rmcp",
@@ -1420,7 +1420,7 @@ dependencies = [
 
 [[package]]
 name = "mcpref-subscriptions"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "mcpref-core",
  "rmcp",
@@ -1431,7 +1431,7 @@ dependencies = [
 
 [[package]]
 name = "mcpref-tasks"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "jiff",
  "mcpref-core",
@@ -1447,7 +1447,7 @@ dependencies = [
 
 [[package]]
 name = "mcpref-telemetry"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -1467,7 +1467,7 @@ dependencies = [
 
 [[package]]
 name = "mcpref-testkit"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "jiff",
  "mcpref-core",
@@ -1481,7 +1481,7 @@ dependencies = [
 
 [[package]]
 name = "mcpref-tools"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "jiff",
  "jsonschema",

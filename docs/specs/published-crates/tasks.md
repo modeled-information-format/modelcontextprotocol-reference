@@ -65,5 +65,5 @@ Numbers in parentheses cite [requirements](requirements.md). The [design](design
 
 ## Phase 5: Verification
 
-- [ ] 5.1 Run `just check` and validate modified/new MIF documents with `mif-mcp`. (1.3, 4.3)
-- [ ] 5.2 Run `scripts/check-template.sh` (or report any network/sandbox boundary clearly). (2.1 to 2.7, 3.1 to 3.4, 4.4)
+- [x] 5.1 Run `just check` and validate modified/new MIF documents with `mif-mcp`. (1.3, 4.3)
+- [x] 5.2 Run `just gate` (passed on PR #95, commit `f7324d8`) and verify generated projects resolve `mcpref-*` via Cargo. (2.1 to 2.7, 3.1 to 3.4, 4.4)

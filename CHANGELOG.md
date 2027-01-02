@@ -8,6 +8,8 @@ change when it updates its `mcpref-*` crate versions.
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-02
+
 ### Added
 
 - `mcpref_server::App`, the entry point of the server's library: the program's crate of a project gives it the name, the
