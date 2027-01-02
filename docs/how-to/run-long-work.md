@@ -52,7 +52,8 @@ answers at once with a task, and the client finds the result there later.
 
 ## Steps
 
-1. In `crates/mcpref-custom/Cargo.toml`, add this line under `[dependencies]`:
+1. Add `mcpref-tasks` (at the same version as `mcpref-server`) under `[workspace.dependencies]` in root `Cargo.toml`
+   if it is not already listed, and add this line under `[dependencies]` in `crates/mcpref-custom/Cargo.toml`:
 
    ```toml
    mcpref-tasks.workspace = true
@@ -132,5 +133,5 @@ let reply = task
 [Why the server is built from small crates](../explanation/how-the-server-is-built.md#little-is-remembered) says why tasks are in memory.
 
 The feature `tasks` always keeps the tasks in memory. The server takes one `TaskProvider` and refuses a second, so a
-feature of your own cannot add another store beside it. Do not edit `crates/mcpref-server` for this: it is a crate of
-the template, and the checks of a project refuse a change there.
+feature of your own cannot add another store beside it (`mcpref-server` comes from crates.io, so you cannot edit it in
+place).

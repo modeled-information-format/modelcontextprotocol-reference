@@ -133,12 +133,11 @@ number with [`--max-result-characters`](../reference/command-line.md). Add a `cu
 `page_items` or `page_text` from `mcpref-tools`.
 
 <!-- only: example -->
-`mcpref_list_notes` in `crates/mcpref-example` shows how.
+`mcpref_list_notes` in the `mcpref-example` crate shows how.
 
 ## Leave the samples out
 
-The samples are in `crates/mcpref-example`, which is a crate of the template. Leave the crate as it is, and build
-the program without it:
+The samples come from the `mcpref-example` crate. Build the program without it:
 
 1. In `crates/mcpref/Cargo.toml`, delete `"example"` from `default`.
 2. Run `just check`.

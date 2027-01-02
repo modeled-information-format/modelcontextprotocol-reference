@@ -30,11 +30,9 @@ gate:
 release: gate
     just features
     just container
-    # only: content-oci-fetch
+    # only: template
     # The fetch with the real skopeo. Needs skopeo, cosign, and Docker with the image registry:2
     cargo test --locked -p mcpref-content-oci --features fetch --test fetch_real -- --ignored
-    # end: content-oci-fetch
-    # only: template
     just check-new template
     # What shows that each requirement is met
     node scripts/check-requirements.mjs --show

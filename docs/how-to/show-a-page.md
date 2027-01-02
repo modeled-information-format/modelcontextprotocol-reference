@@ -43,14 +43,59 @@ extension shows the page. Every other client uses the text of the result.
 
 ## Steps
 
-1. In `crates/mcpref-custom/Cargo.toml`, add this line under `[dependencies]`:
+1. Add `mcpref-apps` (at the same version as `mcpref-server`) under `[workspace.dependencies]` in root `Cargo.toml`
+   if it is not already listed, and add this line under `[dependencies]` in `crates/mcpref-custom/Cargo.toml`:
 
    ```toml
    mcpref-apps.workspace = true
    ```
 
-2. Copy [page.html](../../crates/mcpref-apps/tests/page.html) to `crates/mcpref-custom/src/forecast.html`. It
-   connects to the client, waits for the result, and shows it. Change what it shows.
+2. Create `crates/mcpref-custom/src/forecast.html` with a starter page that connects to the client, waits for the
+   result, and shows it as plain text (then customize what it shows):
+
+   ```html
+   <!doctype html>
+   <html lang="en">
+     <head>
+       <meta charset="utf-8" />
+       <title>Forecast</title>
+     </head>
+     <body>
+       <p id="result">Waiting for the result.</p>
+       <script>
+         const send = (message) => window.parent.postMessage({ jsonrpc: "2.0", ...message }, "*");
+
+         window.addEventListener("message", (event) => {
+           if (event.source !== window.parent) return;
+           const { id, method, params, result } = event.data ?? {};
+           if (id === 1 && result) {
+             send({ method: "ui/notifications/initialized" });
+             new ResizeObserver(() => {
+               const { width, height } = document.documentElement.getBoundingClientRect();
+               send({ method: "ui/notifications/size-changed", params: { width, height } });
+             }).observe(document.documentElement);
+           } else if (method === "ui/notifications/tool-result") {
+             // As text and never as HTML, because a result can hold words from anywhere.
+             const texts = params.content.filter((part) => part.type === "text");
+             document.getElementById("result").textContent = texts.map((part) => part.text).join("\n");
+           } else if (method === "ui/resource-teardown" || method === "ping") {
+             send({ id, result: {} });
+           }
+         });
+
+         send({
+           id: 1,
+           method: "ui/initialize",
+           params: {
+             protocolVersion: "2026-01-26",
+             appInfo: { name: "forecast", version: "1.0.0" },
+             appCapabilities: { availableDisplayModes: ["inline"] },
+           },
+         });
+       </script>
+     </body>
+   </html>
+   ```
 3. Describe the page, next to the tool. Start the address with `ui://`, and go on with letters, digits, and `-`, `_`,
    `.`, or `/`. Start the page with `<!doctype html>`. Otherwise the program does not compile:
 

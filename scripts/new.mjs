@@ -348,6 +348,7 @@ mod ${snake} {
 
     #[tokio::test]
     async fn the_text_comes_back_and_a_missing_one_is_refused() {
+        assert_eq!(${type}.identifier(), "${namespace}/${kebab}");
         let method = ${type}.methods()[0];
         let context = || CallContext::detached(1, Caller::claimed("test"));
         let params = Some(json!({"text": "hello"}));
@@ -379,6 +380,27 @@ impl Feature for ${type} {
         Ok(builder.extension(Arc::new(${lib}_${snake}::${type})))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use ${kit}_core::Identity;
+    use ${kit}_server::{Command, Feature, ServerBuilder};
+
+    use super::${type};
+
+    #[test]
+    fn adds_the_extension() {
+        let app = crate::app();
+        let matches = Command::new("test").get_matches_from(["test"]);
+        let identity =
+            Identity::new(app.namespace(), app.name(), app.version(), app.description()).unwrap();
+        assert!(${type}
+            .add(&app, &matches, ServerBuilder::new(identity))
+            .unwrap()
+            .build()
+            .is_ok());
+    }
+}
 `);
   insert('Cargo.toml', /^members = \[\n(?: {4}"[^"]+",\n)*/m, `    "${root}",\n`, 'the list of crates');
   // In a minimal generated project, dependencies that no earlier crate used may have been pruned from Cargo.toml.
@@ -392,6 +414,9 @@ impl Feature for ${type} {
   insert('Cargo.toml', /^\[workspace\.dependencies\]\n(?:[^\n]+\n)+/m, `\n[workspace.dependencies.${prefix}-${kebab}]\npath = "${root}"\nversion = "${version()}"\n`, 'the dependencies');
   insert(`${program}/Cargo.toml`, /^\[features\]\n(?:[^\n]+\n)*/m, `${kebab} = ["dep:${prefix}-${kebab}"]\n`, 'the features');
   insert(`${program}/Cargo.toml`, /^\[dependencies\]\n/m, `${prefix}-${kebab} = { workspace = true, optional = true }\n`, 'the dependencies');
+  if (!new RegExp(`^${kitCrate}-core\\.workspace = true$`, 'm').test(text(`${program}/Cargo.toml`))) {
+    insert(`${program}/Cargo.toml`, /^\[dev-dependencies\]\n/m, `${kitCrate}-core.workspace = true\n`, 'the dev-dependencies');
+  }
   const list = `${program}/src/lib.rs`;
   // The modules of the features come first, each with a line that turns it off with its feature.
   insert(list, /^use \w+::App;\n\n(?:#\[cfg\(feature = "[\w-]+"\)\]\nmod \w+;\n)*/m, `#[cfg(feature = "${kebab}")]\nmod ${snake};\n`, 'the modules');
