@@ -12,6 +12,8 @@ change when it updates its `mcpref-*` crate versions.
 
 ### Fixed
 
+- `mcpref-core`: `Changes::listen` now deduplicates repeated registrations of the same listener so a provider sharing
+  one `Changes` across multiple traits does not send duplicate `list_changed` notifications.
 - `.github/workflows/ci.yml`: granted `actions: read` to `secrets` and `pull-requests: write` to `dependencies` so
   reusable workflows start cleanly without `startup_failure`.
 - `.github/workflows/release.yml`: installed checksum-verified `cosign` v3.1.7 and pulled `registry:2` before

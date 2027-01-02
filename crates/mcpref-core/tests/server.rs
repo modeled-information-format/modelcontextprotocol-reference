@@ -959,6 +959,18 @@ mod server {
         assert_eq!(*stays.0.lock().unwrap(), [Change::Tools, Change::Prompts]);
     }
 
+    #[test]
+    fn adding_the_same_listener_twice_notifies_it_once() {
+        let changes = Changes::default();
+        let copy = changes.clone();
+        let ear = Arc::new(Ear::default());
+        let weak = Arc::downgrade(&ear);
+        changes.listen(weak.clone());
+        copy.listen(weak);
+        changes.report(&Change::Prompts);
+        assert_eq!(*ear.0.lock().unwrap(), [Change::Prompts]);
+    }
+
     #[tokio::test]
     async fn a_subscription_covers_only_what_can_change_and_ends_with_the_server() {
         let (live, hall) = (Live::default(), Arc::new(Hall::default()));

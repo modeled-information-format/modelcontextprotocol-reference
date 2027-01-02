@@ -51,10 +51,18 @@ impl Changes {
     }
 
     /// Adds a listener, which hears of changes until it is dropped.
+    ///
+    /// Registering the same listener more than once keeps a single entry, so a provider that shares
+    /// one `Changes` across several traits does not notify a listener twice for one change.
     pub fn listen(&self, listener: Weak<dyn Listener>) {
         let mut listeners = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         listeners.retain(|one| one.strong_count() > 0);
-        listeners.push(listener);
+        if !listeners
+            .iter()
+            .any(|one| std::ptr::addr_eq(one.as_ptr(), listener.as_ptr()))
+        {
+            listeners.push(listener);
+        }
     }
 }
 
